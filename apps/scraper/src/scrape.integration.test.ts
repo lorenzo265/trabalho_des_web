@@ -101,10 +101,10 @@ describe.skipIf(!chromiumOk)('scrape() contra o portal mock (Chromium real)', ()
     expect((err as ScrapeError).code).toBe('unreachable');
   });
 
-  it('adaptador da faculdade real ainda não implementado → erro amigável', async () => {
+  it('fonte "portal" (LEX/Blackboard) apontada para um servidor que não é Blackboard → layout_changed', async () => {
     const err = await scrape({ ...opts(), source: 'portal' }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ScrapeError);
-    expect((err as ScrapeError).message).toMatch(/ainda não implementado/);
+    expect((err as ScrapeError).code).toBe('layout_changed');
   });
 });
 

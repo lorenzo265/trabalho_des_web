@@ -6,6 +6,7 @@ import { createMockPortalAdapter } from './adapters/mock-portal';
 import { createPortalAdapter } from './adapters/portal';
 import type { SourceAdapter } from './adapters/types';
 import { ScrapeError } from './errors';
+import { SESSION_FILE } from './lex/config';
 
 export interface ScrapeOptions {
   source: 'mock' | 'portal';
@@ -14,6 +15,11 @@ export interface ScrapeOptions {
   password: string;
   /** Caminho do Chromium; padrão: `CHROMIUM_PATH` ou o navegador instalado pelo Playwright. */
   chromiumPath?: string;
+  /**
+   * Arquivo de sessão (cookies) do login assistido — `npm run lex:login`. Vale para `source: 'portal'`, onde
+   * senha e MFA não passam pelo scraper. Padrão: `LEX_SESSION_FILE` ou data/lex-session.json, se existir.
+   */
+  storageState?: string;
   /** Pausa educada entre páginas, em ms (padrão 150). */
   delayMs?: number;
   /** Timeout de cada passo, em ms (padrão 15000). */
@@ -87,7 +93,12 @@ export async function scrape(opts: ScrapeOptions, deps: { adapter?: SourceAdapte
   let browser: Browser | undefined;
   try {
     browser = await launch(opts);
-    const context = await browser.newContext({ locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' });
+    const sessionFile = opts.storageState ?? (opts.source === 'portal' && existsSync(SESSION_FILE) ? SESSION_FILE : undefined);
+    const context = await browser.newContext({
+      locale: 'pt-BR',
+      timezoneId: 'America/Sao_Paulo',
+      ...(sessionFile ? { storageState: sessionFile } : {}),
+    });
     context.setDefaultTimeout(timeoutMs);
     context.setDefaultNavigationTimeout(timeoutMs);
 

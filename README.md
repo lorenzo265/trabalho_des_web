@@ -51,14 +51,21 @@ o modelo de dados do acesso e do log, o fluxograma de acesso e registro do log e
 responsáveis, cronograma e objetivos), o logo (`logo-edumind.svg`/`.png`) e o texto para o fórum (`post-forum.txt`).
 Para regerar o PDF depois de editar `proposta.html`: `node docs/proposta/build_pdf.mjs`.
 
-## LEX (login assistido, em desenvolvimento)
+## LEX (Blackboard Learn Ultra da La Salle)
 
-O adaptador do LEX real (Blackboard Learn Ultra) ainda não existe; estes dois comandos preparam o reconhecimento. Rode **na sua máquina** (precisa de tela):
+O adaptador do LEX está em `apps/scraper/src/adapters/blackboard.ts` e é usado com `SCRAPER_SOURCE=portal`. Como o LEX exige senha e MFA,
+o login é **assistido**: você entra uma vez no navegador e o scraper reaproveita só a sessão. Rode **na sua máquina** (precisa de tela):
 
 ```bash
 npm run lex:login   # abre o navegador: você entra com senha e MFA; só a sessão é gravada em data/lex-session.json
-npm run lex:probe   # lê (só GET) alguns endpoints e grava um resumo SEM valores pessoais em data/lex-probe.txt
+npm run lex:probe   # (opcional) lê só GETs e grava um resumo SEM valores pessoais em data/lex-probe.txt
+# em .env: SCRAPER_SOURCE=portal  e  PORTAL_URL=https://lex.lasalle.edu.br
+npm run scrape      # lê as disciplinas do semestre em curso e grava data/scrapes/latest.json
 ```
+
+O que o LEX entrega: disciplinas do período em curso, professor, e os **trabalhos** (colunas de nota com prazo) com situação e nota
+(0–10). **Aulas não vêm**: o LEX não publica horário nem sala, então `lessons` fica vazio e as aulas seguem sendo cadastradas no EduMind.
+Se a sessão vencer, o sync avisa para rodar `npm run lex:login` de novo.
 
 A senha nunca passa pelo app. O arquivo de sessão vale como senha enquanto estiver ativo: fica em `data/` (fora do git) e não deve ser enviado a ninguém.
 
