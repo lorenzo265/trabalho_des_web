@@ -51,6 +51,17 @@ o modelo de dados do acesso e do log, o fluxograma de acesso e registro do log e
 responsáveis, cronograma e objetivos), o logo (`logo-edumind.svg`/`.png`) e o texto para o fórum (`post-forum.txt`).
 Para regerar o PDF depois de editar `proposta.html`: `node docs/proposta/build_pdf.mjs`.
 
+## LEX (login assistido, em desenvolvimento)
+
+O adaptador do LEX real (Blackboard Learn Ultra) ainda não existe; estes dois comandos preparam o reconhecimento. Rode **na sua máquina** (precisa de tela):
+
+```bash
+npm run lex:login   # abre o navegador: você entra com senha e MFA; só a sessão é gravada em data/lex-session.json
+npm run lex:probe   # lê (só GET) alguns endpoints e grava um resumo SEM valores pessoais em data/lex-probe.txt
+```
+
+A senha nunca passa pelo app. O arquivo de sessão vale como senha enquanto estiver ativo: fica em `data/` (fora do git) e não deve ser enviado a ninguém.
+
 ## Documentação
 
 - [Estrutura e tech stack do PoC](docs/superpowers/specs/2026-10-23-poc-estrutura-stack.md) ← **comece aqui**
