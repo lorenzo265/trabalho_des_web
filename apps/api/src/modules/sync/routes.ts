@@ -66,6 +66,7 @@ async function runSync(ctx: Ctx, userId: number, runId: number): Promise<void> {
     const raw = await Promise.race([
       ctx.scrape({
         source: config.scraperSource,
+        platform: config.portalPlatform,
         baseUrl: config.portalUrl,
         username: config.portalUser,
         password: config.portalPassword,

@@ -1,44 +1,28 @@
 import { ScrapeError } from '../errors';
+import { createMoodleAdapter } from './moodle';
 import type { SourceAdapter } from './types';
 
-/**
- * ESQUELETO do adaptador da faculdade real — ainda NÃO implementado.
- *
- * O que falta (ver docs/superpowers/specs/2026-10-23-poc-estrutura-stack.md, §9):
- *  - D1: descobrir qual é a plataforma (Moodle, LEX, portal próprio…). Prioridade de abordagem:
- *        API oficial/token > endpoint interno (JSON) > leitura do DOM (último recurso).
- *  - D2: como é o login (usuário/senha simples, SSO, MFA, captcha). Com MFA/captcha o caminho é o
- *        "login assistido" (o aluno entra num navegador e reaproveitamos a sessão); nunca burlamos.
- *  - Mapear: lista de disciplinas, professor/local, aulas (data, horário, conteúdo, sala) e
- *        trabalhos (prazo, situação, nota) para `ScrapedCourse` (contracts/src/scrape.ts), usando
- *        os helpers de `../normalize`.
- *  - Termos de uso (D10): somente leitura, conta do próprio aluno, limite de taxa.
- *
- * Para descobrir tudo isso: rode `npm run recon -- <url-do-portal>` (ver docs/recon/README.md). Ele grava
- * HTML limpo das páginas + `relatorio.md` (plataforma provável, tipo de login, tabelas, rotas JSON).
- *
- * Para implementar: copie `mock-portal.ts`, troque URLs/seletores, use as páginas revisadas do recon como
- * fixtures de teste e registre em `../scrape.ts`.
- */
-const NOT_IMPLEMENTED = () =>
-  new ScrapeError(
-    'unknown',
-    'Adaptador da faculdade real ainda não implementado (depende do reconhecimento da plataforma). ' +
-      'Use SCRAPER_SOURCE=mock enquanto isso.',
-  );
+/** Plataformas de faculdade que o scraper sabe ler. Para adicionar uma: novo adaptador + entrada aqui. */
+export const PORTAL_PLATFORMS = ['moodle'] as const;
+export type PortalPlatform = (typeof PORTAL_PLATFORMS)[number];
 
-export function createPortalAdapter(_baseUrl: string): SourceAdapter {
-  return {
-    source: 'portal',
-    writePaths: [],
-    login: async () => {
-      throw NOT_IMPLEMENTED();
-    },
-    listCourses: async () => {
-      throw NOT_IMPLEMENTED();
-    },
-    readCourse: async () => {
-      throw NOT_IMPLEMENTED();
-    },
-  };
+export function isPortalPlatform(value: string | undefined | null): value is PortalPlatform {
+  return !!value && (PORTAL_PLATFORMS as readonly string[]).includes(value);
+}
+
+/**
+ * Adaptador da faculdade real, escolhido pela plataforma (`PORTAL_PLATFORM`, padrão `moodle`).
+ * Se a faculdade usa outra plataforma, rode `npm run recon -- <url>` (docs/recon/README.md) e
+ * escreva um adaptador novo no mesmo molde de `moodle.ts`, usando as páginas do recon como fixtures.
+ */
+export function createPortalAdapter(baseUrl: string, platform: PortalPlatform = 'moodle'): SourceAdapter {
+  switch (platform) {
+    case 'moodle':
+      return createMoodleAdapter(baseUrl);
+    default:
+      throw new ScrapeError(
+        'unknown',
+        `Plataforma "${String(platform)}" não suportada. Suportadas: ${PORTAL_PLATFORMS.join(', ')}.`,
+      );
+  }
 }

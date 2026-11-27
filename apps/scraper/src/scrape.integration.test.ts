@@ -101,10 +101,16 @@ describe.skipIf(!chromiumOk)('scrape() contra o portal mock (Chromium real)', ()
     expect((err as ScrapeError).code).toBe('unreachable');
   });
 
-  it('adaptador da faculdade real ainda não implementado → erro amigável', async () => {
-    const err = await scrape({ ...opts(), source: 'portal' }).catch((e: unknown) => e);
+  it('adaptador Moodle apontado para um site que não é Moodle → erro amigável (sem travar)', async () => {
+    const err = await scrape({ ...opts(), source: 'portal', platform: 'moodle' }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ScrapeError);
-    expect((err as ScrapeError).message).toMatch(/ainda não implementado/);
+    expect((err as ScrapeError).message).toMatch(/Moodle|login/i);
+  });
+
+  it('plataforma desconhecida → erro amigável', async () => {
+    const err = await scrape({ ...opts(), source: 'portal', platform: 'sigaa' as never }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ScrapeError);
+    expect((err as ScrapeError).message).toMatch(/não suportada/);
   });
 });
 

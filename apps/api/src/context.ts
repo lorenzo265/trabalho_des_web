@@ -9,6 +9,8 @@ import type { RateLimiter } from './lib/rate-limit';
 /** Opções entregues ao scraper (interface implementada por `@edumind/scraper`). */
 export interface ScrapeOptions {
   source: 'mock' | 'portal';
+  /** Plataforma da faculdade quando `source` é `portal`. */
+  platform?: 'moodle';
   baseUrl: string;
   username: string;
   password: string;

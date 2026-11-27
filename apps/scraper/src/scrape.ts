@@ -3,12 +3,14 @@ import { chromium, type Browser } from 'playwright-core';
 import { scrapeResultSchema, type ScrapedCourse, type ScrapeResult } from '@edumind/contracts';
 import { ZodError } from 'zod';
 import { createMockPortalAdapter } from './adapters/mock-portal';
-import { createPortalAdapter } from './adapters/portal';
+import { createPortalAdapter, type PortalPlatform } from './adapters/portal';
 import type { SourceAdapter } from './adapters/types';
 import { ScrapeError } from './errors';
 
 export interface ScrapeOptions {
   source: 'mock' | 'portal';
+  /** Plataforma da faculdade quando `source` é `portal` (padrão: `moodle`). */
+  platform?: PortalPlatform;
   baseUrl: string;
   username: string;
   password: string;
@@ -23,7 +25,7 @@ export interface ScrapeOptions {
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 function adapterFor(opts: ScrapeOptions): SourceAdapter {
-  return opts.source === 'mock' ? createMockPortalAdapter(opts.baseUrl) : createPortalAdapter(opts.baseUrl);
+  return opts.source === 'mock' ? createMockPortalAdapter(opts.baseUrl) : createPortalAdapter(opts.baseUrl, opts.platform);
 }
 
 /** Traduz qualquer falha (Playwright, rede, zod) num `ScrapeError` com código estável. */
@@ -96,8 +98,9 @@ export async function scrape(opts: ScrapeOptions, deps: { adapter?: SourceAdapte
       const req = route.request();
       if (['image', 'media', 'font'].includes(req.resourceType())) return route.abort();
       if (req.method() === 'GET' || req.method() === 'HEAD') return route.continue();
-      const path = new URL(req.url()).pathname;
-      return adapter.writePaths.includes(path) ? route.continue() : route.abort();
+      const url = new URL(req.url());
+      if (adapter.writePaths.includes(url.pathname)) return route.continue();
+      return adapter.allowRequest?.(url, req.method(), req.postData()) ? route.continue() : route.abort();
     });
 
     const page = await context.newPage();

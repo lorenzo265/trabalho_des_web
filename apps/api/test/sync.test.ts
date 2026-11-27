@@ -51,7 +51,7 @@ describe('sincronização', () => {
     await agent.post('/api/sync').send({ baseUrl: 'http://evil', username: 'x', password: 'y' });
     await s.services.waitForSyncs();
     expect(s.scrape).toHaveBeenCalledWith({
-      source: 'mock', baseUrl: 'http://portal.local:4010', username: 'u@p.local', password: 'segredo-123', chromiumPath: '/x/chromium',
+      source: 'mock', platform: 'moodle', baseUrl: 'http://portal.local:4010', username: 'u@p.local', password: 'segredo-123', chromiumPath: '/x/chromium',
     });
   });
 

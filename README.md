@@ -31,6 +31,39 @@ Outros comandos: `npm test`, `npm run typecheck` (o GitHub Actions roda os dois,
 você escolher, sem scripts e com dados pessoais mascarados, para escrever o adaptador da faculdade:
 [`docs/recon/`](docs/recon/README.md).
 
+## Lendo a faculdade de verdade (Moodle)
+
+O scraper tem um adaptador do **Moodle** (`apps/scraper/src/adapters/moodle.ts`), validado contra um Moodle real. Para ver
+funcionando sem credenciais suas, leia o Moodle público de demonstração:
+
+```bash
+npm run scrape -- moodle-demo     # lista disciplinas, professores e trabalhos e grava data/scrapes/latest.json
+```
+
+Para sincronizar o **seu** Moodle pelo app, ponha no `.env` (nunca commite) e reinicie `npm run dev`:
+
+```bash
+SCRAPER_SOURCE=portal
+PORTAL_PLATFORM=moodle
+PORTAL_URL=https://ava.suafaculdade.edu.br     # raiz do Moodle (se ele fica numa subpasta, inclua: https://site.edu.br/moodle)
+PORTAL_USER=seu.usuario
+PORTAL_PASSWORD=sua-senha
+```
+
+| Dado | De onde vem | Observação |
+|---|---|---|
+| Disciplinas | Painel *Meus cursos* (cursos em andamento) | Se o painel falhar, usa o perfil |
+| Professor | `Informações do curso` | Em branco se a faculdade oculta os contatos |
+| Trabalhos | Atividades do tipo *Tarefa* | Prazo, situação do envio e nota; **tarefa sem prazo não entra** (o app precisa de uma data) |
+| Notas | Boletim do aluno, convertidas para 0–10 | Em branco se o curso oculta o boletim |
+| Aulas | Eventos de curso/grupo **com horário** no calendário | O Moodle não tem grade horária: só aparecem as aulas que o professor lançou no calendário, na janela de *próximos eventos* |
+
+Português e inglês são lidos. **Não** funciona (e avisa com mensagem clara) com login externo (SSO/Microsoft/Google), captcha ou
+dupla verificação; nesses casos o caminho é o *login assistido* (`docs/recon/README.md`). Se a sua faculdade **não** usa Moodle
+(SIGAA, Canvas, portal próprio…), rode `npm run recon -- <endereço>` e escreva um adaptador no molde do `moodle.ts`.
+A leitura é **somente leitura**: o navegador do scraper bloqueia qualquer requisição que não seja GET, exceto o login e as
+consultas internas do Moodle (`*_get_*`). Confira os termos de uso da faculdade antes de automatizar.
+
 ## O que o app faz além do básico
 
 - **Novidades da faculdade:** a cada sincronização o app compara com a anterior e mostra trabalho novo, prazo alterado, nota lançada, aula remarcada e sala alterada (cartão em *Aulas*, aviso no *Início* e selo no menu). A primeira sincronização é só a linha de base e não gera novidades. Para ver isso na demonstração: sincronize, rode `npm run portal:mudar` (o portal mock passa a mostrar mudanças) e sincronize de novo; `npm run portal:reset` desfaz.

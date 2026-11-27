@@ -18,6 +18,8 @@ export interface ApiConfig {
   llmModel: string;
   openRouterBaseUrl: string;
   scraperSource: 'mock' | 'portal';
+  /** Plataforma da faculdade quando SCRAPER_SOURCE=portal (hoje: moodle). */
+  portalPlatform: 'moodle';
   portalUrl: string;
   portalUser: string;
   portalPassword: string;
@@ -26,6 +28,11 @@ export interface ApiConfig {
 
 /** Raiz do repositório (apps/api/src → ../../..). Caminhos relativos do .env partem daqui. */
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+
+function portalPlatform(value: string | undefined): 'moodle' {
+  if (value === undefined || value === 'moodle') return 'moodle';
+  throw new Error(`PORTAL_PLATFORM="${value}" não é suportada. Suportadas: moodle.`);
+}
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   const str = (k: string): string | undefined => {
@@ -53,6 +60,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     llmModel: str('LLM_MODEL') ?? 'anthropic/claude-haiku-4.5',
     openRouterBaseUrl: (str('OPENROUTER_BASE_URL') ?? 'https://openrouter.ai/api/v1').replace(/\/+$/, ''),
     scraperSource: str('SCRAPER_SOURCE') === 'portal' ? 'portal' : 'mock',
+    portalPlatform: portalPlatform(str('PORTAL_PLATFORM')),
     portalUrl: str('PORTAL_URL') ?? 'http://localhost:4010',
     portalUser: str('PORTAL_USER') ?? 'aluno@portal.local',
     portalPassword: str('PORTAL_PASSWORD') ?? 'aluno123',

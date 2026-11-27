@@ -27,6 +27,12 @@ export interface SourceAdapter {
    */
   readonly writePaths: readonly string[];
 
+  /**
+   * Exceção fina à trava: libera uma requisição não-GET específica que só LÊ dados (ex.: o RPC de
+   * consulta que o Moodle usa para montar o painel). Opcional; sem ela vale só `writePaths`.
+   */
+  allowRequest?(url: URL, method: string, postData: string | null): boolean;
+
   login(page: Page, credentials: Credentials): Promise<void>;
   listCourses(page: Page): Promise<CourseRef[]>;
   readCourse(page: Page, ref: CourseRef): Promise<ScrapedCourse>;
