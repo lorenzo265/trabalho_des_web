@@ -11,6 +11,7 @@ async function main(): Promise<void> {
   const password = process.env.PORTAL_PASSWORD || 'aluno123';
   const chromiumPath = process.env.CHROMIUM_PATH || undefined;
 
+  if (source === 'portal') console.log('Fonte real (LEX): usa a sessão do `npm run lex:login`; senha e MFA não passam por aqui.');
   console.log(`Lendo "${source}" em ${baseUrl} …`);
   const result = await scrape({ source, baseUrl, username, password, ...(chromiumPath ? { chromiumPath } : {}) });
 
