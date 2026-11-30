@@ -10,6 +10,7 @@ import {
   goalSchema,
   gradeProjectionSchema,
   lessonSchema,
+  lexSessionStatusSchema,
   listOf,
   pageOf,
   studySessionSchema,
@@ -164,9 +165,29 @@ export function useStartSync() {
   });
 }
 
+/* ---------- Conexão com o LEX (sessão do login assistido) ---------- */
+export const useLexSession = (enabled = true) =>
+  useQuery({ queryKey: ['lex'], queryFn: () => api.get('/lex/session', lexSessionStatusSchema), enabled });
+
+export function useConnectLex() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (state: unknown) => api.post('/lex/session', state, lexSessionStatusSchema),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['lex'] }),
+  });
+}
+
+export function useDisconnectLex() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.del('/lex/session'),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['lex'] }),
+  });
+}
+
 /** Depois que um sync termina, recarrega o que ele pode ter alterado. */
 export function refreshAfterSync(qc: ReturnType<typeof useQueryClient>) {
-  for (const key of ['subjects', 'subject', 'lessons', 'assignments', 'stats', 'changes', 'grades']) void qc.invalidateQueries({ queryKey: [key] });
+  for (const key of ['subjects', 'subject', 'lessons', 'assignments', 'stats', 'changes', 'grades', 'lex']) void qc.invalidateQueries({ queryKey: [key] });
 }
 
 /**

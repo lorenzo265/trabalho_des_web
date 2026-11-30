@@ -39,6 +39,22 @@ describe('LessonsPage', () => {
     expect(screen.getByRole('button', { name: /Sincronizar/ })).toBeEnabled();
   });
 
+  it('com o LEX como fonte: pede para conectar a conta e só libera o sync com a sessão válida', async () => {
+    const lexOff = { connected: false, status: null, connectedAt: null, checkedAt: null };
+    stubApi(routes({ 'GET /api/config': { ...CONFIG, scraperSource: 'portal' }, 'GET /api/sync': { ...idle, source: 'portal' }, 'GET /api/lex/session': lexOff }));
+    const { unmount } = renderWithProviders(<LessonsPage />);
+    expect(await screen.findByText(/Fonte: LEX \(Blackboard da La Salle\)/)).toBeInTheDocument();
+    expect(await screen.findByText('Não conectada')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Sincronizar/ })).toBeDisabled();
+    unmount();
+
+    const lexOn = { connected: true, status: 'ok', connectedAt: '2026-11-06T11:00:00.000Z', checkedAt: null };
+    stubApi(routes({ 'GET /api/config': { ...CONFIG, scraperSource: 'portal' }, 'GET /api/sync': { ...idle, source: 'portal' }, 'GET /api/lex/session': lexOn }));
+    renderWithProviders(<LessonsPage />);
+    expect(await screen.findByText('Conectada')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: /Sincronizar/ })).toBeEnabled());
+  });
+
   it('última sincronização com sucesso mostra as contagens; com erro mostra o motivo', async () => {
     stubApi(routes({ 'GET /api/sync': { ...idle, last: fakeSyncRun() } }));
     const { unmount } = renderWithProviders(<LessonsPage />);
