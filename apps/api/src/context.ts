@@ -5,6 +5,7 @@ import type { Db } from './db/db';
 import type { LlmClient } from './modules/chat/llm';
 import type { AccessService } from './modules/access/service';
 import type { RateLimiter } from './lib/rate-limit';
+import type { SecretBox } from './lib/secret-box';
 
 /** Opções entregues ao scraper (interface implementada por `@edumind/scraper`). */
 export interface ScrapeOptions {
@@ -13,6 +14,8 @@ export interface ScrapeOptions {
   username: string;
   password: string;
   chromiumPath?: string;
+  /** Sessão do LEX do aluno (cookies do login assistido), decifrada do banco; só para `source: 'portal'`. */
+  storageState?: object;
 }
 export type ScrapeFn = (opts: ScrapeOptions) => Promise<ScrapeResult>;
 
@@ -34,6 +37,8 @@ export interface Ctx {
   access: AccessService;
   llm: LlmClient;
   scrape: ScrapeFn;
+  /** Cifra das sessões do LEX; `null` sem `LEX_SESSION_KEY`. */
+  secrets: SecretBox | null;
   limiters: { login: RateLimiter; register: RateLimiter; chat: RateLimiter };
   /** Usuários com resposta do tutor em andamento (1 stream por usuário). */
   activeStreams: Set<number>;

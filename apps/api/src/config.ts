@@ -22,10 +22,24 @@ export interface ApiConfig {
   portalUser: string;
   portalPassword: string;
   chromiumPath?: string;
+  /** Chave que cifra as sessões do LEX no banco (obrigatória com `SCRAPER_SOURCE=portal`). */
+  lexSessionKey?: string;
+  /** Pasta do build do front (apps/web/dist) que a API serve; `undefined` = só API (dev, o Vite serve o front). */
+  webDist?: string;
 }
 
 /** Raiz do repositório (apps/api/src → ../../..). Caminhos relativos do .env partem daqui. */
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+
+/** Erros de configuração que impedem subir em produção (a API não deve iniciar meio configurada). */
+export function configProblems(c: ApiConfig): string[] {
+  const out: string[] = [];
+  if (c.scraperSource === 'portal') {
+    if (!c.lexSessionKey || c.lexSessionKey.length < 16) out.push('LEX_SESSION_KEY (mínimo 16 caracteres) é obrigatória com SCRAPER_SOURCE=portal: ela cifra as sessões do LEX.');
+    if (!/^https:\/\//.test(c.portalUrl)) out.push('PORTAL_URL deve ser https:// (ex.: https://lex.lasalle.edu.br).');
+  }
+  return out;
+}
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   const str = (k: string): string | undefined => {
@@ -57,5 +71,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     portalUser: str('PORTAL_USER') ?? 'aluno@portal.local',
     portalPassword: str('PORTAL_PASSWORD') ?? 'aluno123',
     chromiumPath: str('CHROMIUM_PATH'),
+    lexSessionKey: str('LEX_SESSION_KEY'),
+    webDist: str('WEB_DIST'),
   };
 }

@@ -6,6 +6,7 @@ import type { SyncRunRow } from '../../db/rows';
 import { HttpError } from '../../lib/errors';
 import { toSyncRun } from '../../lib/mappers';
 import { requireAuth } from '../../middleware/auth';
+import { loadSession, markChecked } from '../lex/sessions';
 import { importScrape } from './import';
 
 const SCRAPE_TIMEOUT_MS = 5 * 60_000;
@@ -37,6 +38,12 @@ export function syncRoutes(ctx: Ctx): Router {
   r.post('/sync', (req, res) => {
     const userId = req.auth!.user.id;
     if (latest(userId, true)) throw new HttpError(409, 'sync_running', 'Já existe uma sincronização em andamento.');
+    // LEX: o aluno precisa ter conectado a própria sessão (login assistido) antes de sincronizar.
+    if (config.scraperSource === 'portal') {
+      const session = ctx.secrets ? loadSession(db, ctx.secrets, userId) : 'none';
+      if (session === 'none') throw new HttpError(409, 'lex_not_connected', 'Conecte sua conta do LEX antes de sincronizar.');
+      if (session.status === 'expired') throw new HttpError(409, 'lex_session_expired', 'Sua sessão do LEX venceu. Entre no LEX de novo e reconecte.');
+    }
     const runId = insert(
       db,
       "insert into sync_runs (user_id, source, status, started_at) values (?, ?, 'running', ?)",
@@ -62,14 +69,19 @@ async function runSync(ctx: Ctx, userId: number, runId: number): Promise<void> {
     );
 
   let timer: NodeJS.Timeout | undefined;
+  const portal = config.scraperSource === 'portal';
   try {
+    const session = portal && ctx.secrets ? loadSession(db, ctx.secrets, userId) : 'none';
+    if (portal && session === 'none') throw new Error('Conecte sua conta do LEX antes de sincronizar.');
     const raw = await Promise.race([
       ctx.scrape({
         source: config.scraperSource,
         baseUrl: config.portalUrl,
-        username: config.portalUser,
-        password: config.portalPassword,
+        // No LEX não há usuário e senha no servidor: vale a sessão do próprio aluno.
+        username: portal ? '' : config.portalUser,
+        password: portal ? '' : config.portalPassword,
         chromiumPath: config.chromiumPath,
+        ...(portal && session !== 'none' ? { storageState: session.state } : {}),
       }),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error('tempo esgotado ao ler a plataforma')), SCRAPE_TIMEOUT_MS);
@@ -78,8 +90,12 @@ async function runSync(ctx: Ctx, userId: number, runId: number): Promise<void> {
     const parsed = scrapeResultSchema.safeParse(raw);
     if (!parsed.success) throw new Error('a plataforma retornou dados em formato inesperado');
     finish('ok', importScrape(db, userId, parsed.data, ctx.now(), { syncRunId: runId }), null);
+    if (portal) markChecked(db, userId, 'ok', ctx.now());
   } catch (e) {
-    const msg = (e instanceof Error ? e.message : String(e)).split(config.portalPassword).join('***');
+    // O LEX recusou a sessão: marca como vencida para a tela pedir a reconexão.
+    if (portal && (e as { code?: string }).code === 'invalid_credentials') markChecked(db, userId, 'expired', ctx.now());
+    const text = e instanceof Error ? e.message : String(e);
+    const msg = config.portalPassword ? text.split(config.portalPassword).join('***') : text;
     finish('error', null, `Não foi possível sincronizar: ${msg}`.slice(0, 300));
   } finally {
     clearTimeout(timer);
