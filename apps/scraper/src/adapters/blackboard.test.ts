@@ -1,7 +1,7 @@
-import type { Page } from 'playwright-core';
 import { scrapedCourseSchema } from '@edumind/contracts';
 import { describe, expect, it } from 'vitest';
 import { ScrapeError } from '../errors';
+import type { ReadOnlyApi } from './types';
 import {
   assignmentColumns,
   buildAssignments,
@@ -95,7 +95,7 @@ describe('funções puras do LEX', () => {
 
 type Reply = { status?: number; body?: unknown; throws?: Error };
 
-function fakePage(routes: Record<string, Reply>, calls: string[] = []): Page {
+function fakeApi(routes: Record<string, Reply>, calls: string[] = []): ReadOnlyApi {
   const get = async (url: string) => {
     const { pathname, search } = new URL(url);
     const key = Object.keys(routes).find((k) => `${pathname}${search}`.startsWith(k));
@@ -106,7 +106,7 @@ function fakePage(routes: Record<string, Reply>, calls: string[] = []): Page {
     const status = r.status ?? 200;
     return { status: () => status, ok: () => status >= 200 && status < 300, json: async () => r.body };
   };
-  return { context: () => ({ request: { get } }) } as unknown as Page;
+  return { get } as unknown as ReadOnlyApi;
 }
 
 const BASE = 'https://lex.exemplo.edu.br';
@@ -132,19 +132,18 @@ const happyRoutes: Record<string, Reply> = {
 };
 
 describe('createBlackboardAdapter', () => {
-  it('lê disciplinas e trabalhos no formato do contrato (somente GET, sem POST)', async () => {
+  it('lê disciplinas e trabalhos no formato do contrato (só GET: o cliente nem expõe POST)', async () => {
     const adapter = createBlackboardAdapter(BASE, { now: () => NOW });
-    expect(adapter.writePaths).toEqual([]);
     const calls: string[] = [];
     // A 2ª página das disciplinas (offset=1) vem vazia: o adaptador segue o nextPage e para.
     // No fakePage vale a primeira rota que casa, então a mais específica vem antes.
-    const page = fakePage({ '/learn/api/v1/users/me/memberships?offset=1': { body: { results: [] } }, ...happyRoutes }, calls);
+    const api = fakeApi({ '/learn/api/v1/users/me/memberships?offset=1': { body: { results: [] } }, ...happyRoutes }, calls);
 
-    await adapter.login(page, { username: '', password: '' });
-    const refs = await adapter.listCourses(page);
+    await adapter.login(api);
+    const refs = await adapter.listCourses(api);
     expect(refs).toEqual([{ externalId: '_11524_1', name: 'DISPOSITIVOS', url: ref.url }]);
 
-    const course = await adapter.readCourse(page, refs[0]!);
+    const course = await adapter.readCourse(api, refs[0]!);
     expect(scrapedCourseSchema.parse(course)).toEqual(course);
     expect(course.professor).toBe('Rogério Ramos');
     expect(course.lessons).toEqual([]);
@@ -157,7 +156,7 @@ describe('createBlackboardAdapter', () => {
   it('sessão vencida (401 ou redirecionamento) vira pedido de novo login assistido', async () => {
     for (const status of [401, 403, 302]) {
       const adapter = createBlackboardAdapter(BASE, { now: () => NOW });
-      const err = await adapter.login(fakePage({ '/learn/api/v1/users/me': { status } }), { username: '', password: '' }).catch((e: unknown) => e);
+      const err = await adapter.login(fakeApi({ '/learn/api/v1/users/me': { status } })).catch((e: unknown) => e);
       expect(err).toBeInstanceOf(ScrapeError);
       expect((err as ScrapeError).code).toBe('invalid_credentials');
       expect((err as ScrapeError).message).toContain('lex:login');
@@ -165,14 +164,14 @@ describe('createBlackboardAdapter', () => {
   });
 
   it('LEX fora do ar (5xx) é "unreachable"; resposta inesperada é "layout_changed"', async () => {
-    const down = await createBlackboardAdapter(BASE).login(fakePage({ '/learn/api/v1/users/me': { status: 503 } }), { username: '', password: '' }).catch((e: unknown) => e);
+    const down = await createBlackboardAdapter(BASE).login(fakeApi({ '/learn/api/v1/users/me': { status: 503 } })).catch((e: unknown) => e);
     expect((down as ScrapeError).code).toBe('unreachable');
-    const odd = await createBlackboardAdapter(BASE).login(fakePage({ '/learn/api/v1/users/me': { body: {} } }), { username: '', password: '' }).catch((e: unknown) => e);
+    const odd = await createBlackboardAdapter(BASE).login(fakeApi({ '/learn/api/v1/users/me': { body: {} } })).catch((e: unknown) => e);
     expect((odd as ScrapeError).code).toBe('layout_changed');
   });
 
   it('não lê disciplina sem ter feito login', async () => {
-    const err = await createBlackboardAdapter(BASE).readCourse(fakePage({}), ref).catch((e: unknown) => e);
+    const err = await createBlackboardAdapter(BASE).readCourse(fakeApi({}), ref).catch((e: unknown) => e);
     expect((err as ScrapeError).code).toBe('layout_changed');
   });
 });
