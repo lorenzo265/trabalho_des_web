@@ -1,0 +1,27 @@
+# Deploy em uma VPS: o app (porta 3000, só na rede interna) atrás do Caddy, que cuida do HTTPS (Let's Encrypt).
+# Uso: copie .env.example para .env, preencha DOMAIN e os segredos, e rode `docker compose up -d --build`.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SCRAPER_SOURCE: portal
+      PORTAL_URL: https://lex.lasalle.edu.br
+    volumes:
+      - edumind-data:/data
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    ports: ['80:80', '443:443']
+    environment:
+      DOMAIN: ${DOMAIN:?defina DOMAIN no .env (ex.: edumind.exemplo.com.br)}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+volumes:
+  edumind-data:
+  caddy-data:
+  caddy-config:

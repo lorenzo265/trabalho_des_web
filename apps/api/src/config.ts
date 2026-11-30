@@ -50,7 +50,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   const dbPath = str('DB_PATH') ?? './data/edumind.db';
 
   return {
-    port: Number(str('API_PORT') ?? 3001),
+    port: Number(str('API_PORT') ?? str('PORT') ?? 3001),
     dbPath: dbPath === ':memory:' || isAbsolute(dbPath) ? dbPath : resolve(REPO_ROOT, dbPath),
     appName: str('APP_NAME') ?? 'EduMind',
     cookieSecure: flag('COOKIE_SECURE'),

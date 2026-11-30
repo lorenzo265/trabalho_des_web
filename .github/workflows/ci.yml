@@ -67,3 +67,32 @@ jobs:
             dev.log
             ${{ runner.temp }}/e2e-fail-*.png
           if-no-files-found: ignore
+
+  docker:
+    name: Imagem Docker (deploy)
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t edumind:ci .
+      - name: A API recusa subir sem a chave de cifra do LEX
+        run: |
+          if docker run --rm -e SCRAPER_SOURCE=portal -e PORTAL_URL=https://lex.exemplo.edu.br edumind:ci; then
+            echo "deveria ter falhado sem LEX_SESSION_KEY"; exit 1
+          fi
+      - name: Sobe a imagem e confere saúde, front e cabeçalhos
+        run: |
+          docker run -d --name edumind -p 3000:3000             -e SCRAPER_SOURCE=portal -e PORTAL_URL=https://lex.exemplo.edu.br             -e LEX_SESSION_KEY=chave-de-ci-com-mais-de-16             -e ADMIN_EMAIL=admin@ci.local -e ADMIN_PASSWORD=admin-ci-12345             edumind:ci
+          for i in $(seq 1 30); do curl -fs http://localhost:3000/api/health > /dev/null && break; sleep 2; done
+          curl -fs http://localhost:3000/api/health
+          curl -fs http://localhost:3000/ | grep -q 'id="root"'
+          curl -fs http://localhost:3000/aulas | grep -q 'id="root"'
+          curl -fsI http://localhost:3000/ | grep -i "content-security-policy: default-src 'self'"
+          curl -s http://localhost:3000/api/config | grep -q '"scraperSource":"portal"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/lex/session)" = 401
+          test "$(docker exec edumind id -u)" != 0
+      - name: Log do container em caso de falha
+        if: failure()
+        run: docker logs edumind || true
+

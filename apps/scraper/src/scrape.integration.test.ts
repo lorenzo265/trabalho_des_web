@@ -1,5 +1,5 @@
 import { createServer as createNetServer, type AddressInfo } from 'node:net';
-import type { Server } from 'node:http';
+import { createServer as createHttpServer, type Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { scrapeResultSchema } from '@edumind/contracts';
 import { buildFixtures } from './portal-mock/fixtures';
@@ -100,12 +100,6 @@ describe.skipIf(!chromiumOk)('scrape() contra o portal mock (Chromium real)', ()
     expect(err).toBeInstanceOf(ScrapeError);
     expect((err as ScrapeError).code).toBe('unreachable');
   });
-
-  it('fonte "portal" (LEX/Blackboard) apontada para um servidor que não é Blackboard → layout_changed', async () => {
-    const err = await scrape({ ...opts(), source: 'portal' }).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(ScrapeError);
-    expect((err as ScrapeError).code).toBe('layout_changed');
-  });
 });
 
 describe('scrape() sem navegador', () => {
@@ -119,5 +113,45 @@ describe('scrape() sem navegador', () => {
     }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ScrapeError);
     expect((err as ScrapeError).code).toBe('browser_unavailable');
+  });
+
+  // O LEX é lido por HTTP, sem navegador: estes testes valem em qualquer máquina. A sessão vai explícita para
+  // não depender de existir um data/lex-session.json local.
+  const EMPTY_SESSION = { cookies: [], origins: [] };
+  const lexOpts = (baseUrl: string) => ({ source: 'portal' as const, baseUrl, username: '', password: '', storageState: EMPTY_SESSION });
+  const withServer = async (status: number, body: string, fn: (url: string) => Promise<void>) => {
+    const srv = createHttpServer((_req, res) => {
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end(body);
+    });
+    await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', resolve));
+    try {
+      await fn(`http://127.0.0.1:${(srv.address() as AddressInfo).port}`);
+    } finally {
+      await new Promise<void>((resolve) => srv.close(() => resolve()));
+    }
+  };
+
+  it('LEX: servidor que recusa a sessão (401) → invalid_credentials', async () => {
+    await withServer(401, '{}', async (url) => {
+      const err = await scrape(lexOpts(url)).catch((e: unknown) => e);
+      expect((err as ScrapeError).code).toBe('invalid_credentials');
+    });
+  });
+
+  it('LEX: servidor que não é Blackboard (404) → layout_changed', async () => {
+    await withServer(404, '{}', async (url) => {
+      const err = await scrape(lexOpts(url)).catch((e: unknown) => e);
+      expect((err as ScrapeError).code).toBe('layout_changed');
+    });
+  });
+
+  it('LEX: fora do ar → unreachable', async () => {
+    const probe = createNetServer();
+    await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve));
+    const port = (probe.address() as AddressInfo).port;
+    await new Promise<void>((resolve) => probe.close(() => resolve()));
+    const err = await scrape(lexOpts(`http://127.0.0.1:${port}`)).catch((e: unknown) => e);
+    expect((err as ScrapeError).code).toBe('unreachable');
   });
 });
