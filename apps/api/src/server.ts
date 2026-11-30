@@ -1,4 +1,4 @@
-import { loadConfig } from './config';
+import { configProblems, loadConfig } from './config';
 import { createApp } from './app';
 import { systemClock, MINUTE } from './clock';
 import type { ScrapeFn } from './context';
@@ -10,6 +10,11 @@ import { OpenRouterLlm } from './modules/chat/openrouter';
 import { recoverStaleSyncs } from './modules/sync/import';
 
 const config = loadConfig();
+const problems = configProblems(config);
+if (problems.length) {
+  for (const p of problems) console.error(`[api] configuração inválida: ${p}`);
+  process.exit(1);
+}
 const db = openDb(config.dbPath);
 
 const llm: LlmClient = config.openRouterApiKey

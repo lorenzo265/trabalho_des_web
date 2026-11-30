@@ -1,0 +1,16 @@
+.git
+.github
+.claude
+node_modules
+**/node_modules
+data
+docs
+e2e
+**/dist
+**/*.db
+**/*.db-*
+.env
+.env.*
+!.env.example
+**/*.test.ts
+**/*.test.tsx

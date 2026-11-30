@@ -3,19 +3,24 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ChangesCard } from '../components/ChangesCard';
+import { LexConnect } from '../components/LexConnect';
 import { AssignmentRow, LessonRow } from '../components/items';
 import { Page } from '../components/layout/Page';
 import { Empty, ErrorState, SkeletonList, Spinner } from '../components/ui/bits';
 import { useToast } from '../components/ui/Toast';
 import { addDays, formatDateTime, formatDayMonthLong, todayLocal, weekdayShort, weekStartOf, formatDayMonth, relativeTime } from '../lib/dates';
 import { HELP } from '../lib/help';
-import { refreshAfterSync, useAssignments, useConfig, useLessons, useStartSync, useSyncStatus } from '../lib/queries';
+import { refreshAfterSync, useAssignments, useConfig, useLessons, useLexSession, useStartSync, useSyncStatus } from '../lib/queries';
 
 function SyncCard() {
   const status = useSyncStatus();
   const start = useStartSync();
   const config = useConfig();
   const qc = useQueryClient();
+  const isPortal = (status.data?.source ?? config.data?.scraperSource) === 'portal';
+  const lex = useLexSession(isPortal);
+  // No LEX só dá para sincronizar com a conta conectada e a sessão válida.
+  const needsLex = isPortal && !(lex.data?.connected && lex.data.status === 'ok');
   const toast = useToast();
   // Id da execução disparada por este clique; some quando o servidor reporta que ela terminou.
   const [startedId, setStartedId] = useState<number | null>(null);
@@ -41,7 +46,7 @@ function SyncCard() {
     return () => clearTimeout(t);
   }, [startedId]);
 
-  const source = (status.data?.source ?? config.data?.scraperSource) === 'mock' ? 'Portal de demonstração (local)' : 'Portal da faculdade';
+  const source = isPortal ? 'LEX (Blackboard da La Salle)' : 'Portal de demonstração (local)';
 
   return (
     <section className="card sync-card" aria-labelledby="h-sync">
@@ -72,12 +77,14 @@ function SyncCard() {
         </div>
         <button
           className="btn btn-primary"
-          disabled={running}
+          disabled={running || needsLex}
+          title={needsLex ? 'Conecte sua conta do LEX para sincronizar' : undefined}
           onClick={() => start.mutate(undefined, { onSuccess: (run) => setStartedId(run.id), onError: (e) => toast.error(e) })}
         >
           {running ? <Spinner /> : <RefreshCw size={18} />} {running ? 'Sincronizando…' : 'Sincronizar'}
         </button>
       </div>
+      {isPortal && <LexConnect />}
     </section>
   );
 }

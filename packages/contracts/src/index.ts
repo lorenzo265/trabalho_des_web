@@ -8,4 +8,5 @@ export * from './lessons';
 export * from './grades';
 export * from './changes';
 export * from './scrape';
+export * from './lex';
 export * from './admin';

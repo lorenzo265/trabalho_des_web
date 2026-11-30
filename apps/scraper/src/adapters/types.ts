@@ -1,4 +1,4 @@
-import type { Page } from 'playwright-core';
+import type { APIRequestContext, Page } from 'playwright-core';
 import type { ScrapedCourse } from '@edumind/contracts';
 
 export interface Credentials {
@@ -33,4 +33,18 @@ export interface SourceAdapter {
 
   /** Encerra a sessão do próprio scraper (opcional, melhor esforço). */
   logout?(page: Page): Promise<void>;
+}
+
+/** Cliente HTTP só de leitura: o adaptador de API não consegue (nem no tipo) fazer POST/PUT/DELETE. */
+export type ReadOnlyApi = Pick<APIRequestContext, 'get'>;
+
+/**
+ * Adaptador de plataforma que se lê por API REST, SEM navegador (ex.: LEX/Blackboard). A sessão (cookies do
+ * login assistido) já vem no cliente HTTP; `login` só confirma que ela ainda vale. Somente leitura.
+ */
+export interface ApiAdapter {
+  readonly source: 'portal';
+  login(api: ReadOnlyApi): Promise<void>;
+  listCourses(api: ReadOnlyApi): Promise<CourseRef[]>;
+  readCourse(api: ReadOnlyApi, ref: CourseRef): Promise<ScrapedCourse>;
 }

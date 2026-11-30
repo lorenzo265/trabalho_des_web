@@ -69,6 +69,10 @@ Se a sessão vencer, o sync avisa para rodar `npm run lex:login` de novo.
 
 A senha nunca passa pelo app. O arquivo de sessão vale como senha enquanto estiver ativo: fica em `data/` (fora do git) e não deve ser enviado a ninguém.
 
+## Deploy
+
+Imagem Docker única (API + front, LEX por HTTP, sem navegador no servidor): veja [`docs/deploy.md`](docs/deploy.md) (VPS com Docker Compose + HTTPS, ou PaaS com volume).
+
 ## Documentação
 
 - [Estrutura e tech stack do PoC](docs/superpowers/specs/2026-10-23-poc-estrutura-stack.md) ← **comece aqui**

@@ -1,16 +1,15 @@
-import type { APIRequestContext, Page } from 'playwright-core';
 import type { ScrapedAssignment, ScrapedCourse } from '@edumind/contracts';
 import { ScrapeError } from '../errors';
 import { cleanText, dedupeByExternalId, emptyToNull } from '../normalize';
-import type { CourseRef, SourceAdapter } from './types';
+import type { ApiAdapter, CourseRef, ReadOnlyApi } from './types';
 
 /**
  * Adaptador do LEX (Blackboard Learn Ultra da La Salle). SOMENTE LEITURA: só faz GET nos endpoints
  * REST que o próprio navegador do aluno usa (reconhecidos com `npm run lex:probe`).
  *
- * Login: o LEX exige senha + MFA, então NÃO há login automático. O aluno entra uma vez com
- * `npm run lex:login` (login assistido) e o orquestrador abre o contexto com os cookies gravados
- * (`storageState`). Aqui `login()` só confirma que a sessão ainda vale.
+ * Sem navegador: só chamadas HTTP com os cookies da sessão. Login: o LEX exige senha + MFA, então NÃO há login
+ * automático. O aluno entra uma vez com `npm run lex:login` (login assistido) e a sessão gravada é entregue ao
+ * cliente HTTP (`storageState`). Aqui `login()` só confirma que ela ainda vale.
  *
  * Mapeamento (o que o LEX expõe → contrato):
  *  - disciplinas  ← /learn/api/v1/users/me/memberships?expand=course (só as do período em curso);
@@ -26,6 +25,7 @@ import type { CourseRef, SourceAdapter } from './types';
 
 const TIME_ZONE = 'America/Sao_Paulo';
 const MAX_PAGES = 20;
+const REQUEST_TIMEOUT_MS = 20_000;
 
 // --- Formato mínimo do que usamos nas respostas (o resto é ignorado) ---------------------------------
 
@@ -141,18 +141,17 @@ export interface BlackboardOptions {
   now?: () => Date;
 }
 
-export function createBlackboardAdapter(baseUrl: string, opts: BlackboardOptions = {}): SourceAdapter {
+export function createBlackboardAdapter(baseUrl: string, opts: BlackboardOptions = {}): ApiAdapter {
   const base = baseUrl.replace(/\/+$/, '');
   const now = opts.now ?? (() => new Date());
   let meId: string | undefined;
   const memberships = new Map<string, Membership>();
 
-  const apiOf = (page: Page): APIRequestContext => page.context().request;
   const layout = (what: string) => new ScrapeError('layout_changed', undefined, { cause: new Error(what) });
 
   /** GET em JSON. 401/403/redirect = sessão vencida; 5xx = plataforma fora do ar. */
-  async function getJson<T>(page: Page, path: string): Promise<T> {
-    const res = await apiOf(page).get(path.startsWith('http') ? path : `${base}${path}`, { maxRedirects: 0 });
+  async function getJson<T>(api: ReadOnlyApi, path: string): Promise<T> {
+    const res = await api.get(path.startsWith('http') ? path : `${base}${path}`, { maxRedirects: 0, timeout: REQUEST_TIMEOUT_MS });
     const status = res.status();
     if (status === 401 || status === 403 || (status >= 300 && status < 400)) {
       throw new ScrapeError(
@@ -170,11 +169,11 @@ export function createBlackboardAdapter(baseUrl: string, opts: BlackboardOptions
   }
 
   /** Lê todas as páginas de uma listagem (`paging.nextPage`). */
-  async function getAll<T>(page: Page, path: string): Promise<T[]> {
+  async function getAll<T>(api: ReadOnlyApi, path: string): Promise<T[]> {
     const items: T[] = [];
     let next: string | undefined = path;
     for (let i = 0; next && i < MAX_PAGES; i++) {
-      const body: Paged<T> = await getJson<Paged<T>>(page, next);
+      const body: Paged<T> = await getJson<Paged<T>>(api, next);
       items.push(...(body.results ?? []));
       next = body.paging?.nextPage || undefined;
     }
@@ -183,17 +182,15 @@ export function createBlackboardAdapter(baseUrl: string, opts: BlackboardOptions
 
   return {
     source: 'portal',
-    // Nenhum POST: o login é assistido (cookies vêm do storageState).
-    writePaths: [],
 
-    async login(page: Page) {
-      const me = await getJson<{ id?: string }>(page, '/learn/api/v1/users/me');
+    async login(api: ReadOnlyApi) {
+      const me = await getJson<{ id?: string }>(api, '/learn/api/v1/users/me');
       if (!me.id) throw layout('users/me sem id');
       meId = me.id;
     },
 
-    async listCourses(page: Page): Promise<CourseRef[]> {
-      const all = await getAll<Membership>(page, '/learn/api/v1/users/me/memberships?expand=course&limit=200');
+    async listCourses(api: ReadOnlyApi): Promise<CourseRef[]> {
+      const all = await getAll<Membership>(api, '/learn/api/v1/users/me/memberships?expand=course&limit=200');
       memberships.clear();
       const refs: CourseRef[] = [];
       for (const m of currentMemberships(all, now())) {
@@ -205,12 +202,12 @@ export function createBlackboardAdapter(baseUrl: string, opts: BlackboardOptions
       return refs;
     },
 
-    async readCourse(page: Page, ref: CourseRef): Promise<ScrapedCourse> {
+    async readCourse(api: ReadOnlyApi, ref: CourseRef): Promise<ScrapedCourse> {
       if (!meId) throw layout('readCourse antes de login');
       const id = encodeURIComponent(ref.externalId);
-      const columns = await getAll<Column>(page, `/learn/api/public/v1/courses/${id}/gradebook/columns?limit=100`);
-      const entries = await getAll<GradeEntry>(page, `/learn/api/public/v1/courses/${id}/gradebook/users/${encodeURIComponent(meId)}?limit=100`);
-      const teachers = await getAll<CourseUser>(page, `/learn/api/public/v1/courses/${id}/users?role=Instructor&expand=user&limit=20`);
+      const columns = await getAll<Column>(api, `/learn/api/public/v1/courses/${id}/gradebook/columns?limit=100`);
+      const entries = await getAll<GradeEntry>(api, `/learn/api/public/v1/courses/${id}/gradebook/users/${encodeURIComponent(meId)}?limit=100`);
+      const teachers = await getAll<CourseUser>(api, `/learn/api/public/v1/courses/${id}/users?role=Instructor&expand=user&limit=20`);
       return {
         externalId: ref.externalId,
         name: ref.name,
