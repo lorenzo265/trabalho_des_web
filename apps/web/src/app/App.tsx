@@ -1,6 +1,7 @@
 import { lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '../components/layout/AppShell';
+import { PwaStatus } from '../components/PwaStatus';
 import { CalendarPage } from '../pages/Calendar';
 import { DashboardPage } from '../pages/Dashboard';
 import { LessonsPage } from '../pages/Lessons';
@@ -24,32 +25,35 @@ const AdminSessionsPage = lazyNamed(() => import('../pages/admin/Sessions'), 'Ad
 
 export function App() {
   return (
-    <Routes>
-      <Route element={<PublicOnly />}>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/cadastro" element={<RegisterPage />} />
-      </Route>
-      <Route element={<RequireAuth />}>
-        <Route element={<AppShell />}>
-          <Route index element={<DashboardPage />} />
-          <Route path="disciplinas" element={<SubjectsPage />} />
-          <Route path="disciplinas/:id" element={<SubjectDetailPage />} />
-          <Route path="aulas" element={<LessonsPage />} />
-          <Route path="calendario" element={<CalendarPage />} />
-          <Route path="tutor/:threadId?" element={<TutorPage />} />
-          <Route path="progresso" element={<ProgressPage />} />
-          <Route path="perfil" element={<ProfilePage />} />
-          <Route element={<RequireAdmin />}>
-            <Route path="admin" element={<AdminLayout />}>
-              <Route index element={<AdminOverviewPage />} />
-              <Route path="usuarios" element={<AdminUsersPage />} />
-              <Route path="acessos" element={<AdminAccessLogsPage />} />
-              <Route path="sessoes" element={<AdminSessionsPage />} />
+    <>
+      <PwaStatus />
+      <Routes>
+        <Route element={<PublicOnly />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/cadastro" element={<RegisterPage />} />
+        </Route>
+        <Route element={<RequireAuth />}>
+          <Route element={<AppShell />}>
+            <Route index element={<DashboardPage />} />
+            <Route path="disciplinas" element={<SubjectsPage />} />
+            <Route path="disciplinas/:id" element={<SubjectDetailPage />} />
+            <Route path="aulas" element={<LessonsPage />} />
+            <Route path="calendario" element={<CalendarPage />} />
+            <Route path="tutor/:threadId?" element={<TutorPage />} />
+            <Route path="progresso" element={<ProgressPage />} />
+            <Route path="perfil" element={<ProfilePage />} />
+            <Route element={<RequireAdmin />}>
+              <Route path="admin" element={<AdminLayout />}>
+                <Route index element={<AdminOverviewPage />} />
+                <Route path="usuarios" element={<AdminUsersPage />} />
+                <Route path="acessos" element={<AdminAccessLogsPage />} />
+                <Route path="sessoes" element={<AdminSessionsPage />} />
+              </Route>
             </Route>
           </Route>
         </Route>
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
   );
 }

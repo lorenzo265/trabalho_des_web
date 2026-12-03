@@ -4,6 +4,7 @@ import {
   CalendarDays,
   CalendarRange,
   ChartColumn,
+  Download,
   GraduationCap,
   House,
   LogOut,
@@ -15,6 +16,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, useUser } from '../../app/auth';
 import { useChanges, useConfig, useRefreshOnSyncFinish } from '../../lib/queries';
 import { initials } from '../../lib/color';
+import { promptInstall, usePwa } from '../../lib/pwa';
 import { storage } from '../../lib/storage';
 import { Spinner } from '../ui/bits';
 import { Tour } from './Tour';
@@ -62,6 +64,7 @@ export function AppShell() {
   const location = useLocation();
   const [tourOpen, setTourOpen] = useState(() => storage.get(tourKey(user.id)) === null);
   const onTutor = location.pathname.startsWith('/tutor');
+  const pwa = usePwa();
 
   const closeTour = () => {
     storage.set(tourKey(user.id), '1');
@@ -94,6 +97,11 @@ export function AppShell() {
               <Shield size={20} /> Painel do admin
             </NavLink>
           </>
+        )}
+        {pwa.canInstall && !pwa.installed && (
+          <button className="nav-link nav-install" onClick={() => void promptInstall()}>
+            <Download size={20} /> Instalar app
+          </button>
         )}
         <div className="sidebar-user">
           <span className="avatar" aria-hidden>

@@ -68,6 +68,7 @@ export const HELP: Record<string, HelpContent> = {
       'Você pode entrar em qualquer aparelho com o mesmo e-mail e senha: seus dados ficam na sua conta.',
       'Em "Dispositivos conectados" dá para desconectar um aparelho que você não usa mais.',
       '"Meus acessos" mostra quando você entrou e saiu do app.',
+      'Em "App na tela inicial" você instala o EduMind no celular ou no computador. Sem internet, ele mostra os dados guardados no aparelho.',
     ],
   },
   admin: {

@@ -24,8 +24,9 @@ npm run dev              # api (3001) + web (5173) + portal mock (4010)
 Abra <http://localhost:5173>. Logins de demonstração criados pelo `seed`:
 `aluno@edumind.local` / `aluno12345` e (admin) `admin@edumind.local` / `admin12345`.
 
-Outros comandos: `npm test`, `npm run typecheck` (o GitHub Actions roda os dois, mais `build` e o `e2e`, em [`.github/workflows/ci.yml`](.github/workflows/ci.yml)), `npm run scrape` (roda o scraper pela linha de comando),
-`npm run e2e` (teste de ponta a ponta no navegador, com a pilha no ar) e `npm run e2e:shots` (também grava as capturas de tela em `docs/entrega/telas/`).
+Outros comandos: `npm test`, `npm run typecheck` (o GitHub Actions roda os dois, mais `build`, o `e2e` e o `e2e:pwa`, em [`.github/workflows/ci.yml`](.github/workflows/ci.yml)), `npm run scrape` (roda o scraper pela linha de comando),
+`npm run e2e` (teste de ponta a ponta no navegador, com a pilha no ar), `npm run e2e:shots` (também grava as capturas de tela em `docs/entrega/telas/`)
+e `npm run e2e:pwa` (app instalável e uso sem conexão, no build de produção; veja abaixo).
 
 `npm run recon -- <endereço-do-portal> --mask "Seu Nome"` abre o portal real num navegador visível e salva as páginas que
 você escolher, sem scripts e com dados pessoais mascarados, para escrever o adaptador da faculdade:
@@ -38,6 +39,27 @@ você escolher, sem scripts e com dados pessoais mascarados, para escrever o ada
 - **Calendário** (mês e semana) com aulas e prazos nas cores das disciplinas e **exportação `.ics`** para Google Agenda, Outlook ou Calendário da Apple. O arquivo é um download autenticado (não é um feed assinável: o app roda só em `localhost`).
 - **Notas e projeção** por disciplina (aba *Trabalhos*): média ponderada, meta de média e *quanto preciso tirar* nos trabalhos que faltam. Meta e pesos são do aluno e o sync não os sobrescreve; a nota, o prazo e a situação vêm da faculdade.
 - **Tutor com contexto:** além do nome da disciplina, o Tutor recebe tópicos pendentes, próximas aulas e prazos (limitados, e tratados como dados, nunca como instruções).
+
+## App instalável (PWA)
+
+O EduMind se instala na tela inicial do celular (e no computador) e abre sem internet:
+
+- **Instalar:** no Android/Chrome, pelo botão **Instalar app** em *Perfil* (ou no menu do navegador); no iPhone, Safari → Compartilhar →
+  *Adicionar à Tela de Início*. No computador, também aparece **Instalar app** na barra lateral. Ícones e manifesto em `apps/web/public/`
+  (`npm run icons -w @edumind/web` gera os ícones de novo a partir do logo).
+- **Sem conexão:** o service worker (`apps/web/src/pwa/sw.ts`, gerado como `/sw.js` no build) guarda os arquivos do app na instalação e,
+  com conexão, a última resposta de cada consulta da conta. Sem internet o app abre com esses dados e mostra a faixa *Sem conexão*;
+  alterações pedem conexão. Área do admin, sessão do LEX, estado da sincronização e arquivos `.ics`/`.csv` **nunca** são guardados, e os
+  dados guardados são apagados no login, no logout e quando a sessão expira.
+- **Versão nova:** depois de um deploy, o app mostra *Há uma versão nova do EduMind* com o botão **Atualizar**.
+- **Onde funciona:** só no build de produção (em `npm run dev` o service worker fica desligado) e só em HTTPS ou `localhost`
+  (o deploy em [`docs/deploy.md`](docs/deploy.md) já usa HTTPS). Para testar localmente:
+
+```bash
+npm run build && npm run seed
+WEB_DIST=$PWD/apps/web/dist npm run start -w @edumind/api   # abre em http://localhost:3001
+npm run e2e:pwa                                            # em outro terminal
+```
 
 ## Entrega da aula (23/10)
 

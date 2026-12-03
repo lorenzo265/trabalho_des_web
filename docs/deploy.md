@@ -58,6 +58,12 @@ Atualizar: `git pull && docker compose up -d --build`. Logs: `docker compose log
 - Defina as variáveis da tabela acima como segredos. O HTTPS vem do provedor (`TRUST_PROXY` e `COOKIE_SECURE` já estão `true`).
 - Health check: `GET /api/health`.
 
+## App instalável (PWA)
+
+Com HTTPS no ar, o app já pode ser instalado no celular (Perfil → **Instalar app**, ou Safari → *Adicionar à Tela de Início* no iPhone).
+A cada deploy o service worker muda de versão e quem estiver com o app aberto vê *Há uma versão nova* com o botão **Atualizar**.
+O `/sw.js` é servido com `Cache-Control: no-cache` (a CI confere); não coloque um CDN que guarde esse arquivo por mais tempo.
+
 ## Backup
 
 O banco é `/data/edumind.db` (+ `-wal`/`-shm`). Backup consistente com a aplicação rodando:

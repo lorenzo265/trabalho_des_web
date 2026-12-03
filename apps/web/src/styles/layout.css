@@ -68,3 +68,21 @@
   .only-mobile { display: none !important; }
 }
 @media (max-width: 899px) { .only-desktop { display: none !important; } }
+
+/* ---------- Faixa de conexão e de versão nova (PWA) ---------- */
+.pwa-status { display: grid; }
+.pwa-bar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: calc(env(safe-area-inset-top) + 8px) 16px 8px; font-size: .8125rem; line-height: 1.35;
+}
+.pwa-bar + .pwa-bar { padding-top: 8px; }
+.pwa-bar > svg { flex: none; }
+.pwa-bar > span { flex: 1; min-width: 12rem; }
+.pwa-offline { background: var(--warning-soft); color: var(--warning); border-bottom: 1px solid var(--border); }
+.pwa-update { background: var(--navy-800); color: #fff; }
+.pwa-update-btn { background: #fff; color: var(--navy-800); border: 0; }
+.pwa-update-btn:hover { background: var(--primary-soft); }
+@media (min-width: 900px) {
+  .nav-install { margin-top: auto; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; width: 100%; text-align: left; }
+  .nav-install + .sidebar-user { margin-top: 8px; }
+}
