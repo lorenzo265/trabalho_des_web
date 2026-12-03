@@ -8,7 +8,11 @@ import { AuthProvider } from './auth';
 export function makeQueryClient() {
   return new QueryClient({
     defaultOptions: {
-      queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 15_000 },
+      // offlineFirst: sem conexão a consulta ainda tenta uma vez (o service worker responde com os dados guardados);
+      // no modo padrão ("online") ela ficaria parada esperando a rede e a tela, carregando para sempre.
+      queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 15_000, networkMode: 'offlineFirst' },
+      // Alterações não ficam em fila esperando a rede: falham na hora com a mensagem de "sem conexão".
+      mutations: { networkMode: 'always' },
     },
   });
 }

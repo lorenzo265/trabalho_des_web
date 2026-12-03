@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth, useUser } from '../app/auth';
 import { AccessLogTable, Pager } from '../components/AccessLogTable';
+import { InstallCard } from '../components/InstallCard';
 import { Page } from '../components/layout/Page';
 import { Tour } from '../components/layout/Tour';
 import { Modal } from '../components/ui/Modal';
@@ -125,6 +126,8 @@ export function ProfilePage() {
           <span aria-hidden>›</span>
         </Link>
       )}
+
+      <InstallCard />
 
       <section className="card" aria-labelledby="h-devices">
         <div className="card-title">

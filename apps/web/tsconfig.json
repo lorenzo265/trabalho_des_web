@@ -1,5 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "jsx": "react-jsx", "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"] },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", "vite.config.ts"],
+  // O service worker tem outro ambiente (WebWorker): é checado por tsconfig.sw.json.
+  "exclude": ["src/pwa/sw.ts"]
 }

@@ -19,6 +19,14 @@ export function setUnauthorizedHandler(fn: (() => void) | null) {
 
 const NETWORK_MESSAGE = 'Não foi possível falar com o servidor. Verifique se a API está rodando.';
 
+/** Mensagem da falha de rede: sem internet no aparelho, diz isso (e o que dá para fazer) em vez de culpar a API. */
+export function networkMessage(method: string): string {
+  if (typeof navigator === 'undefined' || navigator.onLine !== false) return NETWORK_MESSAGE;
+  return method === 'GET'
+    ? 'Sem conexão, e isto ainda não está guardado neste aparelho. Tente de novo quando a internet voltar.'
+    : 'Sem conexão: para salvar alterações, conecte-se à internet.';
+}
+
 export async function errorFromResponse(res: Response): Promise<ApiError> {
   try {
     const parsed = apiErrorSchema.safeParse(await res.json());
@@ -49,7 +57,7 @@ async function request<S extends z.ZodType | undefined>(
     });
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e;
-    throw new ApiError(0, 'network', NETWORK_MESSAGE);
+    throw new ApiError(0, 'network', networkMessage(method));
   }
   if (!res.ok) {
     const err = await errorFromResponse(res);

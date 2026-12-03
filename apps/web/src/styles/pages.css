@@ -182,3 +182,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .projection.tone-info { background: var(--info-soft); color: var(--primary); }
 .projection.tone-warning { background: var(--warning-soft); color: var(--warning); }
 .projection.tone-danger { background: var(--danger-soft); color: var(--danger); }
+
+/* ---------- App instalável (PWA) ---------- */
+.install-card { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.install-card h2 { font-size: 1rem; margin: 0 0 2px; }
+.install-card p { margin: 0; }
+.install-icon { width: 40px; height: 40px; border-radius: 12px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; flex: none; }

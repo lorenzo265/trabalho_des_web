@@ -7,6 +7,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { api, ApiError, setUnauthorizedHandler } from '../lib/api';
+import { clearOfflineData } from '../lib/pwa';
 
 interface AuthState {
   user: User | null;
@@ -35,18 +36,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     staleTime: Infinity,
   });
 
-  /** Remove dados de outro usuário do cache (login/logout/sessão expirada). */
-  const resetCache = useCallback(() => {
+  /**
+   * Remove dados de outro usuário (login/logout/sessão expirada): do cache das consultas e do que o service worker
+   * guardou no aparelho para uso sem conexão.
+   */
+  const resetCache = useCallback(async () => {
     qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'config' && q.queryKey[0] !== 'me' });
+    await clearOfflineData();
   }, [qc]);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      resetCache();
+      void resetCache();
       qc.setQueryData(['me'], null);
     });
     return () => setUnauthorizedHandler(null);
   }, [qc, resetCache]);
+
+  /**
+   * Entrou: usa o usuário da resposta na hora e confirma com um GET /api/me em segundo plano. Esse GET é o que o
+   * service worker guarda para o app abrir sem conexão já com a conta (o POST do login não é guardado).
+   */
+  const signedIn = useCallback(
+    (user: User) => {
+      qc.setQueryData(['me'], user);
+      void qc.refetchQueries({ queryKey: ['me'], exact: true });
+    },
+    [qc],
+  );
 
   const value = useMemo<AuthState>(
     () => ({
@@ -54,24 +71,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading: me.isLoading,
       async login(input) {
         const res = await api.post('/auth/login', input, authResponseSchema);
-        resetCache();
-        qc.setQueryData(['me'], res.user);
+        await resetCache();
+        signedIn(res.user);
       },
       async register(input) {
         const res = await api.post('/auth/register', input, authResponseSchema);
-        resetCache();
-        qc.setQueryData(['me'], res.user);
+        await resetCache();
+        signedIn(res.user);
       },
       async logout() {
         try {
           await api.post('/auth/logout');
         } finally {
-          resetCache();
+          await resetCache();
           qc.setQueryData(['me'], null);
         }
       },
     }),
-    [me.data, me.isLoading, qc, resetCache],
+    [me.data, me.isLoading, qc, resetCache, signedIn],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
