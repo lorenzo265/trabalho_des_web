@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth, useUser } from '../app/auth';
 import { AccessLogTable, Pager } from '../components/AccessLogTable';
+import { GoogleCard } from '../components/GoogleCard';
 import { InstallCard } from '../components/InstallCard';
 import { Page } from '../components/layout/Page';
 import { Tour } from '../components/layout/Tour';
@@ -127,6 +128,8 @@ export function ProfilePage() {
         </Link>
       )}
 
+      <GoogleCard />
+
       <InstallCard />
 
       <section className="card" aria-labelledby="h-devices">
@@ -134,7 +137,7 @@ export function ProfilePage() {
           <h2 id="h-devices">Dispositivos conectados</h2>
         </div>
         <p className="muted small" style={{ marginTop: -6, marginBottom: 10 }}>
-          Você pode entrar em qualquer aparelho com o mesmo e-mail e senha. Seus dados ficam na conta, não no aparelho.
+          Você pode entrar em qualquer aparelho com a mesma conta. Seus dados ficam na conta, não no aparelho.
         </p>
         {sessions.isLoading ? (
           <SkeletonList n={2} h={60} />

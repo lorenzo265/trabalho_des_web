@@ -16,6 +16,10 @@ export const userSchema = z.object({
   weeklyGoalMinutes: z.number().int(),
   createdAt: isoDateTime,
   lastLoginAt: isoDateTime.nullable(),
+  /** Conta Google conectada: entra pelo botão "Entrar com Google". */
+  google: z.boolean(),
+  /** Conta com senha. Contas criadas pelo Google não têm senha e só entram pelo Google. */
+  hasPassword: z.boolean(),
 });
 export type User = z.infer<typeof userSchema>;
 
@@ -49,7 +53,7 @@ export const appConfigSchema = z.object({
   appName: z.string(),
   /** `demo` = tutor de demonstração (sem chave); `openrouter` = IA real. */
   aiMode: z.enum(['demo', 'openrouter']),
-  /** Login com Google: fica `false` no PoC local (ver docs). */
+  /** Login com Google: `true` com GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET configurados (ver docs/deploy.md). */
   googleEnabled: z.boolean(),
   /** Fonte dos scrapers: `mock` (portal de demonstração local) ou `portal` (faculdade real). */
   scraperSource: z.enum(['mock', 'portal']),

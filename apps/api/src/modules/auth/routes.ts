@@ -1,4 +1,4 @@
-import { Router, type Request, type Response } from 'express';
+import { Router } from 'express';
 import {
   loginInputSchema,
   profilePatchSchema,
@@ -11,25 +11,19 @@ import { HttpError, notFound, tooMany } from '../../lib/errors';
 import { clientIp, intParam, pagination, parseBody } from '../../lib/http';
 import { toAccessLog, toUser } from '../../lib/mappers';
 import { hashPassword, verifyPassword } from '../../lib/password';
-import { DAY } from '../../clock';
-import { SESSION_COOKIE, requireAuth } from '../../middleware/auth';
+import { requireAuth } from '../../middleware/auth';
 import { activeSessionsOfUser } from '../access/repo';
+import { sessionCookie, sessionMeta } from './session-cookie';
 import { findUserByEmail, findUserById, insertUser } from './users';
 
 export function authRoutes(ctx: Ctx): Router {
   const r = Router();
   const { db, config, limiters, access } = ctx;
 
-  const cookieOpts = {
-    httpOnly: true,
-    sameSite: 'strict' as const,
-    secure: config.cookieSecure,
-    path: '/',
-  };
-  const setSessionCookie = (res: Response, token: string) =>
-    res.cookie(SESSION_COOKIE, token, { ...cookieOpts, maxAge: config.sessionDays * DAY });
-  const clearSessionCookie = (res: Response) => res.clearCookie(SESSION_COOKIE, cookieOpts);
-  const meta = (req: Request) => ({ userAgent: req.get('user-agent') ?? undefined, ip: clientIp(req) });
+  const cookie = sessionCookie(config);
+  const setSessionCookie = cookie.set;
+  const clearSessionCookie = cookie.clear;
+  const meta = sessionMeta;
 
   r.post('/auth/register', async (req, res) => {
     const input = parseBody(registerInputSchema, req.body);
@@ -63,8 +57,8 @@ export function authRoutes(ctx: Ctx): Router {
     if (wait !== null) throw tooMany(wait);
 
     const user = findUserByEmail(db, input.email);
-    // Sempre gasta o tempo de um scrypt, exista a conta ou não.
-    const ok = await verifyPassword(input.password, user?.password_hash ?? null);
+    // Sempre gasta o tempo de um scrypt, exista a conta ou não (conta só do Google = sem senha = mesma resposta).
+    const ok = await verifyPassword(input.password, user?.password_hash || null);
     if (!user || !ok) {
       limiters.login.hit(key);
       throw new HttpError(401, 'invalid_credentials', 'E-mail ou senha incorretos.');

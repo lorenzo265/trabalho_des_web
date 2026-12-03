@@ -2,6 +2,7 @@ import type { ScrapeResult } from '@edumind/contracts';
 import type { ApiConfig } from './config';
 import type { Clock } from './clock';
 import type { Db } from './db/db';
+import type { GoogleClient } from './modules/auth/google';
 import type { LlmClient } from './modules/chat/llm';
 import type { AccessService } from './modules/access/service';
 import type { RateLimiter } from './lib/rate-limit';
@@ -26,6 +27,8 @@ export interface AppDeps {
   clock?: Clock;
   llm: LlmClient;
   scrape: ScrapeFn;
+  /** Cliente do Google (os testes passam um falso). Sem isto, usa o Google de verdade quando configurado. */
+  google?: GoogleClient;
 }
 
 /** Contexto compartilhado pelos módulos de rota. */
@@ -37,6 +40,8 @@ export interface Ctx {
   access: AccessService;
   llm: LlmClient;
   scrape: ScrapeFn;
+  /** Login com Google; `null` sem GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET. */
+  google: GoogleClient | null;
   /** Cifra das sessões do LEX; `null` sem `LEX_SESSION_KEY`. */
   secrets: SecretBox | null;
   limiters: { login: RateLimiter; register: RateLimiter; chat: RateLimiter };
