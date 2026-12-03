@@ -27,13 +27,17 @@ COPY apps/web apps/web
 RUN npm run build
 
 # --- imagem final ---
+# Sem navegador, o portal de demonstração (SCRAPER_SOURCE=mock) não funciona aqui: a imagem já vem apontada para o LEX.
+# Sem LEX_SESSION_KEY a API não sobe e o log diz o que falta (melhor que falhar só na hora de sincronizar).
 FROM node:22-bookworm-slim
 ENV NODE_ENV=production \
     PORT=3000 \
     DB_PATH=/data/edumind.db \
     WEB_DIST=/app/apps/web/dist \
     TRUST_PROXY=true \
-    COOKIE_SECURE=true
+    COOKIE_SECURE=true \
+    SCRAPER_SOURCE=portal \
+    PORTAL_URL=https://lex.lasalle.edu.br
 WORKDIR /app
 COPY --from=deps /app/node_modules node_modules
 COPY package.json tsconfig.base.json ./
