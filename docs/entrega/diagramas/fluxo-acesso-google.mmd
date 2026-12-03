@@ -1,0 +1,20 @@
+flowchart TD
+  A([Usuário abre o app]) --> B{Sessão válida?}
+  B -- sim --> APP([Entra no app])
+  B -- não --> L[Tela de Login]
+  L -- "E-mail e senha" --> P[Confere limite de tentativas,<br/>senha e conta ativa]
+  P --> F{Confere?}
+  F -- não --> FE[/Erro genérico ou 429;<br/>nada entra no log/]
+  F -- sim --> S
+  L -- "Entrar com Google" --> G2[API gera state e verificador PKCE,<br/>guarda no servidor por 10 min<br/>e redireciona ao Google]
+  G2 --> G3[Callback: confere state e cookie, troca o código<br/>com verificador e segredo, valida o id_token<br/>e exige e-mail verificado]
+  G3 --> G4{Confere?}
+  G4 -- não --> GE[/Volta ao login com o motivo:<br/>cancelado, expirou, falhou.../]
+  G4 -- sim --> G5{google_sub<br/>já ligado?}
+  G5 -- "sim" --> G6{Conta ativa?}
+  G6 -- não --> GE
+  G6 -- sim --> S
+  G5 -- "não, e-mail novo" --> G7[Cria conta sem senha,<br/>com google_sub] --> S
+  G5 -- "não, e-mail já tem senha" --> G8[/Não liga sozinho: o dono entra com<br/>senha e conecta em Perfil → Conta Google/]
+  S[Cria a SESSÃO do dispositivo, abre a linha do LOG<br/>com método password ou google e grava<br/>o cookie HttpOnly, SameSite=Strict] --> APP
+  APP --> J[Fim do acesso: Sair, 7 dias, desconectar aparelho ou admin.<br/>O LOG grava a hora e o motivo do logout;<br/>ao sair, o app também apaga os dados offline]

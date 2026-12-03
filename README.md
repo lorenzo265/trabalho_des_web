@@ -67,6 +67,13 @@ npm run e2e:pwa                                            # em outro terminal
 o modelo de dados do acesso e do log, o fluxograma de acesso e registro do log e a área do administrador. As capturas
 (`telas/`) e os diagramas (`diagramas/`) são gerados por `npm run e2e:shots` e pelos arquivos `.mmd`.
 
+## Relatório final
+
+[`docs/entrega/RelatorioFinal_EduMind.docx`](docs/entrega/RelatorioFinal_EduMind.docx) (e `.pdf`): proposta × entregue, arquitetura,
+telas, modelo de dados, segurança, testes, deploy e limitações. Gerado por `python3 docs/entrega/build_relatorio_final.py`, com os
+diagramas `docs/entrega/diagramas/*-final.mmd` / `fluxo-acesso-google.mmd` e as capturas 19–25 de `docs/entrega/telas/`
+(23–25 por `node docs/entrega/capturas_final.mjs`, com o build de produção no ar).
+
 ## Proposta do trabalho final (26/10)
 
 [`docs/proposta/`](docs/proposta/) tem a proposta em PDF (`PropostaTrabalhoFinal_EduMind.pdf`: grupo, identidade visual, escopo,
