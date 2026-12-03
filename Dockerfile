@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # EduMind: API + front (build do Vite servido pela própria API) numa imagem só. O LEX é lido por HTTP:
-# NÃO há Chromium aqui. Dados em /data (monte um volume!).
+# NÃO há Chromium aqui. Dados em /data: monte um volume ali (o docker-compose.yml já monta; no Railway, crie o volume no painel).
 
 # --- dependências de produção (compila better-sqlite3 se não houver binário pronto) ---
 FROM node:22-bookworm-slim AS deps
@@ -43,7 +43,6 @@ COPY apps/scraper apps/scraper
 COPY --from=web /app/apps/web/dist apps/web/dist
 RUN mkdir -p /data && chown node:node /data
 USER node
-VOLUME /data
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"

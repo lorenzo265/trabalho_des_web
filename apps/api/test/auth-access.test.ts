@@ -127,6 +127,15 @@ describe('limites e proteções', () => {
     expect((await request(t.app).get('/api/health').set('Origin', 'http://evil.example')).status).toBe(200); // GET não é bloqueado
   });
 
+  it('aceita o endereço público (PUBLIC_URL) mesmo quando o proxy troca o Host', async () => {
+    const s = makeApp({ config: { publicUrl: 'https://edumind.up.railway.app' } });
+    const send = (origin: string) =>
+      request(s.app).post('/api/auth/login').set('Host', 'app-interno:3000').set('Origin', origin).send({ email: 'a@x.com', password: 'x' });
+    expect((await send('https://edumind.up.railway.app')).status).toBe(401); // passou do filtro de origem
+    expect((await send('http://edumind.up.railway.app')).status).toBe(403); // http ≠ https
+    expect((await send('https://outro.up.railway.app')).status).toBe(403);
+  });
+
   it('cabeçalhos de segurança e 404 em JSON', async () => {
     const res = await request(t.app).get('/api/nao-existe');
     expect(res.status).toBe(404);

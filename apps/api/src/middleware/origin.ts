@@ -6,8 +6,8 @@ const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 /**
  * Proteção CSRF extra (além do cookie SameSite=Strict): em métodos que alteram estado,
- * se o navegador enviar `Origin`, ele precisa ser o próprio Host ou uma origem permitida.
- * Clientes sem `Origin` (curl, testes) passam.
+ * se o navegador enviar `Origin`, ele precisa ser o próprio Host, o endereço público (`PUBLIC_URL`, para proxies que
+ * trocam o Host) ou uma origem permitida. Clientes sem `Origin` (curl, testes) passam.
  */
 export function originCheck(config: ApiConfig) {
   return (req: Request, _res: Response, next: NextFunction): void => {
@@ -21,7 +21,8 @@ export function originCheck(config: ApiConfig) {
     }
     const own = req.headers.host;
     const forwarded = config.trustProxy ? req.headers['x-forwarded-host'] : undefined;
-    if (host && (host === own || host === forwarded || config.allowedOrigins.includes(origin))) {
+    const allowed = origin === config.publicUrl || config.allowedOrigins.includes(origin);
+    if (host && (host === own || host === forwarded || allowed)) {
       return next();
     }
     next(new HttpError(403, 'bad_origin', 'Origem não permitida.'));

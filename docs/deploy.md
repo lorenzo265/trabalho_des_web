@@ -31,7 +31,7 @@ Limites conhecidos:
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | recomendado | cria/promove o administrador ao subir (senha com 8+ caracteres) |
 | `OPENROUTER_API_KEY` | opcional | tutor de IA real; sem ela roda em modo demonstração |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | opcional (juntos) | login com Google; sem eles o botão fica "em breve" (veja abaixo) |
-| `PUBLIC_URL` | opcional | endereço público (`https://seu.dominio`), se o proxy não repassar o `Host` original |
+| `PUBLIC_URL` | recomendado em PaaS | endereço público (`https://seu.dominio`): retorno do Google e origem aceita nos formulários, mesmo se o proxy trocar o `Host` |
 | `LLM_MODEL` | opcional | modelo do tutor (padrão `anthropic/claude-haiku-4.5`) |
 | `DB_PATH`, `WEB_DIST`, `PORT`, `TRUST_PROXY`, `COOKIE_SECURE` | já definidos na imagem | `/data/edumind.db`, `/app/apps/web/dist`, `3000`, `true`, `true` |
 | `DOMAIN` | só no compose | domínio público para o HTTPS do Caddy |
@@ -60,6 +60,49 @@ Atualizar: `git pull && docker compose up -d --build`. Logs: `docker compose log
 - **Volume persistente em `/data`** (sem ele, o banco some a cada deploy). Uma instância só.
 - Defina as variáveis da tabela acima como segredos. O HTTPS vem do provedor (`TRUST_PROXY` e `COOKIE_SECURE` já estão `true`).
 - Health check: `GET /api/health`.
+
+### Railway, passo a passo
+
+O Railway constrói pelo `Dockerfile` da raiz e faz deploy a cada push na `main`. O endereço `https://<nome>.up.railway.app`
+já vem com HTTPS, então não precisa comprar domínio.
+
+1. **Projeto:** em <https://railway.com>, entre com o GitHub → **New Project** → **Deploy from GitHub repo** →
+   `lorenzo265/trabalho_des_web`. O Railway acha o `Dockerfile` sozinho. O primeiro deploy pode falhar por falta das
+   variáveis: siga os passos abaixo e faça **Redeploy**.
+2. **Volume (obrigatório):** no canvas do projeto, botão direito (ou `Ctrl+K` / `⌘K`) → **Volume**, ligado ao serviço do EduMind,
+   com *mount path* **`/data`**. Sem ele, o banco some a cada deploy.
+3. **Endereço:** em **Settings → Networking → Public Networking → Generate Domain**. Se pedir a porta, use **3000**.
+4. **Healthcheck:** em **Settings → Deploy → Healthcheck Path**, coloque **`/api/health`**.
+5. **Variáveis** (aba **Variables**; dá para colar várias de uma vez no **Raw Editor**):
+
+   ```
+   PORT=3000
+   RAILWAY_RUN_UID=0
+   PUBLIC_URL=https://<nome>.up.railway.app
+   ADMIN_EMAIL=<e-mail do administrador>
+   ADMIN_PASSWORD=<senha forte, 8+ caracteres>
+   SCRAPER_SOURCE=portal
+   PORTAL_URL=https://lex.lasalle.edu.br
+   LEX_SESSION_KEY=<gerada com o comando da seção "Variáveis de ambiente">
+   OPENROUTER_API_KEY=<opcional: tutor de IA real>
+   GOOGLE_CLIENT_ID=<opcional: login com Google>
+   GOOGLE_CLIENT_SECRET=<opcional: login com Google>
+   ```
+
+   - `RAILWAY_RUN_UID=0`: o Railway monta o volume como `root` e a imagem roda como usuário comum, que não conseguiria gravar
+     o banco (a API para com a mensagem *Sem permissão para gravar o banco*). É a correção que a documentação do Railway indica.
+   - `PUBLIC_URL`: o endereço do passo 3, sem `/` no fim. Fixa o retorno do Google e a origem aceita nos formulários, mesmo que
+     o proxy do Railway troque o `Host`.
+   - Sem `SCRAPER_SOURCE=portal` o app tenta o portal de demonstração, que só existe no `npm run dev`.
+6. **Conferir:** abra `https://<nome>.up.railway.app/api/health` (`{"ok":true}`) e `/api/config` (`"googleEnabled":true` se
+   configurou o Google). Entre com o administrador. Em **Perfil → Dispositivos conectados**, confira se aparece o **seu IP**
+   (e não um IP interno: se for interno, o limite de tentativas por IP vira um só para todos; avise para ajustarmos o `TRUST_PROXY`).
+   No celular Android, abra o endereço no Chrome e instale pelo **Perfil → Instalar app**.
+7. **Google:** com o endereço pronto, crie o cliente OAuth (seção [Login com Google](#login-com-google)) com o retorno
+   `https://<nome>.up.railway.app/api/auth/google/callback`, preencha as duas variáveis e o Railway faz o redeploy.
+
+Cada redeploy com volume tem alguns segundos fora do ar (o Railway não sobrepõe versões quando há volume). Logs: aba
+**Deployments → View logs**.
 
 ## App instalável (PWA)
 

@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { accessSync, constants, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 export type Db = Database.Database;
@@ -22,7 +22,19 @@ export function migrate(db: Db): void {
 /** Abre (criando a pasta, se preciso) e migra o banco. `:memory:` serve para testes. */
 export function openDb(path: string): Db {
   const inMemory = path === ':memory:';
-  if (!inMemory) mkdirSync(dirname(resolve(path)), { recursive: true });
+  if (!inMemory) {
+    const dir = dirname(resolve(path));
+    mkdirSync(dir, { recursive: true });
+    try {
+      accessSync(dir, constants.W_OK);
+    } catch {
+      // Sem isto o SQLite só diz "unable to open database file".
+      throw new Error(
+        `Sem permissão para gravar o banco em ${dir}. O volume foi montado com outro dono: dê permissão ao usuário do app ` +
+          '(no Railway, defina a variável RAILWAY_RUN_UID=0; veja docs/deploy.md).',
+      );
+    }
+  }
   const db = new Database(path);
   db.pragma('foreign_keys = ON');
   db.pragma('busy_timeout = 5000');
