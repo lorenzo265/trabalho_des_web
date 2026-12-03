@@ -65,7 +65,8 @@ export const HELP: Record<string, HelpContent> = {
   profile: {
     title: 'Como usar o Perfil',
     tips: [
-      'Você pode entrar em qualquer aparelho com o mesmo e-mail e senha: seus dados ficam na sua conta.',
+      'Você pode entrar em qualquer aparelho com a mesma conta: seus dados ficam na conta, não no aparelho.',
+      'Em "Conta Google" você conecta o Google para entrar com um toque, sem digitar a senha.',
       'Em "Dispositivos conectados" dá para desconectar um aparelho que você não usa mais.',
       '"Meus acessos" mostra quando você entrou e saiu do app.',
       'Em "App na tela inicial" você instala o EduMind no celular ou no computador. Sem internet, ele mostra os dados guardados no aparelho.',

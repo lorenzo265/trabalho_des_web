@@ -24,9 +24,10 @@ npm run dev              # api (3001) + web (5173) + portal mock (4010)
 Abra <http://localhost:5173>. Logins de demonstração criados pelo `seed`:
 `aluno@edumind.local` / `aluno12345` e (admin) `admin@edumind.local` / `admin12345`.
 
-Outros comandos: `npm test`, `npm run typecheck` (o GitHub Actions roda os dois, mais `build`, o `e2e` e o `e2e:pwa`, em [`.github/workflows/ci.yml`](.github/workflows/ci.yml)), `npm run scrape` (roda o scraper pela linha de comando),
-`npm run e2e` (teste de ponta a ponta no navegador, com a pilha no ar), `npm run e2e:shots` (também grava as capturas de tela em `docs/entrega/telas/`)
-e `npm run e2e:pwa` (app instalável e uso sem conexão, no build de produção; veja abaixo).
+Outros comandos: `npm test`, `npm run typecheck` (o GitHub Actions roda os dois, mais `build`, o `e2e`, o `e2e:pwa` e o `e2e:google`, em [`.github/workflows/ci.yml`](.github/workflows/ci.yml)), `npm run scrape` (roda o scraper pela linha de comando),
+`npm run e2e` (teste de ponta a ponta no navegador, com a pilha no ar), `npm run e2e:shots` (também grava as capturas de tela em `docs/entrega/telas/`),
+`npm run e2e:pwa` (app instalável e uso sem conexão, no build de produção; veja abaixo)
+e `npm run e2e:google` (login com Google contra um Google de teste; depois de `npm run build`).
 
 `npm run recon -- <endereço-do-portal> --mask "Seu Nome"` abre o portal real num navegador visível e salva as páginas que
 você escolher, sem scripts e com dados pessoais mascarados, para escrever o adaptador da faculdade:
@@ -60,6 +61,18 @@ npm run build && npm run seed
 WEB_DIST=$PWD/apps/web/dist npm run start -w @edumind/api   # abre em http://localhost:3001
 npm run e2e:pwa                                            # em outro terminal
 ```
+
+## Login com Google
+
+Com `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` configurados, o botão **Entrar com Google** do login e do cadastro fica ligado
+(sem eles, aparece "em breve"). O fluxo é todo no servidor (OAuth 2.0 + OpenID Connect com PKCE, em
+`apps/api/src/modules/auth/google*.ts`) e o login entra no log de acessos com o método **Google**.
+
+- Primeiro acesso pelo Google cria a conta (sem senha). Quem já tem conta com senha conecta o Google em *Perfil → Conta Google*;
+  o Google nunca se liga sozinho a uma conta existente só porque o e-mail é igual.
+- Como criar as credenciais no Google Cloud e o endereço de retorno: [`docs/deploy.md`](docs/deploy.md#login-com-google).
+- `npm run e2e:google` testa o fluxo inteiro no navegador sem o Google real: o script sobe um Google de teste e uma API própria
+  (porta 3002) apontando para ele.
 
 ## Entrega da aula (23/10)
 

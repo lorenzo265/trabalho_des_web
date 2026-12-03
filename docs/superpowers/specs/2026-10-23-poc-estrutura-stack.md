@@ -275,7 +275,7 @@ liberado no acesso de rede do ambiente.
 |---|---|---|
 | D1 | Qual é a plataforma da faculdade (Moodle, LEX, portal próprio)? | Desconhecida → **portal mock**; o adaptador real entra depois do reconhecimento |
 | D2 | Login da faculdade tem MFA/captcha? | Assumido usuário/senha simples; credenciais só por variável de ambiente local |
-| D3 | Login com Google (previsto no PDF) | Fora do PoC; botão aparece desabilitado ("em breve") |
+| D3 | Login com Google (previsto no PDF) | Fora do PoC; botão aparece desabilitado ("em breve"). **Feito no trabalho final (03/12):** OAuth no servidor com PKCE, ligado por `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` ([deploy](../../deploy.md#login-com-google)) |
 | D4 | IA real no tutor | Sem `OPENROUTER_API_KEY` → **modo demonstração**, rotulado na tela |
 | D5 | Web em vez de app móvel (PDF cita Android/iOS) | Web **mobile-first**; confirmar com o professor |
 

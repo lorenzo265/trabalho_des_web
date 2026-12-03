@@ -32,6 +32,12 @@ describe('strategyFor (service worker)', () => {
     }
   });
 
+  it('não intercepta o login com Google (navegação que vai ao Google e volta)', () => {
+    for (const p of ['/api/auth/google', '/api/auth/google?next=%2Fcalendario', '/api/auth/google/callback?code=x&state=y']) {
+      expect(strategyFor('GET', new URL(p, ORIGIN), ORIGIN, 'navigate')).toBe('network');
+    }
+  });
+
   it('não mexe em escrita nem em outros sites', () => {
     expect(strategyFor('POST', new URL('/api/auth/login', ORIGIN), ORIGIN, 'cors')).toBe('network');
     expect(strategyFor('DELETE', new URL('/api/subjects/1', ORIGIN), ORIGIN, 'cors')).toBe('network');

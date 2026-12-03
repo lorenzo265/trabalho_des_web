@@ -30,11 +30,14 @@ Limites conhecidos:
 | `LEX_SESSION_KEY` | sim (LEX) | cifra as sessões; mín. 16 caracteres; **se trocar, todos reconectam** |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | recomendado | cria/promove o administrador ao subir (senha com 8+ caracteres) |
 | `OPENROUTER_API_KEY` | opcional | tutor de IA real; sem ela roda em modo demonstração |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | opcional (juntos) | login com Google; sem eles o botão fica "em breve" (veja abaixo) |
+| `PUBLIC_URL` | recomendado em PaaS | endereço público (`https://seu.dominio`): retorno do Google e origem aceita nos formulários, mesmo se o proxy trocar o `Host` |
 | `LLM_MODEL` | opcional | modelo do tutor (padrão `anthropic/claude-haiku-4.5`) |
 | `DB_PATH`, `WEB_DIST`, `PORT`, `TRUST_PROXY`, `COOKIE_SECURE` | já definidos na imagem | `/data/edumind.db`, `/app/apps/web/dist`, `3000`, `true`, `true` |
 | `DOMAIN` | só no compose | domínio público para o HTTPS do Caddy |
 
-A API **não sobe** com `SCRAPER_SOURCE=portal` sem `LEX_SESSION_KEY` ou com `PORTAL_URL` fora de https (falha cedo, com mensagem).
+A API **não sobe** com `SCRAPER_SOURCE=portal` sem `LEX_SESSION_KEY`, com `PORTAL_URL` fora de https, ou com só um dos dois
+`GOOGLE_CLIENT_*` (falha cedo, com mensagem).
 
 Gere a chave: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
 
@@ -58,11 +61,82 @@ Atualizar: `git pull && docker compose up -d --build`. Logs: `docker compose log
 - Defina as variáveis da tabela acima como segredos. O HTTPS vem do provedor (`TRUST_PROXY` e `COOKIE_SECURE` já estão `true`).
 - Health check: `GET /api/health`.
 
+### Railway, passo a passo
+
+O Railway constrói pelo `Dockerfile` da raiz e faz deploy a cada push na `main`. O endereço `https://<nome>.up.railway.app`
+já vem com HTTPS, então não precisa comprar domínio.
+
+1. **Projeto:** em <https://railway.com>, entre com o GitHub → **New Project** → **Deploy from GitHub repo** →
+   `lorenzo265/trabalho_des_web`. O Railway acha o `Dockerfile` sozinho. O primeiro deploy pode falhar por falta das
+   variáveis: siga os passos abaixo e faça **Redeploy**.
+2. **Volume (obrigatório):** no canvas do projeto, botão direito (ou `Ctrl+K` / `⌘K`) → **Volume**, ligado ao serviço do EduMind,
+   com *mount path* **`/data`**. Sem ele, o banco some a cada deploy.
+3. **Endereço:** em **Settings → Networking → Public Networking → Generate Domain**. Se pedir a porta, use **3000**.
+4. **Healthcheck:** em **Settings → Deploy → Healthcheck Path**, coloque **`/api/health`**.
+5. **Variáveis** (aba **Variables**; dá para colar várias de uma vez no **Raw Editor**):
+
+   ```
+   PORT=3000
+   RAILWAY_RUN_UID=0
+   PUBLIC_URL=https://<nome>.up.railway.app
+   ADMIN_EMAIL=<e-mail do administrador>
+   ADMIN_PASSWORD=<senha forte, 8+ caracteres>
+   SCRAPER_SOURCE=portal
+   PORTAL_URL=https://lex.lasalle.edu.br
+   LEX_SESSION_KEY=<gerada com o comando da seção "Variáveis de ambiente">
+   OPENROUTER_API_KEY=<opcional: tutor de IA real>
+   GOOGLE_CLIENT_ID=<opcional: login com Google>
+   GOOGLE_CLIENT_SECRET=<opcional: login com Google>
+   ```
+
+   - `RAILWAY_RUN_UID=0`: o Railway monta o volume como `root` e a imagem roda como usuário comum, que não conseguiria gravar
+     o banco (a API para com a mensagem *Sem permissão para gravar o banco*). É a correção que a documentação do Railway indica.
+   - `PUBLIC_URL`: o endereço do passo 3, sem `/` no fim. Fixa o retorno do Google e a origem aceita nos formulários, mesmo que
+     o proxy do Railway troque o `Host`.
+   - Sem `SCRAPER_SOURCE=portal` o app tenta o portal de demonstração, que só existe no `npm run dev`.
+6. **Conferir:** abra `https://<nome>.up.railway.app/api/health` (`{"ok":true}`) e `/api/config` (`"googleEnabled":true` se
+   configurou o Google). Entre com o administrador. Em **Perfil → Dispositivos conectados**, confira se aparece o **seu IP**
+   (e não um IP interno: se for interno, o limite de tentativas por IP vira um só para todos; avise para ajustarmos o `TRUST_PROXY`).
+   No celular Android, abra o endereço no Chrome e instale pelo **Perfil → Instalar app**.
+7. **Google:** com o endereço pronto, crie o cliente OAuth (seção [Login com Google](#login-com-google)) com o retorno
+   `https://<nome>.up.railway.app/api/auth/google/callback`, preencha as duas variáveis e o Railway faz o redeploy.
+
+Cada redeploy com volume tem alguns segundos fora do ar (o Railway não sobrepõe versões quando há volume). Logs: aba
+**Deployments → View logs**.
+
 ## App instalável (PWA)
 
 Com HTTPS no ar, o app já pode ser instalado no celular (Perfil → **Instalar app**, ou Safari → *Adicionar à Tela de Início* no iPhone).
 A cada deploy o service worker muda de versão e quem estiver com o app aberto vê *Há uma versão nova* com o botão **Atualizar**.
 O `/sw.js` é servido com `Cache-Control: no-cache` (a CI confere); não coloque um CDN que guarde esse arquivo por mais tempo.
+
+## Login com Google
+
+O login é feito todo no servidor (OAuth 2.0 + OpenID Connect, fluxo de código com PKCE): o navegador nunca vê o segredo nem o
+token do Google. O método `google` aparece no log de acessos do administrador.
+
+1. Em <https://console.cloud.google.com>, crie um projeto (ex.: *EduMind*).
+2. Em **Google Auth Platform** (antes: *APIs e serviços → Tela de consentimento OAuth*): público **Externo**, nome *EduMind* e e-mail
+   de suporte. Os escopos padrão bastam (`openid`, `email`, `profile`). Enquanto o app estiver em **Teste**, só entra quem estiver
+   em **Usuários de teste**: cadastre os e-mails do grupo e do professor.
+3. Em **Clientes** (antes: *Credenciais → Criar credenciais → ID do cliente OAuth*): tipo **Aplicativo da Web**. Em
+   **URIs de redirecionamento autorizados**, cadastre exatamente:
+   - `https://<seu domínio>/api/auth/google/callback` (produção);
+   - `http://localhost:5173/api/auth/google/callback` (para testar com `npm run dev`, opcional).
+4. Copie o **ID do cliente** e a **chave secreta** para `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` (no `.env` da VPS ou como segredos
+   no PaaS) e reinicie o app. Confira: `GET /api/config` responde `"googleEnabled":true` e o botão perde o "em breve".
+
+Como funciona para o aluno:
+
+- **Primeiro acesso pelo Google** cria a conta sem senha (ela entra sempre pelo Google).
+- **Quem já tem conta com senha** entra com e-mail e senha e conecta o Google em *Perfil → Conta Google*. O Google **não** se
+  liga sozinho a uma conta com o mesmo e-mail: o cadastro por senha não confirma o e-mail, então quem criou a conta pode não ser
+  o dono dele.
+- Conta bloqueada pelo admin não entra pelo Google; contas novas pelo Google contam no mesmo limite de cadastros por IP.
+
+Erros comuns: `redirect_uri_mismatch` no Google = o endereço cadastrado não é idêntico ao do app (confira `https`, domínio e o
+caminho `/api/auth/google/callback`; se o proxy troca o `Host`, defina `PUBLIC_URL`). `Acesso bloqueado` / app em teste = o e-mail
+não está em **Usuários de teste**.
 
 ## Backup
 
@@ -88,4 +162,6 @@ Guarde também a `LEX_SESSION_KEY` (sem ela as sessões gravadas não são lidas
 ## O que a CI valida
 
 `.github/workflows/ci.yml` tem o job **Imagem Docker**: constrói a imagem, sobe com configuração do LEX e confere `/api/health`, o
-front, o CSP e que a API recusa subir sem `LEX_SESSION_KEY`.
+front, o CSP, o PWA, que o login com Google fica desligado sem credenciais e que a API recusa subir sem `LEX_SESSION_KEY` ou com
+só metade das credenciais do Google. O fluxo completo do login com Google roda no job de checagem (`npm run e2e:google`), contra um
+Google de teste que confere PKCE, segredo e endereço de retorno.

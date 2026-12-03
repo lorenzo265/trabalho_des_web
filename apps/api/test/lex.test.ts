@@ -32,7 +32,11 @@ describe('SecretBox', () => {
     expect(sealed).not.toContain('"a"');
     expect(box.decrypt(sealed)).toBe('{"a":1}');
     expect(box.encrypt('{"a":1}')).not.toBe(sealed); // IV novo a cada vez
-    expect(box.decrypt(`${sealed.slice(0, -2)}AA`)).toBeNull();
+    // adultera de verdade: inverte um bit do texto cifrado (trocar caracteres do base64 pode não mudar nenhum byte)
+    const [v, iv, tag, data] = sealed.split('.');
+    const bytes = Buffer.from(data!, 'base64url');
+    bytes[0]! ^= 1;
+    expect(box.decrypt([v, iv, tag, bytes.toString('base64url')].join('.'))).toBeNull();
     expect(new SecretBox('outra-chave-com-16-ou-mais').decrypt(sealed)).toBeNull();
     expect(box.decrypt('lixo')).toBeNull();
     expect(() => new SecretBox('curta')).toThrow();

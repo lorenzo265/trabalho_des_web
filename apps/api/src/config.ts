@@ -26,7 +26,26 @@ export interface ApiConfig {
   lexSessionKey?: string;
   /** Pasta do build do front (apps/web/dist) que a API serve; `undefined` = só API (dev, o Vite serve o front). */
   webDist?: string;
+  /** Login com Google (OAuth): só fica ligado com o id e o segredo do cliente juntos. */
+  googleClientId?: string;
+  googleClientSecret?: string;
+  /** Endereço público (ex.: https://edumind.exemplo.com). Sem ele, o retorno do Google usa o endereço da requisição. */
+  publicUrl?: string;
+  /** Endpoints do Google. Só os testes de ponta a ponta trocam (por um Google de mentira em localhost). */
+  googleAuthUrl: string;
+  googleTokenUrl: string;
 }
+
+export const googleEnabled = (c: ApiConfig): boolean => Boolean(c.googleClientId && c.googleClientSecret);
+
+const isLocalHttp = (u: URL) => u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname);
+const parseUrl = (s: string): URL | null => {
+  try {
+    return new URL(s);
+  } catch {
+    return null;
+  }
+};
 
 /** Raiz do repositório (apps/api/src → ../../..). Caminhos relativos do .env partem daqui. */
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -37,6 +56,19 @@ export function configProblems(c: ApiConfig): string[] {
   if (c.scraperSource === 'portal') {
     if (!c.lexSessionKey || c.lexSessionKey.length < 16) out.push('LEX_SESSION_KEY (mínimo 16 caracteres) é obrigatória com SCRAPER_SOURCE=portal: ela cifra as sessões do LEX.');
     if (!/^https:\/\//.test(c.portalUrl)) out.push('PORTAL_URL deve ser https:// (ex.: https://lex.lasalle.edu.br).');
+  }
+  if (Boolean(c.googleClientId) !== Boolean(c.googleClientSecret)) {
+    out.push('GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET vão juntos: preencha os dois para ligar o login com Google (ou deixe os dois vazios).');
+  }
+  if (c.publicUrl) {
+    const u = parseUrl(c.publicUrl);
+    if (!u || !/^https?:$/.test(u.protocol) || u.pathname !== '/' || u.search || u.hash) {
+      out.push('PUBLIC_URL deve ser só o endereço do site, sem caminho (ex.: https://edumind.exemplo.com).');
+    }
+  }
+  for (const [name, value] of [['GOOGLE_AUTH_URL', c.googleAuthUrl], ['GOOGLE_TOKEN_URL', c.googleTokenUrl]] as const) {
+    const u = parseUrl(value);
+    if (!u || (u.protocol !== 'https:' && !isLocalHttp(u))) out.push(`${name} deve ser https:// (http só em localhost, para testes).`);
   }
   return out;
 }
@@ -73,5 +105,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     chromiumPath: str('CHROMIUM_PATH'),
     lexSessionKey: str('LEX_SESSION_KEY'),
     webDist: str('WEB_DIST'),
+    googleClientId: str('GOOGLE_CLIENT_ID'),
+    googleClientSecret: str('GOOGLE_CLIENT_SECRET'),
+    publicUrl: str('PUBLIC_URL')?.replace(/\/+$/, ''),
+    googleAuthUrl: str('GOOGLE_AUTH_URL') ?? 'https://accounts.google.com/o/oauth2/v2/auth',
+    googleTokenUrl: str('GOOGLE_TOKEN_URL') ?? 'https://oauth2.googleapis.com/token',
   };
 }

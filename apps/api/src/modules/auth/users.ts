@@ -5,11 +5,15 @@ import { hashPassword } from '../../lib/password';
 export const findUserById = (db: Db, id: number) => one<UserRow>(db, 'select * from users where id = ?', id);
 export const findUserByEmail = (db: Db, email: string) =>
   one<UserRow>(db, 'select * from users where email = ?', email);
+export const findUserByGoogleSub = (db: Db, sub: string) =>
+  one<UserRow>(db, 'select * from users where google_sub = ?', sub);
 
 export interface NewUser {
   name: string;
   email: string;
+  /** Vazio = conta sem senha (criada pelo Google). */
   passwordHash: string;
+  googleSub?: string;
   role?: 'user' | 'admin';
   level?: UserRow['level'];
   isActive?: boolean;
@@ -19,9 +23,9 @@ export interface NewUser {
 export function insertUser(db: Db, u: NewUser): UserRow {
   const id = insert(
     db,
-    `insert into users (email, name, password_hash, level, role, is_active, created_at)
-     values (?, ?, ?, ?, ?, ?, ?)`,
-    u.email, u.name, u.passwordHash, u.level ?? 'superior', u.role ?? 'user', u.isActive === false ? 0 : 1, u.createdAt,
+    `insert into users (email, name, password_hash, google_sub, level, role, is_active, created_at)
+     values (?, ?, ?, ?, ?, ?, ?, ?)`,
+    u.email, u.name, u.passwordHash, u.googleSub ?? null, u.level ?? 'superior', u.role ?? 'user', u.isActive === false ? 0 : 1, u.createdAt,
   );
   return findUserById(db, id)!;
 }
