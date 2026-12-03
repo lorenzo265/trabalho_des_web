@@ -248,15 +248,16 @@ table(
         [
             "2. Login com Google",
             "Pronto no código; falta ligar",
-            "OAuth 2.0 com OpenID Connect e PKCE, todo no servidor, registrado no log com o método google (PR #7, aberto "
-            "em 03/12 com a CI aprovada). Testado contra um Google de teste (9 de 9 passos). "
+            "OAuth 2.0 com OpenID Connect e PKCE, todo no servidor, registrado no log com o método google (PR #7, "
+            "integrado em 03/12). Testado contra um Google de teste (9 de 9 passos). "
             "Com as credenciais reais: [estado do login com Google com as credenciais do Google Cloud e o domínio HTTPS].",
         ],
         [
             "3. App instalável e online",
             "PWA pronto; publicação pendente",
             "Manifesto, ícones, service worker, uso sem conexão e aviso de versão nova (PR #6, integrado em 03/12). "
-            "Imagem Docker única e Docker Compose com Caddy (HTTPS automático) prontos e validados na CI. "
+            "Imagem Docker única validada na CI; deploy documentado para uma VPS (Docker Compose com Caddy) e para o Railway "
+            "(endereço .up.railway.app já com HTTPS). "
             "Endereço público: [endereço público].",
         ],
         [
@@ -292,7 +293,7 @@ table(
         ["O app abre por uma URL pública (HTTPS) e pode ser instalado no celular",
          "Manifesto, service worker e uso sem conexão cobertos pelo e2e:pwa no build de produção. A instalação num Android real fica para a apresentação. URL pública: [endereço público]."],
         ["Os testes passam e nada quebra ao sincronizar duas vezes seguidas",
-         "580 testes unitários e de integração e 48 passos de ponta a ponta passam (seção 7). A sincronização é idempotente: o e2e sincroniza de novo e confere as novidades."],
+         "583 testes unitários e de integração e 48 passos de ponta a ponta passam (seção 7). A sincronização é idempotente: o e2e sincroniza de novo e confere as novidades."],
         ["Documentação e vídeo entregues no prazo", "Relatório: este documento. Vídeo: [link do vídeo]."],
     ],
     widths=[6.6, 10.0],
@@ -475,21 +476,22 @@ table(
 doc.add_heading("7. Qualidade: testes e integração contínua", level=1)
 para(
     doc,
-    "Os números abaixo foram medidos em 03/12/2026 no branch do PR #7 (o main com o login com Google), com npm ci, "
-    "npm run typecheck e npm test; o typecheck passou sem erros. No main sem o PR #7 são 546 testes (211 na API, "
-    "123 no scraper e 212 no web).",
+    "Os números abaixo foram medidos em 03/12/2026 no main, já com o login com Google (PR #7) e o preparo do deploy "
+    "no Railway, com npm ci, npm run typecheck e npm test; o typecheck passou sem erros. Dos 583 testes, um (o erro "
+    "claro quando a pasta do banco não aceita escrita) é pulado quando a suíte roda como root, como na máquina da "
+    "medição; na CI ele roda.",
 )
 table(
     doc,
     ["Suíte", "Ferramenta", "Arquivos", "Testes ou passos", "Resultado"],
     [
-        ["API", "Vitest", "15", "235", "todos passam"],
+        ["API", "Vitest", "16", "238", "237 passam, 1 pulado como root"],
         ["Scraper (inclui integração com o portal mock no Chromium)", "Vitest", "11", "123", "todos passam"],
         ["Web", "Vitest + Testing Library", "27", "222", "todos passam"],
         ["Ponta a ponta (npm run e2e)", "Playwright", "1", "30 passos", "30/30"],
         ["App instalável (npm run e2e:pwa)", "Playwright, build de produção", "1", "9 passos", "9/9"],
         ["Login com Google (npm run e2e:google)", "Playwright + Google de teste", "1", "9 passos", "9/9"],
-        ["Total", "", "", "580 testes e 48 passos", ""],
+        ["Total", "", "", "583 testes e 48 passos", ""],
     ],
     widths=[5.4, 3.8, 1.8, 3.2, 2.4],
 )
@@ -505,13 +507,13 @@ para(
     doc,
     "Cada pull request passa por três jobs no GitHub Actions: typecheck, testes, build, e2e:pwa e e2e:google; o teste "
     "de ponta a ponta com a pilha no ar; e a imagem Docker, que é construída e iniciada para conferir /api/health, o front, "
-    "a CSP e que a API recusa subir sem LEX_SESSION_KEY. Seis pull requests foram integrados ao main entre 23/10 e "
-    "03/12/2026; o sétimo (login com Google) está aberto com os três jobs aprovados.",
+    "a CSP e que a API recusa subir sem LEX_SESSION_KEY. Sete pull requests foram integrados ao main entre 23/10 e "
+    "03/12/2026; o último, o login com Google, em 03/12.",
 )
 para(
     doc,
     "Uso de IA no desenvolvimento: parte do código e da documentação foi escrita com o Claude Code, assistente de "
-    "programação da Anthropic, e revisada pela equipe por pull request. No main, 15 dos 20 commits que não são de merge "
+    "programação da Anthropic, e revisada pela equipe por pull request. No main, 17 dos 22 commits que não são de merge "
     "têm o Claude como autor.",
 )
 
@@ -535,7 +537,9 @@ para(
     doc,
     "Em produção, o caminho documentado em docs/deploy.md é uma VPS com Docker Compose: um domínio apontando para o "
     "servidor, as portas 80 e 443 abertas e o arquivo .env preenchido. O Caddy obtém o certificado HTTPS sozinho. A "
-    "alternativa é um PaaS que construa o Dockerfile, com volume persistente em /data e uma instância só.",
+    "alternativa é um PaaS que construa o Dockerfile, com volume persistente em /data e uma instância só. O guia traz "
+    "o passo a passo do Railway, que dá um endereço .up.railway.app já com HTTPS: volume em /data, healthcheck em "
+    "/api/health, PUBLIC_URL com o endereço gerado e RAILWAY_RUN_UID=0 para a API conseguir gravar no volume.",
 )
 code(
     doc,
