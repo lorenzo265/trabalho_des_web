@@ -21,9 +21,17 @@ export type Strategy = 'network' | 'page' | 'static' | 'data';
 
 /**
  * Rotas da API que nunca ficam guardadas no aparelho: área do admin (dados de outras pessoas), sessão do LEX, estado da
- * sincronização (mostraria "sincronizando" velho), saúde e arquivos baixados (.ics, .csv).
+ * sincronização (mostraria "sincronizando" velho), saúde, arquivos baixados (.ics, .csv) e login (o login com Google
+ * é uma navegação que sai para o Google e volta: o navegador cuida dela sozinho).
  */
-const NEVER_STORE = [/^\/api\/admin(\/|$)/, /^\/api\/lex(\/|$)/, /^\/api\/sync(\/|$)/, /^\/api\/health$/, /\.(ics|csv)$/];
+const NEVER_STORE = [
+  /^\/api\/admin(\/|$)/,
+  /^\/api\/lex(\/|$)/,
+  /^\/api\/sync(\/|$)/,
+  /^\/api\/auth(\/|$)/,
+  /^\/api\/health$/,
+  /\.(ics|csv)$/,
+];
 
 export function strategyFor(method: string, url: URL, origin: string, mode: string): Strategy {
   if (method !== 'GET' || url.origin !== origin) return 'network';

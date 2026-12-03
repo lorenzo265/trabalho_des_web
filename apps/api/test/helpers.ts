@@ -9,6 +9,7 @@ import type { AppDeps, ScrapeFn } from '../src/context';
 import { openDb } from '../src/db/db';
 import { DemoLlm } from '../src/modules/chat/demo';
 import type { LlmClient } from '../src/modules/chat/llm';
+import type { GoogleClient } from '../src/modules/auth/google';
 import { bootstrapAdmin } from '../src/modules/auth/users';
 
 export const UA = {
@@ -48,14 +49,14 @@ export const sampleScrape = (): ScrapeResult => ({
 });
 
 export function makeApp(
-  opts: { llm?: LlmClient; scrape?: ScrapeFn; config?: Partial<ApiConfig> } = {},
+  opts: { llm?: LlmClient; scrape?: ScrapeFn; config?: Partial<ApiConfig>; google?: GoogleClient } = {},
 ) {
   const clock = new FakeClock(T0);
   const db = openDb(':memory:');
   const config: ApiConfig = { ...loadConfig({}), dbPath: ':memory:', ...opts.config };
   const scrape = vi.fn<ScrapeFn>(opts.scrape ?? (async () => sampleScrape()));
   const llm = opts.llm ?? new DemoLlm({ delayMs: 0 });
-  const deps: AppDeps = { db, config, clock: clock.now, llm, scrape };
+  const deps: AppDeps = { db, config, clock: clock.now, llm, scrape, google: opts.google };
   const app: Express = createApp(deps);
   const services = app.locals.services as AppServices;
   return { app, db, clock, scrape, llm, services, config };

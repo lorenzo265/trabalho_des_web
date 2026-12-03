@@ -8,11 +8,11 @@ import { LoginPage } from './Login';
 const login = vi.fn();
 vi.mock('../app/auth', () => ({ useAuth: () => ({ login, user: null, loading: false }) }));
 
-function setup() {
+function setup(entry: string | { pathname: string; search?: string; state?: unknown } = '/login') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>
         <LoginPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -53,5 +53,18 @@ describe('LoginPage', () => {
   it('deixa o botão do Google desabilitado quando não configurado', async () => {
     setup();
     expect(screen.getByRole('button', { name: /Google \(em breve\)/i })).toBeDisabled();
+  });
+
+  it('com o Google ligado, o botão leva ao login do servidor e volta para a tela pedida', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ appName: 'EduMind', aiMode: 'demo', googleEnabled: true, scraperSource: 'mock' }), { status: 200 })));
+    setup({ pathname: '/login', state: { from: '/calendario' } });
+    const link = await screen.findByRole('link', { name: /Entrar com Google/ });
+    expect(link).toHaveAttribute('href', '/api/auth/google?next=%2Fcalendario');
+    expect(screen.queryByText('em breve')).not.toBeInTheDocument();
+  });
+
+  it('mostra o motivo quando o login com Google volta com erro', async () => {
+    setup('/login?erro=google_email_cadastrado');
+    expect(screen.getByRole('alert')).toHaveTextContent('Este e-mail já tem cadastro com senha.');
   });
 });

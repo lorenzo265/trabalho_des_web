@@ -37,6 +37,8 @@ export const toUser = (r: UserRow): User => ({
   weeklyGoalMinutes: r.weekly_goal_minutes,
   createdAt: r.created_at,
   lastLoginAt: r.last_login_at,
+  google: r.google_sub !== null,
+  hasPassword: r.password_hash !== '',
 });
 
 export const toSubject = (r: SubjectRow): Subject => ({

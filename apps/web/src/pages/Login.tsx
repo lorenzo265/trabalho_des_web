@@ -1,26 +1,50 @@
 import { loginInputSchema } from '@edumind/contracts';
 import { Eye, EyeOff, GraduationCap } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../app/auth';
 import { Field, Spinner } from '../components/ui/bits';
+import { googleLoginUrl, googleMessage, goToGoogle } from '../lib/google';
 import { useConfig } from '../lib/queries';
 
-export function GoogleButton({ enabled }: { enabled: boolean }) {
+/**
+ * Botão "Entrar com Google". Ligado, é um link para a API, que redireciona ao Google (navegação de página inteira,
+ * para o servidor guardar o PKCE e receber o retorno). Desligado (sem credenciais do Google no servidor), fica "em breve".
+ */
+export function GoogleButton({ enabled, next }: { enabled: boolean; next?: string }) {
+  const mark = (
+    <span className="g-mark" aria-hidden>
+      G
+    </span>
+  );
+  if (!enabled) {
+    return (
+      <button
+        type="button"
+        className="btn btn-outline btn-block"
+        disabled
+        title="Login com Google ainda não está disponível neste servidor"
+        aria-label="Entrar com Google (em breve)"
+      >
+        {mark}
+        Entrar com Google
+        <span className="badge">em breve</span>
+      </button>
+    );
+  }
+  const href = googleLoginUrl(next);
   return (
-    <button
-      type="button"
+    <a
       className="btn btn-outline btn-block"
-      disabled={!enabled}
-      title={enabled ? undefined : 'Login com Google ainda não está disponível neste PoC'}
-      aria-label={enabled ? 'Entrar com Google' : 'Entrar com Google (em breve)'}
+      href={href}
+      onClick={(e) => {
+        e.preventDefault();
+        void goToGoogle(href);
+      }}
     >
-      <span className="g-mark" aria-hidden>
-        G
-      </span>
+      {mark}
       Entrar com Google
-      {!enabled && <span className="badge">em breve</span>}
-    </button>
+    </a>
   );
 }
 
@@ -94,11 +118,13 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? '/';
+  // Volta do login com Google com erro: /login?erro=<motivo>
+  const [params] = useSearchParams();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(() => googleMessage(params.get('erro')));
   const [busy, setBusy] = useState(false);
 
   async function submit(e: FormEvent) {
@@ -158,7 +184,7 @@ export function LoginPage() {
         <div className="divider">
           <span>ou</span>
         </div>
-        <GoogleButton enabled={config.data?.googleEnabled ?? false} />
+        <GoogleButton enabled={config.data?.googleEnabled ?? false} next={from} />
         {import.meta.env.DEV && (
           <button
             type="button"

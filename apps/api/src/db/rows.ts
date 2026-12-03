@@ -6,7 +6,10 @@ export interface UserRow {
   id: number;
   email: string;
   name: string;
+  /** Vazio quando a conta foi criada pelo Google (sem senha). */
   password_hash: string;
+  /** `sub` da conta Google ligada; `null` sem Google. */
+  google_sub: string | null;
   level: 'medio' | 'superior' | 'concurso';
   role: 'user' | 'admin';
   is_active: number;

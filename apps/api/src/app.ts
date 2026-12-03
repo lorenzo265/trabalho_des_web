@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import express, { type Express } from 'express';
+import { googleEnabled } from './config';
 import type { AppDeps, Ctx } from './context';
 import { systemClock, MINUTE } from './clock';
 import { RateLimiter } from './lib/rate-limit';
@@ -11,6 +12,8 @@ import { originCheck } from './middleware/origin';
 import { securityHeaders, webHeaders } from './middleware/security';
 import { createAccessService } from './modules/access/service';
 import { adminRoutes } from './modules/admin/routes';
+import { createGoogleClient } from './modules/auth/google';
+import { googleRoutes } from './modules/auth/google-routes';
 import { authRoutes } from './modules/auth/routes';
 import { calendarRoutes } from './modules/calendar/routes';
 import { changeRoutes } from './modules/changes/routes';
@@ -42,6 +45,15 @@ export function createApp(deps: AppDeps): Express {
     access: createAccessService(db, clock, config),
     llm: deps.llm,
     scrape: deps.scrape,
+    google: googleEnabled(config)
+      ? (deps.google ??
+        createGoogleClient({
+          clientId: config.googleClientId!,
+          clientSecret: config.googleClientSecret!,
+          authUrl: config.googleAuthUrl,
+          tokenUrl: config.googleTokenUrl,
+        }))
+      : null,
     secrets: config.lexSessionKey ? new SecretBox(config.lexSessionKey) : null,
     limiters: {
       login: new RateLimiter(10, 10 * MINUTE, clock),
@@ -68,12 +80,13 @@ export function createApp(deps: AppDeps): Express {
     res.json({
       appName: config.appName,
       aiMode: ctx.llm.mode,
-      googleEnabled: false,
+      googleEnabled: ctx.google !== null,
       scraperSource: config.scraperSource,
     });
   });
   api.use(
     authRoutes(ctx),
+    googleRoutes(ctx),
     adminRoutes(ctx),
     subjectRoutes(ctx),
     gradeRoutes(ctx),
