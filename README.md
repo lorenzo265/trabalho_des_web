@@ -103,8 +103,14 @@ LEX por conta própria. Há dois jeitos de trazer os dados:
 empacotado no build do front (`apps/scraper/src/browser/`, plugin `lexBookmarklet` em `apps/web/vite.config.ts`), lê o LEX **dentro
 da página do LEX**, só com GET na própria origem, e abre `/importar-lex` com o resultado no fragmento do endereço (`#dados=`, que não vai
 a servidor nenhum). O aluno confere a prévia e clica em **Importar** (`POST /api/lex/import`, vira uma sincronização com novidades).
-Senha, MFA, cookies e sessão do LEX não saem do navegador; o servidor do EduMind nem fala com o LEX. `npm run e2e:lex` testa o fluxo
-inteiro contra um LEX de teste (com CSP restritiva).
+Senha, MFA, cookies e sessão do LEX não saem do navegador; o servidor do EduMind nem fala com o LEX.
+
+**Materiais:** no aviso do favorito, **Baixar materiais (.zip)** percorre aulas e pastas de cada disciplina pela mesma API (só GET),
+baixa os anexos (o LEX redireciona para o servidor de arquivos do Blackboard, que libera a leitura) e salva **um .zip por disciplina**
+no computador do aluno, com as pastas do LEX. Documentos do Ultra sem anexo viram `.html` (sem scripts), links externos vão para
+`Links externos.txt`, vídeos ficam de fora e o `LEIA-ME.txt` lista o que não entrou. Os arquivos não passam pelo servidor do EduMind
+(`apps/scraper/src/browser/lex-materials.ts` e `zip.ts`). `npm run e2e:lex` testa tudo contra um LEX de teste (com CSP restritiva,
+`<base href>` para outra origem como o Ultra real e um servidor de arquivos separado).
 
 **2. Sincronização pelo servidor (avançado).** Com `SCRAPER_SOURCE=portal`, o login é **assistido**: você entra uma vez no navegador
 e o scraper reaproveita só a sessão. Rode **na sua máquina** (precisa de tela):

@@ -42,6 +42,7 @@ export const HELP: Record<string, HelpContent> = {
     title: 'Como usar Aulas',
     tips: [
       'Com o LEX: arraste o botão "EduMind ← LEX" para a barra de favoritos uma vez. Depois, com o LEX aberto e logado, clique no favorito para trazer disciplinas, trabalhos e notas.',
+      'No aviso do favorito, "Baixar materiais (.zip)" salva os arquivos de cada disciplina no seu computador, nas mesmas pastas do LEX.',
       'Toque em "Sincronizar" para ler suas aulas e trabalhos direto da plataforma da faculdade (no LEX, só com a sessão enviada pelo modo avançado).',
       'A leitura é somente leitura: nada é enviado ou alterado na faculdade.',
       'Use as setas para navegar entre as semanas.',

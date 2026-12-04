@@ -39,6 +39,7 @@ export const NOT_LOGGED_IN =
 
 /** Mensagem curta para o aluno, a partir de qualquer erro da leitura. */
 export function friendlyError(err: unknown): string {
+  if ((err as { code?: string } | null)?.code === 'invalid_credentials' && !(err instanceof ScrapeError)) return NOT_LOGGED_IN;
   if (err instanceof ScrapeError) {
     if (err.code === 'invalid_credentials') return NOT_LOGGED_IN;
     if (err.code === 'unreachable') return 'O LEX não respondeu agora. Tente de novo em alguns minutos.';
