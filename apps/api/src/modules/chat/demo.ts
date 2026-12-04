@@ -29,6 +29,17 @@ function demoStudyLine(req: LlmRequest): string[] {
   return parts.length ? [`📚 Pelo que vejo no seu painel: ${parts.join(' e ')}.`, ''] : [];
 }
 
+/** Mostra os trechos dos materiais do aluno que a busca encontrou. */
+function demoMaterialsLines(req: LlmRequest): string[] {
+  const m = req.context.materials;
+  if (!m?.length) return [];
+  return [
+    '📎 **Nos seus materiais** encontrei:',
+    '',
+    ...m.flatMap((x) => [`> «${excerpt(x.excerpt, 220)}»`, `> — *${excerpt(x.source, 100)}*`, '']),
+  ];
+}
+
 /** Resposta didática determinística, claramente identificada como demonstração. */
 export function demoAnswer(req: LlmRequest): string {
   const question = excerpt(req.history.filter((t) => t.role === 'user').at(-1)?.content ?? '');
@@ -39,6 +50,7 @@ export function demoAnswer(req: LlmRequest): string {
     `Olá, ${req.context.firstName}! Vamos pensar juntos sobre **${tema}** (${levelLabel(req.context.level)}). ${TOM[req.context.level]}`,
     '',
     ...demoStudyLine(req),
+    ...demoMaterialsLines(req),
     `Sobre a sua dúvida — "${question}":`,
     '',
     '1. **Ideia central:** resuma em uma frase o que você quer descobrir.',

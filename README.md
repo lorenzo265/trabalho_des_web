@@ -40,6 +40,7 @@ você escolher, sem scripts e com dados pessoais mascarados, para escrever o ada
 - **Calendário** (mês e semana) com aulas e prazos nas cores das disciplinas e **exportação `.ics`** para Google Agenda, Outlook ou Calendário da Apple. O arquivo é um download autenticado (não é um feed assinável: o app roda só em `localhost`).
 - **Notas e projeção** por disciplina (aba *Trabalhos*): média ponderada, meta de média e *quanto preciso tirar* nos trabalhos que faltam. Meta e pesos são do aluno e o sync não os sobrescreve; a nota, o prazo e a situação vêm da faculdade.
 - **Tutor com contexto:** além do nome da disciplina, o Tutor recebe tópicos pendentes, próximas aulas e prazos (limitados, e tratados como dados, nunca como instruções).
+- **Materiais da disciplina (PoC):** na aba *Materiais* da disciplina o aluno envia o .zip que o favorito do LEX baixou. Os arquivos ficam só na conta dele, organizados pelas pastas do LEX, e abrem no navegador. O texto de PDF, PPTX, DOCX, HTML e TXT é extraído em segundo plano e indexado (SQLite FTS5, sem acento); a cada pergunta, o Tutor recebe os trechos mais relevantes daquela disciplina e cita a fonte (`[aula1.pdf, p. 3]`). Os trechos vão no prompt como dados, nunca como instruções.
 
 ## App instalável (PWA)
 
@@ -111,6 +112,12 @@ no computador do aluno, com as pastas do LEX. Documentos do Ultra sem anexo vira
 `Links externos.txt`, vídeos ficam de fora e o `LEIA-ME.txt` lista o que não entrou. Os arquivos não passam pelo servidor do EduMind
 (`apps/scraper/src/browser/lex-materials.ts` e `zip.ts`). `npm run e2e:lex` testa tudo contra um LEX de teste (com CSP restritiva,
 `<base href>` para outra origem como o Ultra real e um servidor de arquivos separado).
+
+**Materiais no EduMind:** o aluno envia esse .zip na aba **Materiais** da disciplina (`POST /api/subjects/:id/materials`). O servidor
+guarda cada arquivo em `MATERIALS_DIR/<aluno>/<id>` (índice na tabela `materials`), tira a pasta da disciplina e o `LEIA-ME.txt`, e
+reenviar o mesmo .zip só atualiza o que mudou (sha256). O texto vai para `material_chunks` (FTS5) e o Tutor busca ali a cada pergunta
+(`apps/api/src/modules/materials/`). Cota por aluno: `MATERIALS_QUOTA_MB` (1 GB); maior .zip aceito: `MATERIALS_UPLOAD_MAX_MB` (300 MB).
+O `e2e:lex` baixa o .zip pelo favorito, envia na aba Materiais e confere que o Tutor responde com o texto dos PDFs.
 
 **2. Sincronização pelo servidor (avançado).** Com `SCRAPER_SOURCE=portal`, o login é **assistido**: você entra uma vez no navegador
 e o scraper reaproveita só a sessão. Rode **na sua máquina** (precisa de tela):

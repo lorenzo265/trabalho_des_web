@@ -21,6 +21,9 @@ const LEX_PORT = Number(process.env.E2E_LEX_PORT ?? 4030);
 const BASE = `http://localhost:${API_PORT}`;
 const LEX = `http://localhost:${LEX_PORT}`;
 const DB = join(tmpdir(), `edumind-lex-e2e-${process.pid}.db`);
+const MATERIALS = join(tmpdir(), `edumind-lex-e2e-${process.pid}-materiais`);
+/** .zip de Dispositivos Móveis que o favorito baixou (o aluno envia ao EduMind na aba Materiais). */
+let materialsZip = '';
 const USER = { name: 'Ana LEX', email: `ana.lex.${Date.now().toString(36)}@teste.local`, password: 'senhaForte123' };
 
 // ------------------------------------------------------------------ LEX de teste
@@ -70,7 +73,32 @@ function api(pathname) {
 // "Servidor de arquivos" do Blackboard: outra origem; o LEX redireciona o download para cá e a leitura é liberada (CORS).
 const FILES_PORT = Number(process.env.E2E_FILES_PORT ?? 4031);
 const FILES = `http://127.0.0.1:${FILES_PORT}`;
-const fileBodies = { 'plano.pdf': '%PDF-1.4 plano de ensino', 'aula1.pdf': '%PDF-1.4 slides da aula 1', 'aula2.pdf': '%PDF-1.4 slides da aula 2' };
+/** PDF de uma página com o texto (de verdade: o EduMind extrai o texto para o Tutor). */
+function makePdf(text) {
+  const stream = `BT /F1 12 Tf 72 700 Td (${text}) Tj ET`;
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = objs.map((o, i) => {
+    const at = pdf.length;
+    pdf += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    return at;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf, 'latin1');
+}
+const fileBodies = {
+  'plano.pdf': makePdf('Plano de ensino: avaliacao com Prova 1 e Projeto G2.'),
+  'aula1.pdf': makePdf('Slides da aula 1: o ciclo de vida de um componente tem montagem, atualizacao e desmontagem.'),
+  'aula2.pdf': makePdf('Slides da aula 2: navegacao entre telas com pilha e abas.'),
+};
 const filesServer = createServer((req, res) => {
   const name = decodeURIComponent(new URL(req.url, FILES).pathname.slice(1));
   if (!fileBodies[name]) return res.writeHead(404).end();
@@ -149,7 +177,7 @@ await new Promise((ok) => lexServer.listen(LEX_PORT, ok));
 
 // ------------------------------------------------------------------ API do EduMind (build de produção), em modo LEX
 const env = { ...process.env };
-for (const k of Object.keys(env)) if (/^(GOOGLE_|PUBLIC_URL|OPENROUTER_|PORT$|LEX_|PORTAL_|SCRAPER_)/.test(k)) delete env[k];
+for (const k of Object.keys(env)) if (/^(GOOGLE_|PUBLIC_URL|OPENROUTER_|PORT$|LEX_|PORTAL_|SCRAPER_|MATERIALS_)/.test(k)) delete env[k];
 const apiProc = spawn(join(ROOT, 'node_modules', '.bin', 'tsx'), ['apps/api/src/server.ts'], {
   cwd: ROOT,
   env: {
@@ -160,6 +188,7 @@ const apiProc = spawn(join(ROOT, 'node_modules', '.bin', 'tsx'), ['apps/api/src/
     SCRAPER_SOURCE: 'portal',
     PORTAL_URL: LEX,
     LEX_SESSION_KEY: 'chave-de-teste-do-e2e-com-mais-de-16',
+    MATERIALS_DIR: MATERIALS,
   },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
@@ -170,7 +199,8 @@ function cleanup() {
   apiProc.kill();
   lexServer.close();
   filesServer.close();
-  for (const f of [DB, `${DB}-wal`, `${DB}-shm`]) rmSync(f, { force: true });
+  for (const f of [DB, `${DB}-wal`, `${DB}-shm`, materialsZip].filter(Boolean)) rmSync(f, { force: true });
+  rmSync(MATERIALS, { recursive: true, force: true });
 }
 for (let i = 0; ; i++) {
   if (await fetch(`${BASE}/api/health`).then((r) => r.ok, () => false)) break;
@@ -303,7 +333,7 @@ await step('baixar materiais: um .zip por disciplina, com as pastas do LEX, sem 
   const file = join(tmpdir(), `edumind-materiais-${process.pid}.zip`);
   await disp.saveAs(file);
   const listing = execFileSync('python3', ['-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print("\\n".join(z.namelist())); print("---"); print(z.read([n for n in z.namelist() if n.endswith("aula1.pdf")][0]).decode())', file], { encoding: 'utf8' });
-  rmSync(file, { force: true });
+  materialsZip = file;
   for (const want of [
     'DESENVOLVIMENTO PARA DISPOSITIVOS MÓVEIS/plano.pdf',
     'DESENVOLVIMENTO PARA DISPOSITIVOS MÓVEIS/Semana 1 introdução/Slides/aula1.pdf',
@@ -315,10 +345,48 @@ await step('baixar materiais: um .zip por disciplina, com as pastas do LEX, sem 
     assert(listing.includes(want), `faltou ${want} no .zip:\n${listing}`);
   }
   assert(!listing.includes('gravacao.mp4'), 'o vídeo entrou no .zip');
-  assert(listing.includes('%PDF-1.4 slides da aula 1'), 'o PDF não veio inteiro');
+  assert(listing.includes('Slides da aula 1: o ciclo de vida'), 'o PDF não veio inteiro');
   const used = lexRequests.slice(before);
   assert(used.every((r) => r.method === 'GET' && r.browser), `pedidos ao LEX: ${JSON.stringify(used)}`);
   await lexTab.close();
+});
+
+await step('o .zip baixado vai para a aba Materiais da disciplina e o Tutor responde com o conteúdo dos PDFs', async () => {
+  page = edumindTab;
+  assert(materialsZip, 'o passo anterior não baixou o .zip');
+  await edumindTab.goto(`${BASE}/disciplinas`);
+  await edumindTab.getByText('DESENVOLVIMENTO PARA DISPOSITIVOS MÓVEIS').first().click();
+  await edumindTab.getByRole('tab', { name: 'Materiais' }).click();
+  await edumindTab.getByText('Nenhum material enviado').waitFor();
+  await edumindTab.getByLabel('Arquivo .zip dos materiais').setInputFiles(materialsZip);
+  await edumindTab.getByText(/5 arquivo\(s\) adicionado\(s\)/).waitFor();
+  // A pasta da disciplina sai; as pastas do LEX ficam. O LEIA-ME não entra.
+  await edumindTab.getByRole('heading', { name: 'Semana 1 introdução / Slides' }).waitFor();
+  assert((await edumindTab.getByText('LEIA-ME.txt').count()) === 0, 'o LEIA-ME entrou nos materiais');
+  await edumindTab.locator('.materials-list').getByText('Tutor usa').nth(4).waitFor({ timeout: 20_000 });
+  assert((await edumindTab.getByText('Lendo para o Tutor…').count()) === 0, 'ainda lendo');
+  const pdf = await edumindTab.evaluate(async () => {
+    const subjects = (await (await fetch('/api/subjects')).json()).items;
+    const s = subjects.find((x) => x.name.startsWith('DESENVOLVIMENTO'));
+    const list = (await (await fetch(`/api/subjects/${s.id}/materials`)).json()).items;
+    const aula1 = list.find((m) => m.fileName === 'aula1.pdf');
+    const res = await fetch(`/api/materials/${aula1.id}/file`);
+    return { status: res.status, type: res.headers.get('content-type'), start: (await res.text()).slice(0, 8), chunks: aula1.chunks };
+  });
+  if (process.env.SHOTS_DIR) await edumindTab.screenshot({ path: join(process.env.SHOTS_DIR, 'materiais.png'), fullPage: true });
+  assert(pdf.status === 200 && pdf.type === 'application/pdf' && pdf.start === '%PDF-1.4' && pdf.chunks >= 1, `abrir aula1.pdf: ${JSON.stringify(pdf)}`);
+
+  await edumindTab.getByRole('button', { name: 'Perguntar ao Tutor' }).click();
+  await edumindTab.waitForURL('**/tutor**');
+  await skipTour(edumindTab);
+  await edumindTab.getByPlaceholder('Digite sua dúvida aqui...').fill('Quais são as fases do ciclo de vida de um componente?');
+  await edumindTab.getByRole('button', { name: 'Enviar pergunta' }).click();
+  const chat = edumindTab.getByRole('region', { name: 'Conversa com o Professor Tutor' });
+  await chat.getByText('Nos seus materiais').waitFor({ timeout: 20_000 });
+  await chat.getByText(/montagem, atualizacao e desmontagem/).first().waitFor();
+  await chat.getByText(/aula1\.pdf, p\. 1/).first().waitFor();
+  if (process.env.SHOTS_DIR) await edumindTab.screenshot({ path: join(process.env.SHOTS_DIR, 'tutor-materiais.png') });
+  rmSync(materialsZip, { force: true });
 });
 
 await step('o professor lança uma nota: clicar no favorito de novo traz a novidade, sem duplicar', async () => {

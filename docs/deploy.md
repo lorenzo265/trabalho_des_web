@@ -42,6 +42,8 @@ Limites conhecidos:
 | `PUBLIC_URL` | recomendado em PaaS | endereço público (`https://seu.dominio`): retorno do Google e origem aceita nos formulários, mesmo se o proxy trocar o `Host` |
 | `LLM_MODEL` | opcional | modelo do tutor (padrão `anthropic/claude-haiku-4.5`) |
 | `DB_PATH`, `WEB_DIST`, `PORT`, `TRUST_PROXY`, `COOKIE_SECURE` | já definidos na imagem | `/data/edumind.db`, `/app/apps/web/dist`, `3000`, `true`, `true` |
+| `MATERIALS_DIR` | não (padrão `/data/materials`) | onde ficam os arquivos que os alunos enviam na aba Materiais; fica no mesmo volume do banco |
+| `MATERIALS_QUOTA_MB`, `MATERIALS_UPLOAD_MAX_MB` | não | cota por aluno (padrão `1024`) e maior .zip aceito por envio (padrão `300`). O volume precisa ter espaço para os materiais |
 | `DOMAIN` | só no compose | domínio público para o HTTPS do Caddy |
 
 A API **não sobe** com `SCRAPER_SOURCE=portal` sem `LEX_SESSION_KEY`, com `PORTAL_URL` fora de https, ou com só um dos dois
@@ -152,7 +154,8 @@ não está em **Usuários de teste**.
 
 ## Backup
 
-O banco é `/data/edumind.db` (+ `-wal`/`-shm`). Backup consistente com a aplicação rodando:
+O banco é `/data/edumind.db` (+ `-wal`/`-shm`); os materiais enviados pelos alunos ficam em `/data/materials` (copie a pasta junto
+com o banco: o índice está no banco e os arquivos, na pasta). Backup consistente com a aplicação rodando:
 
 ```bash
 docker compose exec app node -e "const D=require('better-sqlite3');new D('/data/edumind.db').backup('/data/backup.db').then(()=>console.log('ok'))"

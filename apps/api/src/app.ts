@@ -22,6 +22,8 @@ import { goalRoutes } from './modules/goals/routes';
 import { gradeRoutes } from './modules/grades/routes';
 import { lessonRoutes } from './modules/lessons/routes';
 import { lexRoutes } from './modules/lex/routes';
+import { createMaterialIndexer } from './modules/materials/indexer';
+import { materialRoutes } from './modules/materials/routes';
 import { studyRoutes } from './modules/study/routes';
 import { subjectRoutes } from './modules/subjects/routes';
 import { syncRoutes } from './modules/sync/routes';
@@ -31,6 +33,8 @@ import { topicRoutes } from './modules/topics/routes';
 export interface AppServices {
   sweepExpired: () => number;
   waitForSyncs: () => Promise<void>;
+  /** Espera a fila de extração de texto dos materiais esvaziar. */
+  waitForMaterials: () => Promise<void>;
 }
 
 export function createApp(deps: AppDeps): Express {
@@ -54,6 +58,7 @@ export function createApp(deps: AppDeps): Express {
           tokenUrl: config.googleTokenUrl,
         }))
       : null,
+    materials: createMaterialIndexer({ db, config, now: () => clock().toISOString() }),
     secrets: config.lexSessionKey ? new SecretBox(config.lexSessionKey) : null,
     limiters: {
       login: new RateLimiter(10, 10 * MINUTE, clock),
@@ -104,6 +109,7 @@ export function createApp(deps: AppDeps): Express {
     calendarRoutes(ctx),
     syncRoutes(ctx),
     lexRoutes(ctx),
+    materialRoutes(ctx),
   );
   app.use('/api', api);
   if (config.webDist) serveWeb(app, config.webDist, config.cookieSecure);
@@ -115,6 +121,7 @@ export function createApp(deps: AppDeps): Express {
     waitForSyncs: async () => {
       while (ctx.pendingSyncs.size) await Promise.all([...ctx.pendingSyncs]);
     },
+    waitForMaterials: () => ctx.materials.idle(),
   };
   app.locals.services = services;
   return app;
