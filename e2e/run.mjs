@@ -220,30 +220,81 @@ console.log('\n[2] Mesma conta em outro dispositivo + telas da conta demo (deskt
       const r = await fetch(`${PORTAL}/__demo/${acao}`, { method: 'POST' });
       if (r.status !== 204) throw new Error(`gatilho do portal mock (${acao}) respondeu ${r.status}`);
     };
-    // Clica em "Sincronizar" e espera a execução NOVA terminar (consulta a API; não depende de avisos na tela).
+    const api = async (path) => {
+      const r = await page.request.get(`${BASE}/api${path}`);
+      if (!r.ok()) throw new Error(`GET /api${path} respondeu ${r.status()}`);
+      return r.json();
+    };
+    // Clica em "Sincronizar" e espera a execução NOVA terminar com sucesso (consulta a API, não avisos na tela).
     const sincronizar = async () => {
-      const ultimo = async () => (await (await page.request.get(`${BASE}/api/sync`)).json()).last;
-      const antes = (await ultimo())?.id ?? 0;
+      const antes = (await api('/sync')).last?.id ?? 0;
       await page.getByRole('button', { name: 'Sincronizar', exact: true }).click();
       const limite = Date.now() + 90_000;
       for (;;) {
-        const l = await ultimo();
-        if (l && l.id > antes && l.status !== 'running') return l;
+        const l = (await api('/sync')).last;
+        if (l && l.id > antes && l.status !== 'running') {
+          if (l.status !== 'ok') throw new Error(`a sincronização falhou: ${l.error}`);
+          return l;
+        }
         if (Date.now() > limite) throw new Error('a sincronização não terminou a tempo');
         await page.waitForTimeout(500);
       }
     };
+    // O trabalho novo da demonstração só existe no portal com as mudanças, e a importação não apaga o que some
+    // do portal: o reset não o tira do banco. Então ele é "Novo trabalho" só na 1ª rodada neste banco; depois,
+    // se a rodada anterior foi em outro dia do portal, o prazo dele (relativo a hoje) andou e vira "Prazo alterado".
+    const TRABALHO_NOVO = 'Apresentação e demonstração final';
+    const prazoDoTrabalhoNovo = async () => (await api('/assignments')).items.find((a) => a.title === TRABALHO_NOVO)?.dueDate;
+
     // Repetível: normaliza o portal e o banco primeiro; só então aplica as mudanças simuladas.
     await portal('reset');
     await sincronizar();
+    const prazoAntes = await prazoDoTrabalhoNovo();
+    const ultimaAntes = (await api('/changes?limit=1')).items[0]?.id ?? 0;
     await portal('mudancas');
-    const run = await sincronizar();
-    if (run.status !== 'ok' || run.stats.changes < 4) throw new Error(`esperava ≥ 4 novidades, veio ${JSON.stringify(run.stats)}`);
+    await sincronizar();
+    const prazoDepois = await prazoDoTrabalhoNovo();
+
+    // Confere pela API exatamente o que esta sincronização registrou (a lista na tela é paginada).
+    const ROTULO = {
+      assignment_new: 'Novo trabalho',
+      assignment_due_changed: 'Prazo alterado',
+      grade_posted: 'Nota lançada',
+      lesson_rescheduled: 'Aula remarcada',
+      lesson_room_changed: 'Sala alterada',
+    };
+    const esperadas = [
+      ['assignment_due_changed', 'Modelo de dados e fluxograma de acesso'],
+      ['grade_posted', 'Documento de requisitos'],
+      ['lesson_rescheduled', 'Busca em espaço de estados'],
+      ['lesson_room_changed', 'SQL: junções e subconsultas'],
+    ];
+    if (prazoAntes === undefined) esperadas.push(['assignment_new', TRABALHO_NOVO]);
+    else if (prazoAntes !== prazoDepois) esperadas.push(['assignment_due_changed', TRABALHO_NOVO]);
+    const vieram = (await api('/changes?limit=200')).items.filter((c) => c.id > ultimaAntes);
+    const chave = ([kind, title]) => `${ROTULO[kind] ?? kind}: ${title}`;
+    const esperado = esperadas.map(chave).sort();
+    const veio = vieram.map((c) => chave([c.kind, c.title])).sort();
+    if (veio.join('\n') !== esperado.join('\n')) {
+      throw new Error(`novidades diferentes do esperado.\n  esperava: ${esperado.join(' | ')}\n  veio (${veio.length}): ${veio.join(' | ')}`);
+    }
+
+    // E a tela mostra essas no topo da lista (mais recentes primeiro). Rodadas anteriores deixam itens com os mesmos
+    // rótulos mais abaixo, então só vale o topo; se elas não couberem na lista recolhida, abre o "Mostrar mais".
     const lista = page.getByRole('list', { name: 'Novidades' });
-    // Estes 4 saem em toda rodada. "Novo trabalho" só na primeira (depois o trabalho já existe no banco).
-    const esperados = ['Prazo alterado', 'Nota lançada', 'Aula remarcada', 'Sala alterada'];
-    if (run.stats.changes >= 5) esperados.push('Novo trabalho');
-    for (const label of esperados) await lista.getByText(label).first().waitFor();
+    const mais = page.getByRole('region', { name: 'Novidades da faculdade' }).getByRole('button', { name: /^Mostrar mais/ });
+    const mostra = (texto, [kind, title]) => texto.includes(ROTULO[kind]) && texto.includes(title);
+    for (const limite = Date.now() + 15_000; ; await page.waitForTimeout(250)) {
+      let topo = (await lista.getByRole('listitem').allInnerTexts()).slice(0, esperadas.length);
+      if (topo.length < esperadas.length && (await mais.isVisible())) {
+        await mais.click();
+        topo = (await lista.getByRole('listitem').allInnerTexts()).slice(0, esperadas.length);
+      }
+      if (topo.length === esperadas.length && esperadas.every((e) => topo.some((t) => mostra(t, e)))) break;
+      if (Date.now() > limite) {
+        throw new Error(`a lista na tela não mostra as novidades da sincronização: ${topo.map((t) => t.replace(/\s+/g, ' ')).join(' | ')}`);
+      }
+    }
     await page.locator('.sidebar .nav-badge').first().waitFor();
     await shot(page, '19-novidades');
   });
