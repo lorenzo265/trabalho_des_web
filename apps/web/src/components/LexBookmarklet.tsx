@@ -55,6 +55,10 @@ export function LexBookmarklet() {
           Com o LEX aberto, clique no favorito. Ele lê suas disciplinas, trabalhos e notas e abre o EduMind para você conferir e importar.
           Para atualizar, é só clicar de novo.
         </li>
+        <li>
+          Quer os arquivos das disciplinas? No aviso do favorito, no LEX, clique em <strong>Baixar materiais (.zip)</strong>: sai um .zip por
+          disciplina, com as pastas iguais às do LEX, direto para a sua pasta Downloads.
+        </li>
       </ol>
       <p className="muted small" style={{ marginTop: 6 }}>
         Sua senha e sua sessão do LEX não saem do seu navegador: o favorito só lê o LEX e você confere tudo antes de importar. No celular, use{' '}

@@ -4,8 +4,10 @@
 //     adaptador lê (só com o cookie de sessão), com uma política de segurança (CSP) que só deixa a página falar com ela mesma;
 //   - a API do EduMind em localhost:3003 servindo apps/web/dist, em modo LEX, com banco temporário.
 // O código do favorito é o mesmo que o aluno arrasta para os favoritos: lido do link na tela Aulas e executado na página do LEX.
+// Os materiais são baixados de um "servidor de arquivos" em outra origem (localhost:4031), como o files.blackboard.com real.
+// A página do LEX de teste declara <base href> para outra origem, como o Ultra real (o favorito precisa usar endereços completos).
 // Pré-requisito: `npm run build`.  Uso: npm run e2e:lex   (CHROMIUM_PATH muda o navegador)
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -65,25 +67,78 @@ function api(pathname) {
   return { results: course.grades() };
 }
 
+// "Servidor de arquivos" do Blackboard: outra origem; o LEX redireciona o download para cá e a leitura é liberada (CORS).
+const FILES_PORT = Number(process.env.E2E_FILES_PORT ?? 4031);
+const FILES = `http://127.0.0.1:${FILES_PORT}`;
+const fileBodies = { 'plano.pdf': '%PDF-1.4 plano de ensino', 'aula1.pdf': '%PDF-1.4 slides da aula 1', 'aula2.pdf': '%PDF-1.4 slides da aula 2' };
+const filesServer = createServer((req, res) => {
+  const name = decodeURIComponent(new URL(req.url, FILES).pathname.slice(1));
+  if (!fileBodies[name]) return res.writeHead(404).end();
+  res.writeHead(200, { 'Content-Type': 'application/pdf', 'Access-Control-Allow-Origin': '*' }).end(fileBodies[name]);
+});
+await new Promise((ok) => filesServer.listen(FILES_PORT, ok));
+
+/** Materiais da disciplina de Dispositivos Móveis (formato visto no LEX real). */
+const contents = {
+  root: [
+    { id: '_les1', title: 'Semana 1: introdução', hasChildren: true, contentHandler: { id: 'resource/x-bb-lesson' } },
+    { id: '_plano', title: 'Plano de ensino', contentHandler: { id: 'resource/x-bb-file' } },
+    { id: '_link', title: 'Documentação do React', contentHandler: { id: 'resource/x-bb-externallink', url: 'https://react.dev' } },
+    { id: '_prova', title: 'Prova 1', contentHandler: { id: 'resource/x-bb-asmt-test-link' } },
+  ],
+  _les1: [
+    { id: '_doc', title: 'Leitura da semana', body: '<p>Leiam o capítulo 2 do livro.</p>', contentHandler: { id: 'resource/x-bb-document' } },
+    { id: '_pasta', title: 'Slides', hasChildren: true, contentHandler: { id: 'resource/x-bb-folder' } },
+  ],
+  _pasta: [
+    { id: '_s1', title: 'Aula 1', contentHandler: { id: 'resource/x-bb-file' } },
+    { id: '_s2', title: 'Aula 2', contentHandler: { id: 'resource/x-bb-file' } },
+    { id: '_video', title: 'Gravação', contentHandler: { id: 'resource/x-bb-file' } },
+  ],
+};
+const attachments = {
+  _plano: [{ id: '_a1', fileName: 'plano.pdf', mimeType: 'application/pdf' }],
+  _s1: [{ id: '_a2', fileName: 'aula1.pdf', mimeType: 'application/pdf' }],
+  _s2: [{ id: '_a3', fileName: 'aula2.pdf', mimeType: 'application/pdf' }],
+  _video: [{ id: '_a4', fileName: 'gravacao.mp4', mimeType: 'video/mp4' }],
+  _doc: [],
+};
+
+function materials(pathname) {
+  let m = /^\/learn\/api\/public\/v1\/courses\/([^/]+)\/contents$/.exec(pathname);
+  if (m) return { results: decodeURIComponent(m[1]) === '_101_1' ? contents.root : [] };
+  m = /^\/learn\/api\/public\/v1\/courses\/_101_1\/contents\/([^/]+)\/children$/.exec(pathname);
+  if (m) return contents[decodeURIComponent(m[1])] ? { results: contents[decodeURIComponent(m[1])] } : null;
+  m = /^\/learn\/api\/public\/v1\/courses\/_101_1\/contents\/([^/]+)\/attachments$/.exec(pathname);
+  if (m) return attachments[decodeURIComponent(m[1])] ? { results: attachments[decodeURIComponent(m[1])] } : null;
+  return null;
+}
+
 const lexServer = createServer((req, res) => {
   const url = new URL(req.url, LEX);
   const loggedIn = /(?:^|;\s*)BbRouter=sessao-de-teste/.test(req.headers.cookie ?? '');
   lexRequests.push({ method: req.method, path: url.pathname, browser: /Chrome/.test(req.headers['user-agent'] ?? ''), loggedIn });
   // Página restritiva, como um LMS de verdade: scripts e conexões só com a própria origem.
-  const csp = "default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self'";
+  // (o LEX real só manda frame-ancestors; aqui é mais rígido, liberando só o servidor de arquivos, como o files.blackboard.com)
+  const csp = `default-src 'self'; script-src 'self'; connect-src 'self' ${FILES}; style-src 'self'`;
   if (url.pathname === '/login-teste') {
     res.writeHead(302, { 'Set-Cookie': 'BbRouter=sessao-de-teste; Path=/; HttpOnly; SameSite=Lax', Location: '/ultra' }).end();
     return;
   }
   if (url.pathname === '/ultra') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': csp })
-      .end(`<!doctype html><meta charset="utf-8"><title>LEX (teste)</title><h1>LEX de teste</h1><p>${loggedIn ? 'Você está logado.' : 'Você não entrou.'}</p>`);
+      .end(`<!doctype html><meta charset="utf-8"><base href="${FILES}/ultra/"><title>LEX (teste)</title><h1>LEX de teste</h1><p>${loggedIn ? 'Você está logado.' : 'Você não entrou.'}</p>`);
     return;
   }
   if (url.pathname.startsWith('/learn/api/')) {
     if (req.method !== 'GET') return res.writeHead(405).end();
     if (!loggedIn) return res.writeHead(401, { 'Content-Type': 'application/json' }).end('{"status":401,"message":"API request is not authenticated."}');
-    const body = api(url.pathname);
+    const dl = /^\/learn\/api\/public\/v1\/courses\/_101_1\/contents\/[^/]+\/attachments\/([^/]+)\/download$/.exec(url.pathname);
+    if (dl) {
+      const att = Object.values(attachments).flat().find((a) => a.id === decodeURIComponent(dl[1]));
+      return att ? res.writeHead(302, { Location: `${FILES}/${encodeURIComponent(att.fileName)}` }).end() : res.writeHead(404).end();
+    }
+    const body = api(url.pathname) ?? materials(url.pathname);
     if (!body) return res.writeHead(404, { 'Content-Type': 'application/json' }).end('{}');
     res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Security-Policy': csp }).end(JSON.stringify(body));
     return;
@@ -114,6 +169,7 @@ apiProc.stderr.on('data', (d) => (apiLog += d));
 function cleanup() {
   apiProc.kill();
   lexServer.close();
+  filesServer.close();
   for (const f of [DB, `${DB}-wal`, `${DB}-shm`]) rmSync(f, { force: true });
 }
 for (let i = 0; ; i++) {
@@ -193,6 +249,7 @@ await step('sem login no LEX, o favorito pede para entrar primeiro e não abre o
 });
 
 let edumindTab;
+let lexTab;
 await step('logado no LEX, o favorito lê tudo na página do LEX e abre o EduMind com a prévia', async () => {
   const lexPage = await ctx.newPage();
   await lexPage.goto(`${LEX}/login-teste`);
@@ -210,8 +267,8 @@ await step('logado no LEX, o favorito lê tudo na página do LEX e abre o EduMin
   assert((await tab.getByText('DISCIPLINA PASSADA').count()) === 0, 'trouxe disciplina de semestre passado');
   const used = lexRequests.slice(before);
   assert(used.length >= 7 && used.every((r) => r.method === 'GET' && r.browser && r.loggedIn), `pedidos ao LEX: ${JSON.stringify(used)}`);
-  await lexPage.getByRole('status').filter({ hasText: 'Abrindo o EduMind' }).waitFor();
-  await lexPage.close();
+  await lexPage.getByRole('status').filter({ hasText: 'O EduMind abriu em outra aba' }).waitFor();
+  lexTab = lexPage;
 });
 
 await step('importar grava disciplinas, professores, trabalhos e notas', async () => {
@@ -231,6 +288,37 @@ await step('importar grava disciplinas, professores, trabalhos e notas', async (
   );
   await edumindTab.getByRole('link', { name: 'Ver disciplinas' }).click();
   await edumindTab.getByText('BANCO DE DADOS II').first().waitFor();
+});
+
+await step('baixar materiais: um .zip por disciplina, com as pastas do LEX, sem passar pelo EduMind', async () => {
+  page = lexTab;
+  const before = lexRequests.length;
+  const downloads = [];
+  lexTab.on('download', (d) => downloads.push(d));
+  await lexTab.getByRole('button', { name: 'Baixar materiais (.zip)' }).click();
+  await lexTab.getByRole('status').filter({ hasText: /Pronto: 2 pacote\(s\) \.zip/ }).waitFor({ timeout: 30_000 });
+  const names = downloads.map((d) => d.suggestedFilename()).sort();
+  assert(JSON.stringify(names) === JSON.stringify(['BANCO DE DADOS II.zip', 'DESENVOLVIMENTO PARA DISPOSITIVOS MOVEIS.zip']), `pacotes: ${names}`);
+  const disp = downloads.find((d) => d.suggestedFilename().startsWith('DESENVOLVIMENTO'));
+  const file = join(tmpdir(), `edumind-materiais-${process.pid}.zip`);
+  await disp.saveAs(file);
+  const listing = execFileSync('python3', ['-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print("\\n".join(z.namelist())); print("---"); print(z.read([n for n in z.namelist() if n.endswith("aula1.pdf")][0]).decode())', file], { encoding: 'utf8' });
+  rmSync(file, { force: true });
+  for (const want of [
+    'DESENVOLVIMENTO PARA DISPOSITIVOS MÓVEIS/plano.pdf',
+    'DESENVOLVIMENTO PARA DISPOSITIVOS MÓVEIS/Semana 1 introdução/Slides/aula1.pdf',
+    'DESENVOLVIMENTO PARA DISPOSITIVOS MÓVEIS/Semana 1 introdução/Slides/aula2.pdf',
+    'DESENVOLVIMENTO PARA DISPOSITIVOS MÓVEIS/Semana 1 introdução/Leitura da semana.html',
+    'DESENVOLVIMENTO PARA DISPOSITIVOS MÓVEIS/Links externos.txt',
+    'DESENVOLVIMENTO PARA DISPOSITIVOS MÓVEIS/LEIA-ME.txt',
+  ]) {
+    assert(listing.includes(want), `faltou ${want} no .zip:\n${listing}`);
+  }
+  assert(!listing.includes('gravacao.mp4'), 'o vídeo entrou no .zip');
+  assert(listing.includes('%PDF-1.4 slides da aula 1'), 'o PDF não veio inteiro');
+  const used = lexRequests.slice(before);
+  assert(used.every((r) => r.method === 'GET' && r.browser), `pedidos ao LEX: ${JSON.stringify(used)}`);
+  await lexTab.close();
 });
 
 await step('o professor lança uma nota: clicar no favorito de novo traz a novidade, sem duplicar', async () => {
