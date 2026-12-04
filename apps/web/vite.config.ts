@@ -57,10 +57,43 @@ function serviceWorker(): Plugin {
   };
 }
 
+/**
+ * Módulo `virtual:lex-bookmarklet`: o código do favorito "EduMind ← LEX" (apps/scraper/src/browser/lex-bookmarklet.ts),
+ * empacotado num IIFE minificado. Reaproveita o adaptador do LEX do scraper; `__EDUMIND_ORIGIN__` vira a variável
+ * `EDUMIND`, preenchida com o endereço do app quando a tela monta o link `javascript:` (lib/lexImport.ts).
+ */
+function lexBookmarklet(): Plugin {
+  const id = 'virtual:lex-bookmarklet';
+  const resolved = `\0${id}`;
+  const entry = resolve(ROOT, '../scraper/src/browser/lex-bookmarklet.ts');
+  return {
+    name: 'edumind:lex-bookmarklet',
+    resolveId: (source) => (source === id ? resolved : undefined),
+    async load(loadId) {
+      if (loadId !== resolved) return;
+      const { build } = await import('esbuild');
+      const out = await build({
+        entryPoints: [entry],
+        bundle: true,
+        format: 'iife',
+        minify: true,
+        write: false,
+        metafile: true,
+        target: 'es2020',
+        platform: 'browser',
+        define: { __EDUMIND_ORIGIN__: 'EDUMIND' },
+        legalComments: 'none',
+      });
+      for (const input of Object.keys(out.metafile.inputs)) this.addWatchFile(resolve(process.cwd(), input));
+      return `export default ${JSON.stringify(out.outputFiles[0]!.text.trim())};`;
+    },
+  };
+}
+
 // O front chama `/api` na mesma origem; em desenvolvimento o Vite repassa para a API (sem CORS,
 // cookie de sessão SameSite=Strict funciona e o Origin bate com o Host).
 export default defineConfig({
-  plugins: [react(), serviceWorker()],
+  plugins: [react(), serviceWorker(), lexBookmarklet()],
   server: {
     port: 5173,
     strictPort: true,

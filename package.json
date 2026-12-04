@@ -27,6 +27,7 @@
     "e2e:shots": "SHOTS=1 node e2e/run.mjs",
     "e2e:pwa": "node e2e/pwa.mjs",
     "e2e:google": "node e2e/google.mjs",
+    "e2e:lex": "node e2e/lex.mjs",
     "lex:login": "npm run lex:login -w @edumind/scraper",
     "lex:probe": "npm run lex:probe -w @edumind/scraper"
   },

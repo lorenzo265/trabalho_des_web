@@ -75,14 +75,16 @@ function SyncCard() {
             )}
           </p>
         </div>
-        <button
-          className="btn btn-primary"
-          disabled={running || needsLex}
-          title={needsLex ? 'Conecte sua conta do LEX para sincronizar' : undefined}
-          onClick={() => start.mutate(undefined, { onSuccess: (run) => setStartedId(run.id), onError: (e) => toast.error(e) })}
-        >
-          {running ? <Spinner /> : <RefreshCw size={18} />} {running ? 'Sincronizando…' : 'Sincronizar'}
-        </button>
+        {/* Sem sessão no servidor, quem traz os dados é o favorito "EduMind ← LEX" (abaixo): o botão só confundiria. */}
+        {!needsLex && (
+          <button
+            className="btn btn-primary"
+            disabled={running}
+            onClick={() => start.mutate(undefined, { onSuccess: (run) => setStartedId(run.id), onError: (e) => toast.error(e) })}
+          >
+            {running ? <Spinner /> : <RefreshCw size={18} />} {running ? 'Sincronizando…' : 'Sincronizar'}
+          </button>
+        )}
       </div>
       {isPortal && <LexConnect />}
     </section>

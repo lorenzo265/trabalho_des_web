@@ -57,5 +57,7 @@ export const appConfigSchema = z.object({
   googleEnabled: z.boolean(),
   /** Fonte dos scrapers: `mock` (portal de demonstração local) ou `portal` (faculdade real). */
   scraperSource: z.enum(['mock', 'portal']),
+  /** Endereço do LEX (link "Abrir o LEX" do favorito); `null` fora do modo `portal`. */
+  lexUrl: z.string().nullish(),
 });
 export type AppConfig = z.infer<typeof appConfigSchema>;

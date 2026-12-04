@@ -5,6 +5,7 @@ import { PwaStatus } from '../components/PwaStatus';
 import { CalendarPage } from '../pages/Calendar';
 import { DashboardPage } from '../pages/Dashboard';
 import { LessonsPage } from '../pages/Lessons';
+import { ImportLexPage } from '../pages/ImportLex';
 import { LoginPage } from '../pages/Login';
 import { ProfilePage } from '../pages/Profile';
 import { ProgressPage } from '../pages/Progress';
@@ -38,6 +39,7 @@ export function App() {
             <Route path="disciplinas" element={<SubjectsPage />} />
             <Route path="disciplinas/:id" element={<SubjectDetailPage />} />
             <Route path="aulas" element={<LessonsPage />} />
+            <Route path="importar-lex" element={<ImportLexPage />} />
             <Route path="calendario" element={<CalendarPage />} />
             <Route path="tutor/:threadId?" element={<TutorPage />} />
             <Route path="progresso" element={<ProgressPage />} />

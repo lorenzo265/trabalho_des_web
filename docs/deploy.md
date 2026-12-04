@@ -5,7 +5,14 @@ no servidor. Os dados ficam num SQLite em `/data` (precisa de volume).
 
 ## Como o LEX funciona em produção
 
-O LEX (Blackboard Learn Ultra da La Salle) exige senha e MFA, e o EduMind **não** automatiza nem guarda isso. Cada aluno:
+O LEX (Blackboard Learn Ultra da La Salle) exige senha e MFA, e o EduMind **não** automatiza nem guarda isso.
+
+**Favorito "EduMind ← LEX" (recomendado).** Em *Aulas → Conta do LEX*, o aluno arrasta o botão **EduMind ← LEX** para a barra de
+favoritos (uma vez). Com o LEX aberto e logado, clica no favorito: a leitura acontece no navegador dele, na própria página do LEX, e o
+EduMind abre com a prévia para importar. Não precisa de `LEX_SESSION_KEY` para isso, o servidor não guarda sessão do LEX e não fala com
+o LEX. Para atualizar, o aluno clica no favorito de novo.
+
+**Sincronização pelo servidor (avançado).** Para o botão Sincronizar ler o LEX pelo servidor, cada aluno:
 
 1. No próprio computador, com o projeto, roda `npm run lex:login`. Abre um navegador: entra no LEX (usuário, senha, MFA).
    Só a sessão (cookies) é gravada em `data/lex-session.json`.
@@ -25,9 +32,9 @@ Limites conhecidos:
 
 | Variável | Obrigatória | Para quê |
 |---|---|---|
-| `SCRAPER_SOURCE=portal` | sim (LEX) | `mock` = portal de demonstração |
-| `PORTAL_URL=https://lex.lasalle.edu.br` | sim (LEX) | tem de ser `https://` |
-| `LEX_SESSION_KEY` | sim (LEX) | cifra as sessões; mín. 16 caracteres; **se trocar, todos reconectam** |
+| `SCRAPER_SOURCE=portal` | já é o padrão da imagem | `mock` = portal de demonstração, que só existe no `npm run dev` (precisa de navegador) |
+| `PORTAL_URL=https://lex.lasalle.edu.br` | já é o padrão da imagem | tem de ser `https://` |
+| `LEX_SESSION_KEY` | **sim** | cifra as sessões; mín. 16 caracteres; **se trocar, todos reconectam**. Sem ela a API não sobe |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | recomendado | cria/promove o administrador ao subir (senha com 8+ caracteres) |
 | `OPENROUTER_API_KEY` | opcional | tutor de IA real; sem ela roda em modo demonstração |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | opcional (juntos) | login com Google; sem eles o botão fica "em breve" (veja abaixo) |
@@ -67,8 +74,12 @@ O Railway constrói pelo `Dockerfile` da raiz e faz deploy a cada push na `main`
 já vem com HTTPS, então não precisa comprar domínio.
 
 1. **Projeto:** em <https://railway.com>, entre com o GitHub → **New Project** → **Deploy from GitHub repo** →
-   `lorenzo265/trabalho_des_web`. O Railway acha o `Dockerfile` sozinho. O primeiro deploy pode falhar por falta das
-   variáveis: siga os passos abaixo e faça **Redeploy**.
+   `lorenzo265/trabalho_des_web`. O primeiro deploy falha por falta das variáveis: siga os passos abaixo e faça **Redeploy**.
+   - **Monorepo:** o Railway detecta os pacotes e propõe um serviço para cada um (`api`, `web`, `scraper`). Fique **só com
+     o `api`** (a imagem roda a API e serve o site) e apague os outros. No `api`, em **Settings**, deixe **vazios** o
+     *Root Directory*, o *Custom Build Command*, o *Custom Start Command* (o comando que vale é o do `Dockerfile`; se o campo
+     não aceitar vazio, use `node --import tsx apps/api/src/server.ts`) e os *Watch Paths*. Sintoma de esquecer:
+     `npm error No workspaces found: --workspace=@edumind/web` no log.
 2. **Volume (obrigatório):** no canvas do projeto, botão direito (ou `Ctrl+K` / `⌘K`) → **Volume**, ligado ao serviço do EduMind,
    com *mount path* **`/data`**. Sem ele, o banco some a cada deploy.
 3. **Endereço:** em **Settings → Networking → Public Networking → Generate Domain**. Se pedir a porta, use **3000**.
@@ -81,8 +92,6 @@ já vem com HTTPS, então não precisa comprar domínio.
    PUBLIC_URL=https://<nome>.up.railway.app
    ADMIN_EMAIL=<e-mail do administrador>
    ADMIN_PASSWORD=<senha forte, 8+ caracteres>
-   SCRAPER_SOURCE=portal
-   PORTAL_URL=https://lex.lasalle.edu.br
    LEX_SESSION_KEY=<gerada com o comando da seção "Variáveis de ambiente">
    OPENROUTER_API_KEY=<opcional: tutor de IA real>
    GOOGLE_CLIENT_ID=<opcional: login com Google>
@@ -93,9 +102,11 @@ já vem com HTTPS, então não precisa comprar domínio.
      o banco (a API para com a mensagem *Sem permissão para gravar o banco*). É a correção que a documentação do Railway indica.
    - `PUBLIC_URL`: o endereço do passo 3, sem `/` no fim. Fixa o retorno do Google e a origem aceita nos formulários, mesmo que
      o proxy do Railway troque o `Host`.
-   - Sem `SCRAPER_SOURCE=portal` o app tenta o portal de demonstração, que só existe no `npm run dev`.
-6. **Conferir:** abra `https://<nome>.up.railway.app/api/health` (`{"ok":true}`) e `/api/config` (`"googleEnabled":true` se
-   configurou o Google). Entre com o administrador. Em **Perfil → Dispositivos conectados**, confira se aparece o **seu IP**
+   - `SCRAPER_SOURCE=portal` e `PORTAL_URL` já vêm na imagem. Não use `mock` no servidor: o portal de demonstração precisa de
+     navegador e só existe no `npm run dev` (o sintoma é *Navegador do scraper não encontrado* ao sincronizar).
+   - O Railway guarda as mudanças de variáveis como **pendentes**: clique em **Deploy** (ou **Apply changes**) para valerem.
+6. **Conferir:** abra `https://<nome>.up.railway.app/api/health` (`{"ok":true}`) e `/api/config`: precisa mostrar
+   `"scraperSource":"portal"`, `"googleEnabled":true` (se configurou o Google) e `"aiMode":"openrouter"` (se pôs a chave). Entre com o administrador. Em **Perfil → Dispositivos conectados**, confira se aparece o **seu IP**
    (e não um IP interno: se for interno, o limite de tentativas por IP vira um só para todos; avise para ajustarmos o `TRUST_PROXY`).
    No celular Android, abra o endereço no Chrome e instale pelo **Perfil → Instalar app**.
 7. **Google:** com o endereço pronto, crie o cliente OAuth (seção [Login com Google](#login-com-google)) com o retorno

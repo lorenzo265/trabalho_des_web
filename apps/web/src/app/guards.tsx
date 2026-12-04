@@ -24,9 +24,17 @@ export function RequireAdmin() {
   return <Outlet />;
 }
 
+/** Login e cadastro: quem já entrou vai para a tela que tinha pedido antes do login (ou para o Início). */
 export function PublicOnly() {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) return <Splash />;
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={safeFrom(location.state)} replace />;
   return <Outlet />;
+}
+
+/** Só caminhos do próprio app (o `from` vem do histórico de navegação). */
+export function safeFrom(state: unknown): string {
+  const from = (state as { from?: unknown } | null)?.from;
+  return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !from.startsWith('/login') ? from : '/';
 }

@@ -95,8 +95,19 @@ Para regerar o PDF depois de editar `proposta.html`: `node docs/proposta/build_p
 
 ## LEX (Blackboard Learn Ultra da La Salle)
 
-O adaptador do LEX está em `apps/scraper/src/adapters/blackboard.ts` e é usado com `SCRAPER_SOURCE=portal`. Como o LEX exige senha e MFA,
-o login é **assistido**: você entra uma vez no navegador e o scraper reaproveita só a sessão. Rode **na sua máquina** (precisa de tela):
+O adaptador do LEX está em `apps/scraper/src/adapters/blackboard.ts`. Como o LEX exige senha e MFA, o EduMind **nunca** faz login no
+LEX por conta própria. Há dois jeitos de trazer os dados:
+
+**1. Favorito "EduMind ← LEX" (recomendado, não instala nada).** Em *Aulas → Conta do LEX*, o aluno arrasta o botão
+**EduMind ← LEX** para a barra de favoritos uma vez. Depois, com o LEX aberto e logado normalmente, clica no favorito: o mesmo adaptador,
+empacotado no build do front (`apps/scraper/src/browser/`, plugin `lexBookmarklet` em `apps/web/vite.config.ts`), lê o LEX **dentro
+da página do LEX**, só com GET na própria origem, e abre `/importar-lex` com o resultado no fragmento do endereço (`#dados=`, que não vai
+a servidor nenhum). O aluno confere a prévia e clica em **Importar** (`POST /api/lex/import`, vira uma sincronização com novidades).
+Senha, MFA, cookies e sessão do LEX não saem do navegador; o servidor do EduMind nem fala com o LEX. `npm run e2e:lex` testa o fluxo
+inteiro contra um LEX de teste (com CSP restritiva).
+
+**2. Sincronização pelo servidor (avançado).** Com `SCRAPER_SOURCE=portal`, o login é **assistido**: você entra uma vez no navegador
+e o scraper reaproveita só a sessão. Rode **na sua máquina** (precisa de tela):
 
 ```bash
 npm run lex:login   # abre o navegador: você entra com senha e MFA; só a sessão é gravada em data/lex-session.json

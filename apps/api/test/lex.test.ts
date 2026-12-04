@@ -49,6 +49,8 @@ describe('configProblems', () => {
     const bad = configProblems(loadConfig({ SCRAPER_SOURCE: 'portal', PORTAL_URL: 'http://lex.exemplo.edu.br' }));
     expect(bad).toHaveLength(2);
     expect(configProblems(loadConfig({ SCRAPER_SOURCE: 'portal', PORTAL_URL: LEX, LEX_SESSION_KEY: KEY }))).toEqual([]);
+    // LEX de teste em localhost (e2e do favorito) pode ser http
+    expect(configProblems(loadConfig({ SCRAPER_SOURCE: 'portal', PORTAL_URL: 'http://localhost:4030', LEX_SESSION_KEY: KEY }))).toEqual([]);
   });
 });
 

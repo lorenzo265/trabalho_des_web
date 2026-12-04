@@ -45,7 +45,9 @@ describe('LessonsPage', () => {
     const { unmount } = renderWithProviders(<LessonsPage />);
     expect(await screen.findByText(/Fonte: LEX \(Blackboard da La Salle\)/)).toBeInTheDocument();
     expect(await screen.findByText('Não conectada')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Sincronizar/ })).toBeDisabled();
+    // sem sessão no servidor, o caminho é o favorito: o botão Sincronizar nem aparece
+    expect(screen.queryByRole('button', { name: /^Sincronizar$/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /EduMind ← LEX/ })).toBeInTheDocument();
     unmount();
 
     const lexOn = { connected: true, status: 'ok', connectedAt: '2026-11-06T11:00:00.000Z', checkedAt: null };
