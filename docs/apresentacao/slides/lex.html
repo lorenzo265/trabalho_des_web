@@ -1,0 +1,23 @@
+<section id="lex" class="dark">
+<p class="eyebrow eyebrow-dark">Integração real</p>
+<h2 class="title title-light">Conectando ao LEX de verdade</h2>
+<div class="cards3" style="margin-top:56px">
+<div class="card card-dark rise" style="--i:0">
+<p class="num-badge">1</p>
+<h3 class="card-title card-title-light">Entra no LEX</h3>
+<p class="card-text card-text-dark">Normalmente, no próprio navegador, com senha e MFA. O favorito "EduMind ← LEX" foi arrastado para a barra uma vez.</p>
+</div>
+<div class="card card-dark rise" style="--i:1">
+<p class="num-badge">2</p>
+<h3 class="card-title card-title-light">Clica no favorito</h3>
+<p class="card-text card-text-dark">Ele lê disciplinas, professor, trabalhos, situação e nota ali mesmo, só por GET. Nada é alterado no LEX.</p>
+</div>
+<div class="card card-dark rise" style="--i:2">
+<p class="num-badge">3</p>
+<h3 class="card-title card-title-light">Importa e baixa</h3>
+<p class="card-text card-text-dark">O EduMind abre com a prévia para importar. No mesmo favorito, "Baixar materiais" salva um .zip por disciplina.</p>
+</div>
+</div>
+<p class="lead lead-dark fade" style="margin-top:48px;--i:4"><b style="color:#FBBF24">Senha, sessão e arquivos não passam pelo servidor do EduMind.</b> Limite conhecido: o LEX não publica horário nem sala, então as aulas continuam cadastradas no app.</p>
+<aside>Quem apresenta: Gustavo. O LEX é o Blackboard Learn Ultra da La Salle e exige senha e MFA. Não burlamos nada e não pedimos a senha: o aluno entra no LEX normalmente e clica no favorito "EduMind ← LEX" (arrastado uma vez da tela Aulas para a barra de favoritos). O favorito roda dentro da página do LEX, usa o mesmo leitor do servidor e só faz GET na API do próprio LEX; o resultado vai para a tela de importação do EduMind, onde o aluno confere e importa (importar de novo traz o que mudou como novidade, sem duplicar). No mesmo aviso, "Baixar materiais (.zip)" percorre aulas e pastas de cada disciplina, baixa os anexos e salva um .zip por disciplina no computador do aluno, com as pastas do LEX; documentos de texto viram .html, links vão para uma lista, vídeos ficam de fora e um LEIA-ME explica o que não entrou. Nada disso passa pelo servidor do EduMind. Para quem tem o projeto, existe também a sincronização pelo servidor (npm run lex:login e envio da sessão, guardada cifrada com AES-256-GCM). Horário e sala de aula não existem no LEX.</aside>
+</section>

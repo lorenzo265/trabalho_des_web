@@ -132,6 +132,12 @@ A senha nunca passa pelo app. O arquivo de sessão vale como senha enquanto esti
 
 Imagem Docker única (API + front, LEX por HTTP, sem navegador no servidor): veja [`docs/deploy.md`](docs/deploy.md) (VPS com Docker Compose + HTTPS, ou PaaS com volume).
 
+## Apresentação
+
+[`docs/apresentacao/`](docs/apresentacao/): os slides da apresentação final em PDF
+([`Apresentacao_EduMind.pdf`](docs/apresentacao/Apresentacao_EduMind.pdf)), o roteiro do apresentador
+([`ROTEIRO.md`](docs/apresentacao/ROTEIRO.md)) e as fontes dos slides (`node docs/apresentacao/build_pdf.mjs` gera os dois de novo).
+
 ## Documentação
 
 - [Estrutura e tech stack do PoC](docs/superpowers/specs/2026-10-23-poc-estrutura-stack.md) ← **comece aqui**

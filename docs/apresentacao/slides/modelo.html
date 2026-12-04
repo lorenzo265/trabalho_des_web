@@ -1,0 +1,36 @@
+<section id="modelo">
+<p class="eyebrow">Modelo de dados</p>
+<h2 class="title">Acesso e log, em qualquer dispositivo</h2>
+<div class="arch" style="margin-top:36px;align-items:center">
+<div class="node rise" style="flex:1;--i:0">
+<p class="node-label">Tabela</p>
+<h3 class="node-title">users</h3>
+<p class="node-text" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:22px;line-height:1.5">id <b>PK</b><br>name<br>email <b>único</b><br>password_hash <span style="color:#64748B">(scrypt)</span><br>google_sub <span style="color:#64748B">(Google)</span><br>role <span style="color:#64748B">(user | admin)</span><br>is_active</p>
+</div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:8px;width:150px">
+<p class="node-label" style="font-size:22px">1 : N</p>
+<x-connector head="end" style="width:120px;height:0;color:#2563EB;border-width:4px"></x-connector>
+<p class="node-text" style="font-size:20px;text-align:center">uma por aparelho</p>
+</div>
+<div class="node node-main rise" style="flex:1;--i:1">
+<p class="node-label">Tabela</p>
+<h3 class="node-title">sessions</h3>
+<p class="node-text" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:22px;line-height:1.5">id <b>PK</b><br>user_id <b>→ users</b><br>token_hash <span style="color:#64748B">(sha256)</span><br>device<br>created_at<br>expires_at <span style="color:#64748B">(7 dias)</span><br>revoked_at, revoke_reason</p>
+</div>
+<div style="display:flex;flex-direction:column;align-items:center;gap:8px;width:150px">
+<p class="node-label" style="font-size:22px">1 : 1</p>
+<x-connector head="end" style="width:120px;height:0;color:#2563EB;border-width:4px"></x-connector>
+<p class="node-text" style="font-size:20px;text-align:center">registrada no log</p>
+</div>
+<div class="node rise" style="flex:1;--i:2">
+<p class="node-label">Tabela</p>
+<h3 class="node-title">access_logs</h3>
+<p class="node-text" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:22px;line-height:1.5">id <b>PK</b><br>user_id, session_id<br>user_name, user_email<br>method <span style="color:#64748B">(senha | Google)</span><br>device<br>login_at<br>logout_at, logout_reason</p>
+</div>
+</div>
+<div class="band fade" style="--i:4">
+<x-icon name="Database" style="width:40px;height:40px;color:#FBBF24"></x-icon>
+<p class="band-text">O mesmo usuário pode ter <span class="band-strong">várias sessões abertas</span> (celular e notebook). Cada uma gera <span class="band-strong">uma linha no log</span>, fechada no logout com a hora e o motivo.</p>
+</div>
+<aside>Quem apresenta: Lorenzo. O modelo do acesso tem três tabelas (SQLite no servidor). users guarda a conta; a senha nunca é guardada, só o hash scrypt. sessions tem uma linha por dispositivo conectado: o cookie do navegador leva um token aleatório e o banco guarda só o sha256 dele, então dá para encerrar a sessão de um aparelho a qualquer hora. access_logs é o histórico pedido no enunciado: nome do usuário, data e hora de login e de logout, com dispositivo e método. Nome e e-mail são copiados no log, para o histórico continuar legível mesmo se a conta for apagada. O motivo do logout pode ser saída manual, sessão vencida (7 dias), aparelho desconectado pelo próprio aluno ou encerrada pelo administrador. O DER completo, com disciplinas, notas e tutor, está no relatório final.</aside>
+</section>

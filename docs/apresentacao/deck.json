@@ -1,0 +1,72 @@
+{
+  "v": 5,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-03T17:23:15Z"
+  },
+  "lists": "css",
+  "format": {
+    "v": 1,
+    "shared": [
+      "project/deck.css"
+    ]
+  },
+  "title": "EduMind — Apresentação Final",
+  "cover": "cover",
+  "order": [
+    "cover",
+    "problema",
+    "solucao",
+    "equipe",
+    "requisitos",
+    "arquitetura",
+    "modelo",
+    "fluxo",
+    "demo",
+    "inicio",
+    "sync",
+    "notas",
+    "calendario",
+    "tutor",
+    "mobile",
+    "admin",
+    "lex",
+    "qualidade",
+    "status",
+    "aprendizados",
+    "fim"
+  ],
+  "sections": {
+    "s1": {
+      "description": "Abertura: o problema, a solução e a equipe.",
+      "start": "cover"
+    },
+    "s2": {
+      "description": "Requisitos do Projeto G2 e como o sistema é construído: arquitetura, modelo de dados e fluxo de acesso.",
+      "start": "requisitos"
+    },
+    "s3": {
+      "description": "Demonstração do sistema funcionando, tela a tela.",
+      "start": "demo"
+    },
+    "s4": {
+      "description": "Integração real com o LEX, qualidade e situação das entregas.",
+      "start": "lex"
+    },
+    "s5": {
+      "description": "Aprendizados e encerramento.",
+      "start": "aprendizados"
+    }
+  },
+  "faces": {
+    "space-grotesk": {
+      "family": "Space Grotesk",
+      "href": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap"
+    },
+    "inter": {
+      "family": "Inter",
+      "href": "https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap"
+    }
+  },
+  "designSystems": []
+}

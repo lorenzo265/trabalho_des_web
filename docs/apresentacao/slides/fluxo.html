@@ -1,0 +1,26 @@
+<section id="fluxo">
+<p class="eyebrow">Fluxograma</p>
+<h2 class="title">Acesso e registro do log</h2>
+<div class="arch" style="margin-top:36px;align-items:stretch;gap:14px">
+<div class="node rise" style="flex:1;padding:26px;--i:0"><p class="num-badge">1</p><h3 class="node-title" style="font-size:30px">Abre o app</h3><p class="node-text" style="font-size:22px">Pelo ícone, em qualquer aparelho</p></div>
+<div class="arrows" style="width:52px"><x-connector head="end" style="width:44px;height:0;color:#2563EB;border-width:4px"></x-connector></div>
+<div class="node rise" style="flex:1;padding:26px;--i:1"><p class="num-badge">2</p><h3 class="node-title" style="font-size:30px">Login</h3><p class="node-text" style="font-size:22px">E-mail e senha (ou Google). Senha conferida pelo hash</p></div>
+<div class="arrows" style="width:52px"><x-connector head="end" style="width:44px;height:0;color:#2563EB;border-width:4px"></x-connector></div>
+<div class="node node-main rise" style="flex:1;padding:26px;--i:2"><p class="num-badge">3</p><h3 class="node-title" style="font-size:30px">Cria a sessão</h3><p class="node-text" style="font-size:22px">Uma por aparelho; cookie seguro no navegador</p></div>
+<div class="arrows" style="width:52px"><x-connector head="end" style="width:44px;height:0;color:#2563EB;border-width:4px"></x-connector></div>
+<div class="node node-main rise" style="flex:1;padding:26px;--i:3"><p class="num-badge">4</p><h3 class="node-title" style="font-size:30px">Abre o log</h3><p class="node-text" style="font-size:22px">Nome, data, hora de login, aparelho e método</p></div>
+<div class="arrows" style="width:52px"><x-connector head="end" style="width:44px;height:0;color:#2563EB;border-width:4px"></x-connector></div>
+<div class="node rise" style="flex:1;padding:26px;--i:4"><p class="num-badge">5</p><h3 class="node-title" style="font-size:30px">Logout</h3><p class="node-text" style="font-size:22px">Grava a hora de saída e o motivo</p></div>
+</div>
+<div class="cards2" style="margin-top:28px">
+<div class="card fade" style="padding:28px 32px;gap:10px;--i:5">
+<h3 class="card-title" style="font-size:30px">Se o login falha</h3>
+<p class="card-text" style="font-size:23px">Mensagem genérica (não revela se o e-mail existe). Dez erros em 10 minutos bloqueiam novas tentativas por um tempo. Login falho não entra no log.</p>
+</div>
+<div class="card fade" style="padding:28px 32px;gap:10px;--i:6">
+<h3 class="card-title" style="font-size:30px">Como o log é fechado</h3>
+<p class="card-text" style="font-size:23px">Botão Sair · sessão vence (7 dias) · o aluno desconecta outro aparelho no Perfil · o administrador encerra a sessão. Em todos os casos: hora de logout e motivo.</p>
+</div>
+</div>
+<aside>Quem apresenta: Lorenzo. Fluxo pedido no enunciado. 1) O aluno abre o app pelo ícone, em qualquer aparelho. 2) Entra com e-mail e senha (ou Google); a API compara com o hash scrypt. 3) Se deu certo, cria uma sessão só deste aparelho e manda um cookie httpOnly. 4) Na mesma transação abre a linha do log com nome, data, hora de login, aparelho e método. 5) No logout grava a hora de saída e o motivo, uma única vez. Se a senha estiver errada, a mensagem é a mesma para e-mail inexistente e senha errada, e o limite de tentativas protege contra força bruta. O log também é fechado quando a sessão vence ou quando o aluno ou o administrador encerram aquele aparelho.</aside>
+</section>
