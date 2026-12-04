@@ -23,6 +23,8 @@ COPY apps/web/package.json apps/web/
 COPY packages/contracts/package.json packages/contracts/
 RUN npm ci --ignore-scripts
 COPY packages packages
+# O código do favorito "EduMind ← LEX" é empacotado no build do front a partir do leitor do LEX do scraper.
+COPY apps/scraper/src apps/scraper/src
 COPY apps/web apps/web
 RUN npm run build
 

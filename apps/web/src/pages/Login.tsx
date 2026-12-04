@@ -3,6 +3,7 @@ import { Eye, EyeOff, GraduationCap } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../app/auth';
+import { safeFrom } from '../app/guards';
 import { Field, Spinner } from '../components/ui/bits';
 import { googleLoginUrl, googleMessage, goToGoogle } from '../lib/google';
 import { useConfig } from '../lib/queries';
@@ -117,7 +118,7 @@ export function LoginPage() {
   const config = useConfig();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? '/';
+  const from = safeFrom(location.state);
   // Volta do login com Google com erro: /login?erro=<motivo>
   const [params] = useSearchParams();
 

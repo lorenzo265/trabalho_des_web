@@ -188,3 +188,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .install-card h2 { font-size: 1rem; margin: 0 0 2px; }
 .install-card p { margin: 0; }
 .install-icon { width: 40px; height: 40px; border-radius: 12px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; flex: none; }
+
+/* Favorito "EduMind ← LEX": botão para arrastar até a barra de favoritos */
+.bookmarklet-link { cursor: grab; }
+.bookmarklet-link:active { cursor: grabbing; }
+.bookmarklet kbd { font: inherit; font-size: .8125rem; padding: 1px 5px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; background: var(--surface-2); }
+.lex-import-course { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.lex-import-course:first-child { border-top: 0; }

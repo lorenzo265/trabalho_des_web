@@ -59,6 +59,7 @@ export function createApp(deps: AppDeps): Express {
       login: new RateLimiter(10, 10 * MINUTE, clock),
       register: new RateLimiter(10, 10 * MINUTE, clock),
       chat: new RateLimiter(20, MINUTE, clock),
+      lexImport: new RateLimiter(20, 10 * MINUTE, clock),
     },
     activeStreams: new Set(),
     pendingSyncs: new Set(),
@@ -68,7 +69,10 @@ export function createApp(deps: AppDeps): Express {
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
   app.use('/api', securityHeaders);
-  app.use(express.json({ limit: '100kb' }));
+  // JSON pequeno em tudo, exceto a leitura do LEX enviada pelo favorito (todas as disciplinas e trabalhos de uma vez).
+  const jsonSmall = express.json({ limit: '100kb' });
+  const jsonLexImport = express.json({ limit: '3mb' });
+  app.use((req, res, next) => (req.path === '/api/lex/import' ? jsonLexImport : jsonSmall)(req, res, next));
   app.use(originCheck(config));
   app.use(attachAuth(ctx));
 
@@ -82,6 +86,7 @@ export function createApp(deps: AppDeps): Express {
       aiMode: ctx.llm.mode,
       googleEnabled: ctx.google !== null,
       scraperSource: config.scraperSource,
+      lexUrl: config.scraperSource === 'portal' ? config.portalUrl : null,
     });
   });
   api.use(

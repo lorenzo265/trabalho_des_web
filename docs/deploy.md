@@ -5,7 +5,14 @@ no servidor. Os dados ficam num SQLite em `/data` (precisa de volume).
 
 ## Como o LEX funciona em produção
 
-O LEX (Blackboard Learn Ultra da La Salle) exige senha e MFA, e o EduMind **não** automatiza nem guarda isso. Cada aluno:
+O LEX (Blackboard Learn Ultra da La Salle) exige senha e MFA, e o EduMind **não** automatiza nem guarda isso.
+
+**Favorito "EduMind ← LEX" (recomendado).** Em *Aulas → Conta do LEX*, o aluno arrasta o botão **EduMind ← LEX** para a barra de
+favoritos (uma vez). Com o LEX aberto e logado, clica no favorito: a leitura acontece no navegador dele, na própria página do LEX, e o
+EduMind abre com a prévia para importar. Não precisa de `LEX_SESSION_KEY` para isso, o servidor não guarda sessão do LEX e não fala com
+o LEX. Para atualizar, o aluno clica no favorito de novo.
+
+**Sincronização pelo servidor (avançado).** Para o botão Sincronizar ler o LEX pelo servidor, cada aluno:
 
 1. No próprio computador, com o projeto, roda `npm run lex:login`. Abre um navegador: entra no LEX (usuário, senha, MFA).
    Só a sessão (cookies) é gravada em `data/lex-session.json`.

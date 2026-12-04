@@ -42,3 +42,13 @@ export const scrapeResultSchema = z.object({
   courses: z.array(scrapedCourseSchema),
 });
 export type ScrapeResult = z.infer<typeof scrapeResultSchema>;
+
+/** Limites da leitura enviada pelo favorito do LEX (o navegador do aluno leu o LEX e manda o resultado). */
+export const LEX_IMPORT_LIMITS = { courses: 60, itemsPerCourse: 500 } as const;
+
+export const lexImportSchema = scrapeResultSchema.refine(
+  (r) =>
+    r.courses.length <= LEX_IMPORT_LIMITS.courses &&
+    r.courses.every((c) => c.assignments.length <= LEX_IMPORT_LIMITS.itemsPerCourse && c.lessons.length <= LEX_IMPORT_LIMITS.itemsPerCourse),
+  { message: 'A leitura do LEX veio grande demais. Confira se é o LEX da faculdade e tente de novo.' },
+);

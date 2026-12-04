@@ -55,7 +55,10 @@ export function configProblems(c: ApiConfig): string[] {
   const out: string[] = [];
   if (c.scraperSource === 'portal') {
     if (!c.lexSessionKey || c.lexSessionKey.length < 16) out.push('LEX_SESSION_KEY (mínimo 16 caracteres) é obrigatória com SCRAPER_SOURCE=portal: ela cifra as sessões do LEX.');
-    if (!/^https:\/\//.test(c.portalUrl)) out.push('PORTAL_URL deve ser https:// (ex.: https://lex.lasalle.edu.br).');
+    const portal = parseUrl(c.portalUrl);
+    if (!portal || (portal.protocol !== 'https:' && !isLocalHttp(portal))) {
+      out.push('PORTAL_URL deve ser https:// (ex.: https://lex.lasalle.edu.br; http só em localhost, para testes).');
+    }
   }
   if (Boolean(c.googleClientId) !== Boolean(c.googleClientSecret)) {
     out.push('GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET vão juntos: preencha os dois para ligar o login com Google (ou deixe os dois vazios).');

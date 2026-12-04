@@ -23,6 +23,7 @@ import {
   weekStatsSchema,
   type AdminUserPatch,
   type GoalInput,
+  type ScrapeResult,
   type GoalPatch,
   type StudySessionInput,
   type SubjectInput,
@@ -182,6 +183,18 @@ export function useDisconnectLex() {
   return useMutation({
     mutationFn: () => api.del('/lex/session'),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['lex'] }),
+  });
+}
+
+/** Importa a leitura que o favorito "EduMind ← LEX" fez no navegador do aluno (vira uma sincronização). */
+export function useImportLex() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (reading: ScrapeResult) => api.post('/lex/import', reading, syncRunSchema),
+    onSuccess: () => {
+      refreshAfterSync(qc);
+      void qc.invalidateQueries({ queryKey: ['sync'] });
+    },
   });
 }
 

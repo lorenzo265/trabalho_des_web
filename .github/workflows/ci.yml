@@ -44,7 +44,12 @@ jobs:
         run: npm run e2e:google
         env:
           FAIL_DIR: ${{ runner.temp }}
-      - name: Anexa log e capturas de falha do PWA e do Google
+      # Favorito "EduMind ← LEX" contra um LEX de teste (o script sobe o LEX de teste e uma API própria).
+      - name: Favorito do LEX (LEX de teste)
+        run: npm run e2e:lex
+        env:
+          FAIL_DIR: ${{ runner.temp }}
+      - name: Anexa log e capturas de falha do PWA, do Google e do LEX
         if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -53,6 +58,7 @@ jobs:
             api.log
             ${{ runner.temp }}/pwa-fail-*.png
             ${{ runner.temp }}/google-fail-*.png
+            ${{ runner.temp }}/lex-fail-*.png
           if-no-files-found: ignore
 
   e2e:
@@ -124,6 +130,7 @@ jobs:
           curl -fsI http://localhost:3000/sw.js | grep -i "cache-control: no-cache"
           curl -s http://localhost:3000/api/config | grep -q '"scraperSource":"portal"'   # padrão da imagem
           curl -s http://localhost:3000/api/config | grep -q '"googleEnabled":false'
+          curl -s http://localhost:3000/ | grep -o 'assets/index-[^"]*\.js' | head -1 | xargs -I{} curl -s http://localhost:3000/{} | grep -q 'importar-lex#dados='   # favorito no build
           test "$(curl -s -o /dev/null -w '%{redirect_url}' http://localhost:3000/api/auth/google)" = "http://localhost:3000/login?erro=google_indisponivel"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/lex/session)" = 401
           test "$(docker exec edumind id -u)" != 0

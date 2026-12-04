@@ -44,7 +44,7 @@ export interface Ctx {
   google: GoogleClient | null;
   /** Cifra das sessões do LEX; `null` sem `LEX_SESSION_KEY`. */
   secrets: SecretBox | null;
-  limiters: { login: RateLimiter; register: RateLimiter; chat: RateLimiter };
+  limiters: { login: RateLimiter; register: RateLimiter; chat: RateLimiter; lexImport: RateLimiter };
   /** Usuários com resposta do tutor em andamento (1 stream por usuário). */
   activeStreams: Set<number>;
   /** Sincronizações em segundo plano (testes aguardam por elas). */
