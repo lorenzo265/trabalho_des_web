@@ -1,0 +1,109 @@
+erDiagram
+  USERS ||--o{ SESSIONS : "abre (uma por dispositivo)"
+  USERS ||--o{ ACCESS_LOGS : "gera"
+  SESSIONS ||--o| ACCESS_LOGS : "registrada em"
+  USERS ||--o| LEX_SESSIONS : "conecta"
+  USERS ||--o{ SUBJECTS : "cursa"
+  SUBJECTS ||--o{ TOPICS : "tem"
+  SUBJECTS ||--o{ DAILY_GOALS : "metas do dia"
+  SUBJECTS ||--o{ STUDY_SESSIONS : "tempo de estudo"
+  SUBJECTS ||--o{ LESSONS : "aulas (sync)"
+  SUBJECTS ||--o{ ASSIGNMENTS : "trabalhos e notas (sync)"
+  SUBJECTS ||--o{ CHANGE_EVENTS : "novidades"
+  SUBJECTS |o--o{ CHAT_THREADS : "contexto do tutor"
+  CHAT_THREADS ||--o{ CHAT_MESSAGES : "contém"
+  USERS ||--o{ SYNC_RUNS : "sincroniza"
+  SYNC_RUNS |o--o{ CHANGE_EVENTS : "detecta"
+
+  USERS {
+    int id PK
+    text email UK
+    text password_hash "scrypt; vazio se a conta é só Google"
+    text google_sub UK "id estável da conta Google (005)"
+    text role "user | admin"
+    int is_active
+  }
+  SESSIONS {
+    int id PK
+    int user_id FK
+    text token_hash UK "sha256; o token não é guardado"
+    text device
+    text expires_at "7 dias"
+    text revoked_at
+  }
+  ACCESS_LOGS {
+    int id PK
+    int user_id FK
+    text user_name "cópia: sobrevive à exclusão"
+    text method "password | google"
+    text login_at
+    text logout_at "nulo = em andamento"
+    text logout_reason
+  }
+  LEX_SESSIONS {
+    int user_id PK "e FK"
+    text payload "cookies cifrados AES-256-GCM (004)"
+    text status "ok | expired"
+  }
+  SUBJECTS {
+    int id PK
+    int user_id FK
+    text name
+    text source "manual | scraper"
+    text external_id
+    real target_average "meta de média, local (003)"
+  }
+  ASSIGNMENTS {
+    int id PK
+    int subject_id FK
+    text external_id
+    text due_date
+    text status
+    real grade
+    real weight "peso, local (003)"
+  }
+  CHANGE_EVENTS {
+    int id PK
+    int subject_id FK
+    int sync_run_id FK
+    text kind "trabalho novo, prazo, nota, sala..."
+    text old_value
+    text new_value
+    text seen_at "nulo = não vista (002)"
+  }
+  SYNC_RUNS {
+    int id PK
+    int user_id FK
+    text source "mock | portal"
+    text status "running | ok | error"
+  }
+  LESSONS {
+    int id PK
+    int subject_id FK
+    text date
+    text room
+  }
+  TOPICS {
+    int id PK
+    int subject_id FK
+    text status
+  }
+  DAILY_GOALS {
+    int id PK
+    int subject_id FK
+    text goal_date
+  }
+  STUDY_SESSIONS {
+    int id PK
+    int subject_id FK
+    int minutes
+  }
+  CHAT_THREADS {
+    int id PK
+    int subject_id FK "nulo = conversa geral"
+  }
+  CHAT_MESSAGES {
+    int id PK
+    int thread_id FK
+    text role "user | assistant"
+  }

@@ -1,0 +1,28 @@
+flowchart LR
+  subgraph CEL["Celular ou computador do aluno"]
+    UI["apps/web · React 19 + Vite<br/>mobile-first, instalável (PWA)"]
+    SW["Service worker<br/>arquivos do app + última resposta<br/>de cada consulta da conta"]
+    LEXL["npm run lex:login<br/>(Playwright, na máquina do aluno)<br/>gera a sessão do LEX"]
+  end
+  subgraph SRV["Servidor · imagem Docker única"]
+    CADDY["Caddy<br/>HTTPS (Let's Encrypt)"]
+    API["apps/api · Express 5<br/>serve o front e a /api<br/>acessos, admin, disciplinas,<br/>sync, notas, calendário, tutor"]
+    DB[("SQLite em /data<br/>volume persistente")]
+  end
+  CONTR["packages/contracts<br/>schemas zod"]
+  LEX["LEX da La Salle<br/>(Blackboard Learn Ultra)<br/>só GET, com a sessão do aluno"]
+  MOCK["Portal mock<br/>(desenvolvimento, Playwright)"]
+  OR["OpenRouter<br/>modelo do tutor"]
+  GOO["Google OAuth 2.0 / OIDC<br/>código com PKCE"]
+
+  UI <--> SW
+  SW <-->|"HTTPS /api + cookie de sessão"| CADDY
+  CADDY --> API
+  API --> DB
+  LEXL -->|"envia o arquivo da sessão<br/>(Aulas → Conta do LEX)"| API
+  API -->|"sync: HTTP, sem navegador"| LEX
+  API -.->|"sync em desenvolvimento"| MOCK
+  API -->|"streaming da resposta<br/>(sem chave: modo demonstração)"| OR
+  API <-->|"troca do código no servidor"| GOO
+  CONTR -.- UI
+  CONTR -.- API
