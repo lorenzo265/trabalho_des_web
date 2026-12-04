@@ -283,6 +283,9 @@ export function buildFixtures(today: string): PortalCourse[] {
  * "Mudanças simuladas" para demonstrar as Novidades do sync: depois de uma primeira leitura, aplique isto e
  * leia de novo. Determinístico e puro (não altera o argumento). Gera 5 novidades:
  *   prazo alterado · trabalho novo · nota lançada · aula remarcada · sala alterada.
+ * O trabalho novo (`ddm-t4`) só existe neste estado e a importação não apaga o que some do portal: a partir da
+ * 2ª rodada ele já está no banco e não é novidade. Se a rodada anterior foi em outro dia, o prazo dele (relativo
+ * a hoje) mudou e aparece como "prazo alterado".
  */
 export function applyDemoChanges(courses: PortalCourse[], today: string): PortalCourse[] {
   const next: PortalCourse[] = structuredClone(courses);
