@@ -6,6 +6,7 @@ import type {
   DeviceSession,
   Goal,
   Lesson,
+  Material,
   Message,
   Subject,
   SyncRun,
@@ -19,6 +20,7 @@ import type {
   ChangeRow,
   GoalRow,
   LessonRow,
+  MaterialRow,
   MessageRow,
   SessionRow,
   SubjectRow,
@@ -173,3 +175,15 @@ export const toSyncRun = (r: SyncRunRow): SyncRun => ({
 });
 
 export type { AdminUserRow };
+
+export const toMaterial = (r: MaterialRow, chunks: number): Material => ({
+  id: r.id,
+  subjectId: r.subject_id,
+  folders: JSON.parse(r.folders) as string[],
+  fileName: r.file_name,
+  mimeType: r.mime_type,
+  size: r.size,
+  status: r.status,
+  chunks,
+  createdAt: r.created_at,
+});

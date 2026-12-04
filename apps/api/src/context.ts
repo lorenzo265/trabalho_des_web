@@ -3,6 +3,7 @@ import type { ApiConfig } from './config';
 import type { Clock } from './clock';
 import type { Db } from './db/db';
 import type { GoogleClient } from './modules/auth/google';
+import type { MaterialIndexer } from './modules/materials/indexer';
 import type { LlmClient } from './modules/chat/llm';
 import type { AccessService } from './modules/access/service';
 import type { RateLimiter } from './lib/rate-limit';
@@ -42,6 +43,8 @@ export interface Ctx {
   scrape: ScrapeFn;
   /** Login com Google; `null` sem GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET. */
   google: GoogleClient | null;
+  /** Fila que extrai o texto dos materiais enviados (para o Tutor IA). */
+  materials: MaterialIndexer;
   /** Cifra das sessões do LEX; `null` sem `LEX_SESSION_KEY`. */
   secrets: SecretBox | null;
   limiters: { login: RateLimiter; register: RateLimiter; chat: RateLimiter; lexImport: RateLimiter };

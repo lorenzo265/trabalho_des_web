@@ -157,3 +157,19 @@ export interface SyncRunRow {
   stats_json: string | null;
   error: string | null;
 }
+
+export interface MaterialRow {
+  id: number;
+  user_id: number;
+  subject_id: number;
+  /** JSON (string[]): pastas dentro do .zip, sem a da disciplina. */
+  folders: string;
+  file_name: string;
+  mime_type: string;
+  size: number;
+  sha256: string;
+  status: 'pending' | 'ok' | 'skipped' | 'failed';
+  error: string | null;
+  created_at: string;
+  indexed_at: string | null;
+}

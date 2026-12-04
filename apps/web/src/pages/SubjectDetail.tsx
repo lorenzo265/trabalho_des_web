@@ -1,9 +1,10 @@
 import type { Topic, TopicStatus } from '@edumind/contracts';
 import { subjectProgress } from '../lib/subject';
-import { Bot, CalendarDays, ClipboardList, ListChecks, MapPin, Pencil, Play, Plus, Trash2, User } from 'lucide-react';
+import { Bot, CalendarDays, ClipboardList, FolderOpen, ListChecks, MapPin, Pencil, Play, Plus, Trash2, User } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { GradesPanel } from '../components/GradesPanel';
+import { MaterialsTab } from '../components/MaterialsTab';
 import { LessonRow } from '../components/items';
 import { Page } from '../components/layout/Page';
 import { SubjectFormModal } from '../components/SubjectFormModal';
@@ -157,7 +158,7 @@ export function SubjectDetailPage() {
   const subject = useSubject(id);
   const { remove } = useSubjectMutations();
   const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useState<'topics' | 'lessons' | 'assignments'>('topics');
+  const [tab, setTab] = useState<'topics' | 'lessons' | 'assignments' | 'materials'>('topics');
 
   if (!Number.isInteger(id)) return <Navigate to="/disciplinas" replace />;
 
@@ -236,6 +237,7 @@ export function SubjectDetailPage() {
                 ['topics', 'Tópicos', ListChecks],
                 ['lessons', 'Aulas', CalendarDays],
                 ['assignments', 'Trabalhos', ClipboardList],
+                ['materials', 'Materiais', FolderOpen],
               ] as const
             ).map(([key, label, Icon]) => (
               <button key={key} role="tab" className="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
@@ -247,6 +249,7 @@ export function SubjectDetailPage() {
           {tab === 'topics' && <TopicsTab subjectId={s.id} />}
           {tab === 'lessons' && <LessonsTab subjectId={s.id} />}
           {tab === 'assignments' && <AssignmentsTab subjectId={s.id} color={s.color} />}
+          {tab === 'materials' && <MaterialsTab subjectId={s.id} />}
         </>
       )}
       {editing && s && <SubjectFormModal subject={s} onClose={() => setEditing(false)} />}

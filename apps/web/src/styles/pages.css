@@ -195,3 +195,13 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .bookmarklet kbd { font: inherit; font-size: .8125rem; padding: 1px 5px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; background: var(--surface-2); }
 .lex-import-course { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
 .lex-import-course:first-child { border-top: 0; }
+
+/* ---------- Materiais da disciplina ---------- */
+.materials-folder { font-size: .8125rem; font-weight: 700; color: var(--text-muted); margin: 4px 0 6px; overflow-wrap: anywhere; }
+.materials-list { list-style: none; margin: 0; padding: 0; }
+.materials-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
+.materials-item:first-child { border-top: 0; }
+.materials-icon { flex: none; margin-top: 2px; color: var(--text-muted); }
+.materials-body { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.materials-name { font-weight: 600; overflow-wrap: anywhere; word-break: break-word; }
+.materials-error { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--danger-soft); color: var(--danger); line-height: 1.4; }
