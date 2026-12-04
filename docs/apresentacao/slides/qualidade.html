@@ -1,0 +1,26 @@
+<section id="qualidade">
+<p class="eyebrow">Qualidade</p>
+<h2 class="title">Testado a cada mudança</h2>
+<div class="stats">
+<div class="stat rise" style="--i:0">
+<p class="stat-num">617</p>
+<p class="stat-label">testes automatizados</p>
+<p class="stat-text">Vitest no app web, na API e no scraper.</p>
+</div>
+<div class="stat rise" style="--i:1">
+<p class="stat-num">56</p>
+<p class="stat-label">passos de ponta a ponta</p>
+<p class="stat-text">Playwright no navegador: acesso, Google, LEX, notas, tutor, admin e uso sem internet.</p>
+</div>
+<div class="stat rise" style="--i:2">
+<p class="stat-num">12</p>
+<p class="stat-label"><i>pull requests</i> integrados</p>
+<p class="stat-text">CI no GitHub Actions: tipos, testes, build, ponta a ponta e imagem Docker.</p>
+</div>
+</div>
+<div class="band fade" style="--i:4;margin-top:48px">
+<x-icon name="Lock" style="width:40px;height:40px;color:#FBBF24"></x-icon>
+<p class="band-text"><span class="band-strong">Segurança:</span> senha com scrypt · limite de tentativas · CSP · cookie httpOnly · sessão do LEX cifrada</p>
+</div>
+<aside>Quem apresenta: Eduardo. Os 617 testes passam (contagem de 04/12: 245 na API, 136 no scraper e 236 no app web). O teste de ponta a ponta sobe a pilha inteira e percorre 30 passos no navegador, inclusive sincronizar duas vezes seguidas sem duplicar. Outros 9 passos testam o app instalável no build de produção (abrir sem internet, aviso de conexão e apagar os dados guardados ao sair), 9 testam o login com Google contra um Google de teste que confere o PKCE e o segredo, e 8 testam o favorito do LEX contra um LEX de teste: importar, baixar os materiais em .zip e conferir que o servidor nunca fala com o LEX. São 12 pull requests integrados; todos passam pelo GitHub Actions, que também constrói e sobe a imagem Docker para conferir.</aside>
+</section>

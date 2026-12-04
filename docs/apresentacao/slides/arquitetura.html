@@ -1,0 +1,40 @@
+<section id="arquitetura">
+<p class="eyebrow">Como funciona</p>
+<h2 class="title">Arquitetura do sistema</h2>
+<div class="arch" style="margin-top:40px">
+<div class="node rise" style="width:360px;--i:0">
+<p class="node-label">Celular / navegador</p>
+<h3 class="node-title">App web</h3>
+<p class="node-text">React + Vite, <i>mobile-first</i>. A mesma interface no celular e no computador.</p>
+</div>
+<div class="arrows">
+<x-connector head="both" style="width:72px;height:0;color:#60A5FA;border-width:4px"></x-connector>
+</div>
+<div class="node node-main rise" style="width:440px;--i:1">
+<p class="node-label">Servidor</p>
+<h3 class="node-title">API</h3>
+<p class="node-text">Node + Express + SQLite. Cadastro, sessões por dispositivo, log de acesso, disciplinas, notas, calendário (.ics) e sincronização.</p>
+</div>
+<div class="arrows">
+<x-connector head="end" style="width:72px;height:0;color:#60A5FA;border-width:4px"></x-connector>
+<x-connector head="both" style="width:72px;height:0;color:#60A5FA;border-width:4px"></x-connector>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:24px">
+<div class="node node-ext rise" style="flex:1;--i:2">
+<p class="node-label">Faculdade</p>
+<h3 class="node-title">LEX (Blackboard)</h3>
+<p class="node-text">Lido só por GET, no navegador do aluno (favorito) ou com a sessão dele, cifrada.</p>
+</div>
+<div class="node node-ext rise" style="flex:1;--i:3">
+<p class="node-label">IA</p>
+<h3 class="node-title">OpenRouter</h3>
+<p class="node-text">Modelo Claude Haiku com respostas em streaming. Sem chave: modo demonstração.</p>
+</div>
+</div>
+</div>
+<div class="band fade" style="--i:5">
+<x-icon name="Code" style="width:40px;height:40px;color:#FBBF24"></x-icon>
+<p class="band-text"><span class="band-strong">Contratos zod</span> compartilhados entre web, API e scraper · <span class="band-strong">uma imagem Docker</span> com HTTPS (Caddy)</p>
+</div>
+<aside>Três aplicações em TypeScript num monorepo: o app web (React), a API (Express com SQLite) e o scraper que lê a faculdade. Elas só conversam por contratos (schemas zod em packages/contracts), então cada frente pôde trabalhar em paralelo sem quebrar as outras. O LEX é lido só por GET: pelo favorito, no navegador do próprio aluno, ou pela API com a sessão dele cifrada. A OpenRouter atende o tutor. Em produção tudo vira uma imagem Docker só, com HTTPS pelo Caddy.</aside>
+</section>
