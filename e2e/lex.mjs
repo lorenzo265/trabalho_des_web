@@ -291,7 +291,7 @@ await step('logado no LEX, o favorito lê tudo na página do LEX e abre o EduMin
   await tab.waitForURL(`${BASE}/importar-lex`);
   await tab.getByRole('heading', { name: 'Confira o que veio do LEX' }).waitFor();
   assert(new URL(tab.url()).hash === '', 'os dados ficaram no endereço');
-  await tab.getByText(/2 disciplinas, 3 trabalhos \(2 pendentes, 1 com nota\)/).waitFor();
+  await tab.getByText(/2 disciplinas, 3 trabalhos \(2 a fazer, 1 com nota\)/).waitFor();
   await tab.getByText('DESENVOLVIMENTO PARA DISPOSITIVOS MÓVEIS').waitFor();
   await tab.getByText('Carla Souza').waitFor();
   assert((await tab.getByText('DISCIPLINA PASSADA').count()) === 0, 'trouxe disciplina de semestre passado');
