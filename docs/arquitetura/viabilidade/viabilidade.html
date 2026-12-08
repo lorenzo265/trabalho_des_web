@@ -36,6 +36,88 @@
 <section id="resumo"><h1>Avaliação de viabilidade dos 7 candidatos de arquitetura</h1>
 <p>Data: 08/12/2026. Base: commit <code>d275458</code> da branch <code>claude/elegant-einstein-mx68vg</code>.</p>
 <p>Origem: a <a href="https://github.com/lorenzo265/trabalho_des_web/blob/claude/elegant-einstein-mx68vg/docs/arquitetura/revisao-arquitetura-2026-12-08.html">revisão de arquitetura</a> propôs 7 mudanças (candidatos) para preparar o EduMind para a IA dentro do app.</p>
+<h2>Situação: implementado</h2>
+<p>As 7 propostas e a etapa 2 (a IA propõe e o aluno confirma) entraram nesta branch em 08/12/2026, na ordem recomendada abaixo. Cada etapa passou nos testes da API e da web, na checagem de tipos, no build e no teste de ponta a ponta (<code>npm run e2e</code>). As decisões para o grupo seguiram as recomendações dos agentes.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Etapa</th>
+<th>Candidato</th>
+<th>Commits</th>
+<th>O que o aluno nota</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>7 · migrações</td>
+<td><code>34051ae</code></td>
+<td>Nada. Antes de migrar, a API copia o banco para <code>&lt;banco&gt;.antes-da-vN</code>.</td>
+</tr>
+<tr>
+<td>B</td>
+<td>2 · Plano de estudos</td>
+<td><code>3e37466</code></td>
+<td>Formulário &quot;Ajustar a semana&quot; (prova, mais ou menos tempo, foco, trabalho pronto). O plano respeita as horas informadas e só cita &quot;% da média&quot; quando o aluno informou os pesos.</td>
+</tr>
+<tr>
+<td>C</td>
+<td>6 · prazos e limites</td>
+<td><code>cbcb84a</code></td>
+<td>Início e Tutor deixam de mostrar trabalhos vencidos há mais de 7 dias. O cronômetro acima de 12 h abre o registro manual com 720 min.</td>
+</tr>
+<tr>
+<td>D</td>
+<td>5 · domínios</td>
+<td><code>3863826</code></td>
+<td>As telas param de mostrar dado velho depois de uma mudança.</td>
+</tr>
+<tr>
+<td>E</td>
+<td>4 · turno do Tutor e Claude</td>
+<td><code>8a2a914</code>, <code>b3621ce</code></td>
+<td>Aviso &quot;O que o Tutor envia ao serviço de IA&quot;. Uma resposta interrompida mostra um aviso em vez de texto pela metade.</td>
+</tr>
+<tr>
+<td>F</td>
+<td>1 · Situação do aluno</td>
+<td><code>17bb005</code>, <code>ef4d053</code></td>
+<td>&quot;A fazer&quot; e &quot;Aguardando nota&quot; no lugar de &quot;Pendente&quot; e &quot;Entregue&quot; nos trabalhos.</td>
+</tr>
+<tr>
+<td>G</td>
+<td>3 · ações de estudo</td>
+<td><code>b85d8d4</code>, <code>90f28ef</code></td>
+<td>Nada. Metas e tópicos passam por um caminho de escrita só.</td>
+</tr>
+<tr>
+<td>H</td>
+<td>propostas da IA</td>
+<td><code>d0af2a7</code>, <code>ada8162</code></td>
+<td>O Tutor propõe metas, tópicos concluídos e ajustes do plano num cartão. Nada muda até o aluno confirmar, e a proposta vence em 24 h.</td>
+</tr>
+<tr>
+<td>—</td>
+<td>acabamento</td>
+<td><code>7fcdb1a</code>, <code>b3bfa36</code>, <code>b1e390c</code></td>
+<td>Glossário em <a href="https://github.com/lorenzo265/trabalho_des_web/blob/claude/elegant-einstein-mx68vg/CONTEXT.md"><code>CONTEXT.md</code></a>, faixa do modo demonstração no celular e rótulo das provas.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Resultado final: API com 490 testes passando (1 pulado), web com 315, checagem de tipos e build sem erro, e2e 35/35.</p>
+<p><strong>Fica para o grupo:</strong></p>
+<ul>
+<li><strong>Ligar o Claude.</strong> Ele fica desligado até alguém definir <code>TUTOR_ANTHROPIC_API_KEY</code>. Nenhum teste chamou a API real. Falta medir custo e cache com uma chave de teste (item 11 da ordem) e conferir as ferramentas junto com o modelo reserva (<code>server-side-fallback</code>).</li>
+<li><strong>LGPD.</strong> Revisar o texto do aviso &quot;O que o Tutor envia ao serviço de IA&quot; e os termos de retenção do provedor.</li>
+<li><strong>Apresentação.</strong> <code>docs/apresentacao</code> ainda cita só o OpenRouter.</li>
+</ul>
+<p><strong>Limites conhecidos:</strong></p>
+<ul>
+<li>Uma meta proposta para hoje e confirmada no dia seguinte falha (a data já passou) e o cartão mostra o erro.</li>
+<li>As revisões espaçadas podem passar a capacidade de um dia.</li>
+<li>O status de tópico &quot;Pendente&quot; na tela da disciplina continua com esse nome. A troca para &quot;a fazer&quot; valeu só para trabalhos.</li>
+</ul>
+<p>As seções abaixo são a avaliação feita antes da implementação, sobre <code>d275458</code>.</p>
 <h2>Como foi feito</h2>
 <ol>
 <li>

@@ -4,6 +4,38 @@ Data: 08/12/2026. Base: commit `d275458` da branch `claude/elegant-einstein-mx68
 
 Origem: a [revisão de arquitetura](../revisao-arquitetura-2026-12-08.html) propôs 7 mudanças (candidatos) para preparar o EduMind para a IA dentro do app.
 
+## Situação: implementado
+
+As 7 propostas e a etapa 2 (a IA propõe e o aluno confirma) entraram nesta branch em 08/12/2026, na ordem recomendada abaixo. Cada etapa passou nos testes da API e da web, na checagem de tipos, no build e no teste de ponta a ponta (`npm run e2e`). As decisões para o grupo seguiram as recomendações dos agentes.
+
+| Etapa | Candidato | Commits | O que o aluno nota |
+|---|---|---|---|
+| A | 7 · migrações | `34051ae` | Nada. Antes de migrar, a API copia o banco para `<banco>.antes-da-vN`. |
+| B | 2 · Plano de estudos | `3e37466` | Formulário "Ajustar a semana" (prova, mais ou menos tempo, foco, trabalho pronto). O plano respeita as horas informadas e só cita "% da média" quando o aluno informou os pesos. |
+| C | 6 · prazos e limites | `cbcb84a` | Início e Tutor deixam de mostrar trabalhos vencidos há mais de 7 dias. O cronômetro acima de 12 h abre o registro manual com 720 min. |
+| D | 5 · domínios | `3863826` | As telas param de mostrar dado velho depois de uma mudança. |
+| E | 4 · turno do Tutor e Claude | `8a2a914`, `b3621ce` | Aviso "O que o Tutor envia ao serviço de IA". Uma resposta interrompida mostra um aviso em vez de texto pela metade. |
+| F | 1 · Situação do aluno | `17bb005`, `ef4d053` | "A fazer" e "Aguardando nota" no lugar de "Pendente" e "Entregue" nos trabalhos. |
+| G | 3 · ações de estudo | `b85d8d4`, `90f28ef` | Nada. Metas e tópicos passam por um caminho de escrita só. |
+| H | propostas da IA | `d0af2a7`, `ada8162` | O Tutor propõe metas, tópicos concluídos e ajustes do plano num cartão. Nada muda até o aluno confirmar, e a proposta vence em 24 h. |
+| — | acabamento | `7fcdb1a`, `b3bfa36`, `b1e390c` | Glossário em [`CONTEXT.md`](../../../CONTEXT.md), faixa do modo demonstração no celular e rótulo das provas. |
+
+Resultado final: API com 490 testes passando (1 pulado), web com 315, checagem de tipos e build sem erro, e2e 35/35.
+
+**Fica para o grupo:**
+
+- **Ligar o Claude.** Ele fica desligado até alguém definir `TUTOR_ANTHROPIC_API_KEY`. Nenhum teste chamou a API real. Falta medir custo e cache com uma chave de teste (item 11 da ordem) e conferir as ferramentas junto com o modelo reserva (`server-side-fallback`).
+- **LGPD.** Revisar o texto do aviso "O que o Tutor envia ao serviço de IA" e os termos de retenção do provedor.
+- **Apresentação.** `docs/apresentacao` ainda cita só o OpenRouter.
+
+**Limites conhecidos:**
+
+- Uma meta proposta para hoje e confirmada no dia seguinte falha (a data já passou) e o cartão mostra o erro.
+- As revisões espaçadas podem passar a capacidade de um dia.
+- O status de tópico "Pendente" na tela da disciplina continua com esse nome. A troca para "a fazer" valeu só para trabalhos.
+
+As seções abaixo são a avaliação feita antes da implementação, sobre `d275458`.
+
 ## Como foi feito
 
 1. **Um agente por candidato.** Cada agente trabalhou numa cópia separada do projeto (um *worktree* do git). As instruções que todos receberam estão em [evidencias/brief-dos-agentes.md](evidencias/brief-dos-agentes.md).
