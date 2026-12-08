@@ -166,6 +166,7 @@ Imagem Docker única (API + front, LEX por HTTP, sem navegador no servidor): vej
 ## Documentação
 
 - [Estrutura e tech stack do PoC](docs/superpowers/specs/2026-10-23-poc-estrutura-stack.md) ← **comece aqui**
+- [Vocabulário do projeto](CONTEXT.md): os termos do domínio (Situação do aluno, Plano de estudos, Ajuste do plano, Proposta...) e onde moram no código
 - [Reconhecimento do portal da faculdade](docs/recon/README.md) (`npm run recon`)
 - [Técnicas de estudo com evidência](docs/pesquisa/tecnicas-de-estudo.md): base do Diagnóstico e do Plano de estudos
 - [Revisão de arquitetura](docs/arquitetura/revisao-arquitetura-2026-12-08.html) e [avaliação de viabilidade dos 7 candidatos](docs/arquitetura/viabilidade/README.md), com os protótipos em `docs/arquitetura/viabilidade/spikes/`
@@ -173,6 +174,7 @@ Imagem Docker única (API + front, LEX por HTTP, sem navegador no servidor): vej
 
 ## Contribuindo
 
+- **Antes de nomear algo, leia o [vocabulário](CONTEXT.md)** ("a fazer", "aguardando nota", Situação do aluno, Ajuste do plano, Proposta...) e use os mesmos termos na tela, nos prompts e no código.
 - **Consulta nova (um `GET` lido com `useQuery`)? Some a raiz dela em `QUERY_READS`, em `apps/web/src/lib/queries.ts`**, com os domínios que o SQL da rota lê (a lista de domínios é `DOMAINS`, em `packages/contracts/src/domains.ts`). É assim que uma escrita (formulário, evento `changed` do Tutor, sync) sabe o que recarregar. Consulta de sync, LEX, dispositivos ou administração entra em `INFRASTRUCTURE_QUERIES`. Um teste (`invalidation.test.tsx`) falha se a consulta não estiver em nenhuma das duas listas.
 - **Mudou um `SELECT` de uma rota `GET`?** Confira se `QUERY_READS` ainda diz o que ela lê. Uma escrita nova invalida pelo domínio (`useInvalidateDomains()`), nunca por chave de consulta.
 - **Evento novo no chat (SSE)?** Nasce em `chatEventSchema` (`packages/contracts/src/chat.ts`): o compilador cobra o turno do Tutor (`runTutorTurn` devolve esse mesmo tipo) e o `dispatch` de `apps/web/src/lib/sse.ts`.
