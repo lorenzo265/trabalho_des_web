@@ -215,7 +215,7 @@ describe('TutorPage — aviso do que vai ao serviço de IA', () => {
     stubApi(base({ 'GET /api/config': { ...CONFIG, aiMode } }));
     open();
     const summary = await screen.findByText('O que o Tutor envia ao serviço de IA');
-    expect(summary.closest('details')).toHaveTextContent(/seus trabalhos com as notas/);
+    expect(summary.closest('details')).toHaveTextContent(/seus trabalhos com as notas \(e a média/);
     expect(summary.closest('details')).toHaveTextContent(/trechos dos materiais/);
     expect(summary.closest('details')).toHaveTextContent(/e-mail, seu sobrenome e sua senha não são enviados/);
     expect(screen.queryByText(/Modo demonstração/)).not.toBeInTheDocument();

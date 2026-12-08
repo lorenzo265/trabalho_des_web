@@ -1,13 +1,12 @@
 import { GRADE_MAX, WEIGHT_MAX, type GradeItem } from '@edumind/contracts';
 import { Calculator, ClipboardList } from 'lucide-react';
+import { ASSIGNMENT_STATUS_LABEL } from '../lib/assignmentStatus';
 import { assignmentDue, formatDayMonth } from '../lib/dates';
 import { describeProjection, fmtNum } from '../lib/grades';
 import { useGrades, useSetAssignmentWeight, useSubjectMutations } from '../lib/queries';
 import { Empty, ErrorState, SkeletonList } from './ui/bits';
 import { NumberField } from './ui/NumberField';
 import { useToast } from './ui/Toast';
-
-const STATUS_LABEL: Record<GradeItem['status'], string> = { pendente: 'Pendente', entregue: 'Entregue', corrigido: 'Corrigido' };
 
 function GradeRow({ item, subjectColor }: { item: GradeItem; subjectColor: string }) {
   const setWeight = useSetAssignmentWeight();
@@ -23,9 +22,13 @@ function GradeRow({ item, subjectColor }: { item: GradeItem; subjectColor: strin
             {formatDayMonth(item.dueDate)} · {dueText}
           </span>
           <span className={`badge ${overdue ? 'badge-danger' : item.status === 'pendente' ? 'badge-warning' : 'badge-success'}`}>
-            {overdue ? 'Em atraso' : STATUS_LABEL[item.status]}
+            {overdue ? 'Em atraso' : ASSIGNMENT_STATUS_LABEL[item.status]}
           </span>
-          {item.grade !== null ? <span className="badge badge-info">Nota {fmtNum(item.grade)}</span> : <span>sem nota</span>}
+          {item.grade !== null ? (
+            <span className="badge badge-info">Nota {fmtNum(item.grade)}</span>
+          ) : (
+            item.status === 'pendente' && <span>sem nota</span>
+          )}
         </div>
       </div>
       <div className="weight-cell">

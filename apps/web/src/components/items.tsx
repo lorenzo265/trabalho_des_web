@@ -1,5 +1,6 @@
 import type { Assignment, Lesson } from '@edumind/contracts';
 import { CalendarClock, MapPin } from 'lucide-react';
+import { ASSIGNMENT_STATUS_LABEL } from '../lib/assignmentStatus';
 import { assignmentDue, diffDays, formatDayMonth, todayLocal, weekdayShort } from '../lib/dates';
 
 export function SubjectDot({ color }: { color: string }) {
@@ -39,12 +40,6 @@ export function LessonRow({ lesson, showDate = true }: { lesson: Lesson; showDat
   );
 }
 
-const STATUS_LABEL: Record<Assignment['status'], string> = {
-  pendente: 'Pendente',
-  entregue: 'Entregue',
-  corrigido: 'Corrigido',
-};
-
 export function AssignmentRow({ assignment: a }: { assignment: Assignment }) {
   const today = todayLocal();
   const { text: dueText, overdue } = assignmentDue(a.status, a.dueDate, today);
@@ -62,7 +57,7 @@ export function AssignmentRow({ assignment: a }: { assignment: Assignment }) {
         </div>
       </div>
       <span className={`badge ${overdue ? 'badge-danger' : a.status === 'pendente' ? 'badge-warning' : 'badge-success'}`}>
-        {overdue ? 'Em atraso' : STATUS_LABEL[a.status]}
+        {overdue ? 'Em atraso' : ASSIGNMENT_STATUS_LABEL[a.status]}
       </span>
     </li>
   );

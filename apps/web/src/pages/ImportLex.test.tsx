@@ -50,7 +50,7 @@ describe('ImportLexPage', () => {
     const api = stubApi({ 'GET /api/config': CONFIG, 'POST /api/lex/import': RUN });
     renderWithProviders(<ImportLexPage />, { route: LEX_IMPORT_PATH, path: LEX_IMPORT_PATH });
     expect(screen.getByRole('heading', { name: 'Confira o que veio do LEX' })).toBeInTheDocument();
-    expect(screen.getByText(/2 disciplinas, 2 trabalhos \(1 pendente, 1 com nota\)/)).toBeInTheDocument();
+    expect(screen.getByText(/2 disciplinas, 2 trabalhos \(1 a fazer, 1 com nota\)/)).toBeInTheDocument();
     expect(screen.getByText('DESENVOLVIMENTO PARA DISPOSITIVOS MÓVEIS')).toBeInTheDocument();
     expect(screen.getByText('Rogério Ramos')).toBeInTheDocument();
     expect(api.called('POST /api/lex/import')).toHaveLength(0); // nada é gravado sem confirmar

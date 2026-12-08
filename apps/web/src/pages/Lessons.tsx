@@ -177,7 +177,7 @@ export function LessonsPage() {
           {assignments.isLoading ? (
             <SkeletonList n={2} h={64} />
           ) : list.length === 0 ? (
-            <Empty icon={<ClipboardList size={26} />} title="Nada pendente">
+            <Empty icon={<ClipboardList size={26} />} title="Nada a fazer">
               Quando houver trabalhos na faculdade, eles aparecem aqui com o prazo.
             </Empty>
           ) : (

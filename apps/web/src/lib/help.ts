@@ -30,7 +30,7 @@ export const HELP: Record<string, HelpContent> = {
     title: 'Como usar o Início',
     tips: [
       'Os cartões coloridos mostram o quanto você já concluiu de cada disciplina.',
-      'Em "Lembretes" aparecem os trabalhos que vencem em até 3 dias (ou venceram há até 7 dias). Toque no X para dispensar. Trabalhos pendentes mais antigos ficam só na tela Aulas.',
+      'Em "Lembretes" aparecem os trabalhos que vencem em até 3 dias (ou venceram há até 7 dias). Toque no X para dispensar. Trabalhos a fazer que venceram há mais tempo ficam só na tela Aulas.',
       'Em "Metas de hoje", marque a caixinha quando terminar cada tarefa.',
       'Toque em "Tutor IA" para tirar uma dúvida a qualquer momento.',
     ],
@@ -114,5 +114,5 @@ export const HELP: Record<string, HelpContent> = {
  */
 export const AI_NOTICE =
   'Para responder, o Tutor envia ao serviço de IA: seu primeiro nome e nível de estudo, a disciplina da conversa, seus tópicos, aulas e prazos, ' +
-  'seus trabalhos com as notas, o plano de estudos de hoje, trechos dos materiais da disciplina que se parecem com a sua pergunta e as últimas mensagens da conversa. ' +
+  'seus trabalhos com as notas (e a média atual e quanto falta para a meta), o plano de estudos de hoje, trechos dos materiais da disciplina que se parecem com a sua pergunta e as últimas mensagens da conversa. ' +
   'Seu e-mail, seu sobrenome e sua senha não são enviados.';

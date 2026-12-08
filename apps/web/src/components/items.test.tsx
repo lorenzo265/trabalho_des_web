@@ -32,6 +32,17 @@ describe('AssignmentRow: texto do prazo', () => {
     expect(li).not.toHaveTextContent('Em atraso');
   });
 
+  it('o selo usa as palavras do aluno: "A fazer", "Aguardando nota" e "Corrigido" (o valor guardado segue sendo do LEX)', () => {
+    expect(row({ dueDate: '2026-11-07' })).toHaveTextContent('A fazer');
+    for (const [status, label] of [['entregue', 'Aguardando nota'], ['corrigido', 'Corrigido']] as const) {
+      const { unmount } = render(<ul><AssignmentRow assignment={a({ status, grade: status === 'corrigido' ? 8 : null })} /></ul>);
+      const li = screen.getAllByRole('listitem').at(-1)!;
+      expect(li).toHaveTextContent(label);
+      expect(li).not.toHaveTextContent('Pendente');
+      unmount();
+    }
+  });
+
   it('entregue ou corrigido não é prazo: usa "há 2 dias" e nunca "Em atraso"', () => {
     for (const status of ['entregue', 'corrigido'] as const) {
       const { unmount } = render(<ul><AssignmentRow assignment={a({ status, grade: status === 'corrigido' ? 8 : null })} /></ul>);
