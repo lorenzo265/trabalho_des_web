@@ -58,6 +58,8 @@ flowchart LR
 | **3. Aulas** | `apps/scraper` + `apps/api/src/modules/{lessons,sync,changes,calendar}` + telas Aulas e Calendário | Scraper Playwright que lê disciplinas, aulas e trabalhos; portal mock para desenvolver sem a faculdade; botão "Sincronizar"; **novidades** a cada sync; **calendário** e exportação `.ics` | `/api/sync`, `/api/lessons`, `/api/assignments`, `/api/changes`, `/api/calendar.ics` |
 | *Núcleo* | `apps/api/src/modules/{subjects,topics,goals,study,chat,grades}` | Dados do estudo, o Professor Tutor (com contexto de estudos) e **notas e projeção** (o que o Tutor e o Plano sabem do aluno vem de `modules/situation`, abaixo) | `/api/subjects`, `/api/goals`, `/api/stats/week`, `/api/chats/*`, `/api/subjects/:id/grades` |
 
+**Caminho de escrita do estudo (`modules/actions`):** `POST/PATCH /api/goals`, `POST /api/subjects/:id/topics`, `PATCH /api/topics/:id`, `POST /api/study-plan/apply` e as metas e tópicos do seed de demonstração gravam por `applyStudyActions(db, userId, ações, { now })`. As ações (`goal.create`, `goal.update`, `topic.create`, `topic.update`) são uma união zod em `contracts/src/actions.ts`; o módulo confere o dono, a data real e os limites, mantém `done_at` e a posição do tópico num lugar só, aplica o lote atomicamente (no máximo 50 ações) e devolve `{ results, changed }`, em que `changed` usa a lista única de domínios (`contracts/src/domains.ts`). Falhas são `DomainError` (`not_found` → 404, `invalid` → 422 `validation_error`, `conflict` → 409), traduzidas só pelo `errorHandler`; o código HTTP e o formato `{ error: { code, message } }` não mudam. `tutorActionSchema` é o recorte que a IA poderá propor (a lista do que ela nunca faz está no código, ao lado). Excluir, notas, pesos, sessões de estudo, diagnóstico, conta, LEX e materiais ficam fora do módulo.
+
 **Regra de fronteira:** o front só conhece `/api`; o scraper só devolve um `ScrapeResult` (formato em
 `contracts/src/scrape.ts`); o backend nunca conhece seletores HTML. Trocar a fonte (mock → faculdade real) mexe
 **somente** em `apps/scraper/src/adapters`.
@@ -100,7 +102,7 @@ Portas locais: **web 5173** (Vite, com *proxy* de `/api` → mesma origem, sem C
 │   │       ├── server.ts · app.ts · config.ts
 │   │       ├── db/{schema.sql, 002-change-events.sql … 008-plan-adjustments.sql, db.ts}   # migrações em ordem (user_version)
 │   │       ├── middleware/{auth, errors, rate-limit, security}.ts
-│   │       └── modules/{auth, access, admin, subjects, topics, goals, study, chat, lessons, sync, changes, calendar, grades, plan, situation}/
+│   │       └── modules/{auth, access, admin, subjects, topics, goals, actions, study, chat, lessons, sync, changes, calendar, grades, plan, situation}/
 │   └── scraper/                  # FRENTE 3 — extração de aulas
 │       └── src/{adapters, portal-mock, recon, normalize.ts, scrape.ts, cli.ts}   # recon = `npm run recon` (reconhecimento do portal real)
 └── docs/superpowers/specs/       # estes documentos

@@ -3,6 +3,7 @@ import {
   DEADLINE_SOON_DAYS,
   describeDeadline,
   EXAM_MAX_DAYS_AHEAD,
+  LIMITS,
   PLAN_HORIZON_DAYS,
   type PlanAdjustment,
   type PlanDay,
@@ -42,9 +43,7 @@ import {
  * PROPÕE ajustes desta lista fechada, então não consegue inventar prazo, nota ou peso.
  */
 
-const MAX_TITLE = 200;
 const MAX_BLOCKS_PER_DAY = 12;
-const MAX_MINUTES = 600;
 const MAX_REVIEWS_PER_DAY = 3;
 const REVIEW_OFFSETS = [1, 3, 7, 14, 30];
 const DEADLINE_WINDOW = 14;
@@ -61,7 +60,7 @@ const OVERDUE_MINUTES = 60;
 const ASSIGNMENT_LOOKAHEAD = 30;
 const KIND_ORDER: Record<PlanItemKind, number> = { revisao: 0, trabalho: 1, estudo: 2, pratica: 3 };
 
-const clip = (s: string, max = MAX_TITLE): string => {
+const clip = (s: string, max: number = LIMITS.goalDescriptionMax): string => {
   const flat = s.replace(/\s+/g, ' ').trim();
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
 };
@@ -341,10 +340,10 @@ function push(b: Builder, item: PlanItem): void {
   if (!list) return;
   const same = list.find((i) => i.id === item.id);
   if (same) {
-    same.minutes = Math.min(MAX_MINUTES, same.minutes + item.minutes);
+    same.minutes = Math.min(LIMITS.goalMinutesMax, same.minutes + item.minutes);
     return;
   }
-  list.push({ ...item, title: clip(item.title), minutes: Math.max(1, Math.min(MAX_MINUTES, item.minutes)) });
+  list.push({ ...item, title: clip(item.title), minutes: Math.max(1, Math.min(LIMITS.goalMinutesMax, item.minutes)) });
 }
 
 const base = (sub: SituationSubject) => ({ subjectId: sub.id, subjectName: sub.name, subjectColor: sub.color });

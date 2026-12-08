@@ -1,7 +1,7 @@
 import type { Db } from '../../db/db';
 import { all, one } from '../../db/db';
 import type { SubjectRow } from '../../db/rows';
-import { notFound } from '../../lib/errors';
+import { DomainError } from '../../lib/errors';
 
 export const SUBJECT_SQL = `
   select s.*,
@@ -12,10 +12,10 @@ export const SUBJECT_SQL = `
 export const getSubject = (db: Db, userId: number, id: number) =>
   one<SubjectRow>(db, `${SUBJECT_SQL} where s.id = ? and s.user_id = ?`, id, userId);
 
-/** Disciplina do usuário ou 404 (disciplina de outro usuário também é 404). */
+/** Disciplina do usuário ou `not_found` (disciplina de outro usuário também; o `errorHandler` traduz para 404). */
 export function requireSubject(db: Db, userId: number, id: number): SubjectRow {
   const s = getSubject(db, userId, id);
-  if (!s) throw notFound('Disciplina');
+  if (!s) throw new DomainError('not_found', 'Disciplina não encontrada.');
   return s;
 }
 
