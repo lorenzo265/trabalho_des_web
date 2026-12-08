@@ -9,12 +9,12 @@ import {
   type StudyProfileResponse,
 } from '@edumind/contracts';
 import type { Ctx } from '../../context';
-import { all, one } from '../../db/db';
+import { all } from '../../db/db';
 import { HttpError, notFound } from '../../lib/errors';
 import { addDays } from '../../lib/dates';
 import { assertRealDate, intParam, parseBody, qsDate } from '../../lib/http';
 import { requireAuth } from '../../middleware/auth';
-import { insertGoal } from '../goals/repo';
+import { applyStudyActions } from '../actions/apply';
 import { activeAdjustments, addAdjustment, removeAdjustment } from './adjustments';
 import { loadStudyProfile, planFor, saveStudyProfile } from './repo';
 import { loadStudentSituation, studentToday } from '../situation';
@@ -87,22 +87,23 @@ export function planRoutes(ctx: Ctx): Router {
       throw new HttpError(422, 'validation_error', 'Escolha um dia dentro do plano (hoje até daqui a 6 dias).');
     }
     const day = planFor(db, userId, input.today).days.find((d) => d.date === input.date);
-    const result: ApplyPlanDayResult = { created: 0, skipped: 0 };
-    db.transaction(() => {
-      for (const item of day?.items ?? []) {
-        const exists = one<{ id: number }>(
-          db,
-          'select id from daily_goals where user_id = ? and subject_id = ? and goal_date = ? and description = ?',
-          userId, item.subjectId, item.date, item.title,
-        );
-        if (exists) {
-          result.skipped += 1;
-          continue;
-        }
-        insertGoal(db, userId, { subjectId: item.subjectId, goalDate: item.date, description: item.title, targetMinutes: item.minutes });
-        result.created += 1;
-      }
-    })();
+    const { results } = applyStudyActions(
+      db,
+      userId,
+      (day?.items ?? []).map((item) => ({
+        type: 'goal.create' as const,
+        subjectId: item.subjectId,
+        goalDate: item.date,
+        description: item.title,
+        targetMinutes: item.minutes,
+        ifExists: 'skip' as const,
+      })),
+      { now: ctx.now() },
+    );
+    const result: ApplyPlanDayResult = {
+      created: results.filter((r) => r.outcome === 'created').length,
+      skipped: results.filter((r) => r.outcome === 'skipped').length,
+    };
     res.json(result);
   });
 

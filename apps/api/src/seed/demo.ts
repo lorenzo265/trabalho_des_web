@@ -4,6 +4,7 @@ import { insert, run, type Db } from '../db/db';
 import { addDays, mondayOf } from '../lib/dates';
 import { hashPassword } from '../lib/password';
 import { insertAccessLog, insertSession } from '../modules/access/repo';
+import { applyStudyActions } from '../modules/actions/apply';
 import { bootstrapAdmin, findUserByEmail, insertUser } from '../modules/auth/users';
 
 export interface SeedOptions {
@@ -198,13 +199,14 @@ function seedGustavo(db: Db, userId: number, now: Date): void {
        values (?, ?, ?, ?, ?, 'manual', ?)`,
       userId, s.name, s.professor, s.room, s.color, iso(new Date(now.getTime() - 20 * DAY)),
     );
+    // Tópicos pelo mesmo caminho das rotas (ações de estudo). A posição vem da ordem de criação; o `done_at` dos
+    // concluídos é no passado, por isso o "agora" da ação é o dia em que o tópico foi concluído.
     s.topics.forEach((t, position) => {
-      insert(
-        db,
-        'insert into topics (subject_id, title, position, status, due_date, done_at) values (?, ?, ?, ?, ?, ?)',
-        ids[s.code]!, t.title, position, t.status, t.due === undefined ? null : addDays(today, t.due),
-        t.status === 'concluido' ? iso(new Date(now.getTime() - (10 + position) * DAY)) : null,
-      );
+      const dueDate = t.due === undefined ? null : addDays(today, t.due);
+      const [topic] = applyStudyActions(db, userId, [{ type: 'topic.create', subjectId: ids[s.code]!, title: t.title, dueDate }], { now: nowIso }).results;
+      if (t.status === 'pendente') return;
+      const doneAt = iso(new Date(now.getTime() - (10 + position) * DAY));
+      applyStudyActions(db, userId, [{ type: 'topic.update', topicId: topic!.id, status: t.status }], { now: t.status === 'concluido' ? doneAt : nowIso });
     });
   }
 
@@ -215,12 +217,10 @@ function seedGustavo(db: Db, userId: number, now: Date): void {
     ['ia', 'Testar prompt do Tutor IA', 30, false],
     ['bd', 'Revisar normalização (1FN a 3FN)', 40, false],
   ];
+  // Mesmo caminho de escrita das rotas (ações de estudo), com o "agora" da demonstração.
   for (const [code, description, minutes, isDone] of goals) {
-    insert(
-      db,
-      'insert into daily_goals (user_id, subject_id, goal_date, description, target_minutes, done, done_at) values (?, ?, ?, ?, ?, ?, ?)',
-      userId, ids[code]!, today, description, minutes, isDone ? 1 : 0, isDone ? nowIso : null,
-    );
+    const [goal] = applyStudyActions(db, userId, [{ type: 'goal.create', subjectId: ids[code]!, goalDate: today, description, targetMinutes: minutes }], { now: nowIso }).results;
+    if (isDone) applyStudyActions(db, userId, [{ type: 'goal.update', goalId: goal!.id, done: true }], { now: nowIso });
   }
 
   // Sessões de estudo: semana atual seg–sex (14 h no total) e semana anterior (menor).

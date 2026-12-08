@@ -1,5 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
-import { HttpError } from '../lib/errors';
+import { DomainError, HttpError } from '../lib/errors';
+
+const DOMAIN_STATUS = { not_found: [404, 'not_found'], invalid: [422, 'validation_error'], conflict: [409, 'conflict'] } as const;
 
 export function notFoundHandler(_req: Request, _res: Response, next: NextFunction): void {
   next(new HttpError(404, 'not_found', 'Rota não encontrada.'));
@@ -15,6 +17,11 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   if (err instanceof HttpError) {
     for (const [k, v] of Object.entries(err.headers)) res.setHeader(k, v);
     res.status(err.status).json({ error: { code: err.code, message: err.message } });
+    return;
+  }
+  if (err instanceof DomainError) {
+    const [status, code] = DOMAIN_STATUS[err.kind];
+    res.status(status).json({ error: { code, message: err.message } });
     return;
   }
   const e = err as { type?: string; status?: number };
