@@ -12,7 +12,14 @@ export interface LlmRequest {
   /** Últimas mensagens da conversa, incluindo a pergunta atual. */
   history: LlmTurn[];
   /** Contexto estruturado (usado pelo tutor de demonstração). */
-  context: { firstName: string; subjectName: string | null; level: StudyLevel; study?: StudyHint };
+  context: {
+    firstName: string;
+    subjectName: string | null;
+    level: StudyLevel;
+    study?: StudyHint;
+    /** Até 2 trechos dos materiais do aluno (fonte + trecho curto). */
+    materials?: { source: string; excerpt: string }[];
+  };
   signal?: AbortSignal;
 }
 

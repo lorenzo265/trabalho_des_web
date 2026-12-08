@@ -8,8 +8,10 @@ import { dateInZone } from '../../lib/dates';
 import { intParam, parseBody, qsInt } from '../../lib/http';
 import { toMessage, toThread } from '../../lib/mappers';
 import { requireAuth } from '../../middleware/auth';
+import { searchMaterials, type MaterialHit } from '../materials/search';
 import { requireSubject } from '../subjects/repo';
 import { LlmError } from './llm';
+import { renderMaterialsContext, sourceLabel } from './materials-context';
 import { buildSystemPrompt } from './prompt';
 import { loadStudyData, renderStudyContext, summarizeStudy } from './study-context';
 
@@ -130,10 +132,30 @@ export function chatRoutes(ctx: Ctx): Router {
       send('user', toMessage(userMessage));
       const firstName = user.name.split(/\s+/)[0] ?? user.name;
       const study = loadStudyData(db, user.id, thread.subject_id, input.today ?? dateInZone(ctx.clock()));
+      // Trechos dos materiais do aluno; falha na busca não derruba o chat (segue sem materiais).
+      let hits: MaterialHit[] = [];
+      try {
+        hits = searchMaterials(db, { userId: user.id, subjectId: thread.subject_id, query: input.content, limit: 4 });
+      } catch (e) {
+        console.error('[api] falha na busca de materiais:', e);
+      }
+      const materialsHint = hits.slice(0, 2).map((h) => ({ source: sourceLabel(h), excerpt: h.text }));
       const stream = llm.stream({
-        system: buildSystemPrompt({ firstName, subjectName: thread.subject_name, level: user.level, study: renderStudyContext(study) }),
+        system: buildSystemPrompt({
+          firstName,
+          subjectName: thread.subject_name,
+          level: user.level,
+          study: renderStudyContext(study),
+          materials: renderMaterialsContext(hits),
+        }),
         history,
-        context: { firstName, subjectName: thread.subject_name, level: user.level, study: summarizeStudy(study) },
+        context: {
+          firstName,
+          subjectName: thread.subject_name,
+          level: user.level,
+          study: summarizeStudy(study),
+          ...(materialsHint.length ? { materials: materialsHint } : {}),
+        },
         signal: abort.signal,
       });
       for await (const piece of stream) {

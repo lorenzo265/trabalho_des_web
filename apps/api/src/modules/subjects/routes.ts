@@ -7,13 +7,14 @@ import { HttpError } from '../../lib/errors';
 import { intParam, parseBody } from '../../lib/http';
 import { toSubject } from '../../lib/mappers';
 import { requireAuth } from '../../middleware/auth';
+import { purgeSubjectMaterials } from '../materials/storage';
 import { SUBJECT_SQL, requireSubject, subjectNameTaken } from './repo';
 
 const NAME_TAKEN = new HttpError(409, 'name_taken', 'Você já tem uma disciplina com esse nome.');
 
 export function subjectRoutes(ctx: Ctx): Router {
   const r = Router();
-  const { db } = ctx;
+  const { db, config } = ctx;
   r.use('/subjects', requireAuth);
 
   r.get('/subjects', (req, res) => {
@@ -64,6 +65,8 @@ export function subjectRoutes(ctx: Ctx): Router {
   // Tópicos, metas, aulas, trabalhos e conversas ligados caem em cascata.
   r.delete('/subjects/:id', (req, res) => {
     const s = requireSubject(db, req.auth!.user.id, intParam(req));
+    // Os trechos (FTS) e os arquivos dos materiais não caem em cascata: apaga antes.
+    purgeSubjectMaterials(db, config, s.user_id, s.id);
     run(db, 'delete from subjects where id = ?', s.id);
     res.status(204).end();
   });

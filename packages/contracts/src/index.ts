@@ -10,3 +10,4 @@ export * from './changes';
 export * from './scrape';
 export * from './lex';
 export * from './admin';
+export * from './materials';

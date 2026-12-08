@@ -21,7 +21,7 @@ describe('abrir o banco', () => {
     const dir = mkdtempSync(join(tmpdir(), 'edumind-db-'));
     try {
       const db = openDb(join(dir, 'sub', 'edumind.db'));
-      expect(db.pragma('user_version', { simple: true })).toBe(5);
+      expect(db.pragma('user_version', { simple: true })).toBe(6);
       db.close();
     } finally {
       rmSync(dir, { recursive: true, force: true });

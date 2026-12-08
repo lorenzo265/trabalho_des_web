@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
-import { isAbsolute, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 
 export interface ApiConfig {
   port: number;
@@ -34,6 +35,12 @@ export interface ApiConfig {
   /** Endpoints do Google. Só os testes de ponta a ponta trocam (por um Google de mentira em localhost). */
   googleAuthUrl: string;
   googleTokenUrl: string;
+  /** Pasta dos materiais enviados pelos alunos (padrão: `materials/` ao lado do banco; temporária com banco em memória). */
+  materialsDir: string;
+  /** Cota de materiais por aluno, em bytes (padrão 1 GB). */
+  materialsQuotaBytes: number;
+  /** Tamanho máximo de um .zip enviado, em bytes (padrão 300 MB). */
+  materialsUploadMaxBytes: number;
 }
 
 export const googleEnabled = (c: ApiConfig): boolean => Boolean(c.googleClientId && c.googleClientSecret);
@@ -83,10 +90,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   };
   const flag = (k: string): boolean => ['true', '1', 'yes'].includes((str(k) ?? '').toLowerCase());
   const dbPath = str('DB_PATH') ?? './data/edumind.db';
+  const dbFile = dbPath === ':memory:' || isAbsolute(dbPath) ? dbPath : resolve(REPO_ROOT, dbPath);
+  const mb = (k: string, d: number) => Math.round(Number(str(k) ?? d) * 1024 * 1024);
 
   return {
     port: Number(str('API_PORT') ?? str('PORT') ?? 3001),
-    dbPath: dbPath === ':memory:' || isAbsolute(dbPath) ? dbPath : resolve(REPO_ROOT, dbPath),
+    dbPath: dbFile,
     appName: str('APP_NAME') ?? 'EduMind',
     cookieSecure: flag('COOKIE_SECURE'),
     trustProxy: flag('TRUST_PROXY'),
@@ -113,5 +122,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     publicUrl: str('PUBLIC_URL')?.replace(/\/+$/, ''),
     googleAuthUrl: str('GOOGLE_AUTH_URL') ?? 'https://accounts.google.com/o/oauth2/v2/auth',
     googleTokenUrl: str('GOOGLE_TOKEN_URL') ?? 'https://oauth2.googleapis.com/token',
+    materialsDir: str('MATERIALS_DIR') ?? (dbFile === ':memory:' ? join(tmpdir(), `edumind-materials-${process.pid}`) : join(dirname(dbFile), 'materials')),
+    materialsQuotaBytes: mb('MATERIALS_QUOTA_MB', 1024),
+    materialsUploadMaxBytes: mb('MATERIALS_UPLOAD_MAX_MB', 300),
   };
 }

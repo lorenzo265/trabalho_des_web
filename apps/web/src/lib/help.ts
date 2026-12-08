@@ -28,6 +28,7 @@ export const HELP: Record<string, HelpContent> = {
       'Marque o status de cada tópico: pendente, estudando ou concluído. O progresso é calculado por eles.',
       'Use o prazo opcional para lembrar quando precisa terminar o tópico.',
       'O botão "Perguntar ao Tutor" já abre a conversa com o contexto desta disciplina.',
+      'Na aba "Materiais", envie o .zip baixado pelo favorito "EduMind ← LEX": os arquivos ficam na sua conta e o Tutor IA usa o conteúdo deles.',
     ],
   },
   calendar: {
