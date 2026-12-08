@@ -289,7 +289,10 @@ export function TutorPage() {
         <section className="card chat" aria-label="Conversa com o Professor Tutor">
           {config.data?.aiMode === 'demo' && (
             <div className="demo-banner" role="note">
-              <Sparkles size={16} aria-hidden /> Modo demonstração: respostas simuladas. Defina <code>TUTOR_ANTHROPIC_API_KEY</code> (Claude) ou <code>OPENROUTER_API_KEY</code> para usar a IA real.
+              <Sparkles size={16} aria-hidden />
+              <span>
+                Modo demonstração: respostas simuladas. Defina <code>TUTOR_ANTHROPIC_API_KEY</code> (Claude) ou <code>OPENROUTER_API_KEY</code> para usar a IA real.
+              </span>
             </div>
           )}
           {config.data && config.data.aiMode !== 'demo' && (

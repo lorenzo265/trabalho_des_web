@@ -55,7 +55,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 @media (min-width: 900px) { .tutor-layout { grid-template-columns: 300px minmax(0, 1fr); align-items: start; } .tutor-side { position: sticky; top: 16px; max-height: calc(100dvh - 140px); overflow: auto; } }
 .chat { display: flex; flex-direction: column; padding: 0; overflow: hidden; height: calc(100dvh - var(--topbar-h) - var(--nav-h) - 40px - env(safe-area-inset-bottom)); min-height: 420px; }
 @media (min-width: 900px) { .chat { height: calc(100dvh - 150px); } }
-.demo-banner { display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--warning-soft); color: var(--warning); font-size: .8125rem; }
+.demo-banner { display: flex; align-items: flex-start; gap: 8px; padding: 8px 14px; background: var(--warning-soft); color: var(--warning); font-size: .8125rem; line-height: 1.4; }
+.demo-banner > svg { flex: none; margin-top: 2px; }
+.demo-banner > span { min-width: 0; }
+.demo-banner code { overflow-wrap: anywhere; }
 .ai-notice { padding: 6px 14px; border-bottom: 1px solid var(--border); background: var(--surface-2); color: var(--text-muted); font-size: .8125rem; }
 .ai-notice summary { cursor: pointer; font-weight: 600; }
 .ai-notice p { margin: 6px 0 2px; line-height: 1.45; }
