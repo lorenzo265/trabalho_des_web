@@ -208,3 +208,9 @@ export const fakeProfile = (over: Record<string, unknown> = {}) => ({
   insights: [{ id: 'concentrado', title: 'Estudo concentrado perto da prova', text: 'O plano espalha revisões curtas.', technique: 'espacamento' }],
   ...over,
 });
+
+export const fakeProposal = (over: Record<string, unknown> = {}) => ({
+  id: 7, threadId: 3, kind: 'study_actions', summary: 'Marcar o tópico "Normalização" como concluído.',
+  details: ['Marcar o tópico "Normalização" como concluído.'], status: 'pending',
+  createdAt: '2026-11-06T12:00:01.000Z', expiresAt: '2026-11-07T12:00:01.000Z', decidedAt: null, error: null, changed: [], ...over,
+});

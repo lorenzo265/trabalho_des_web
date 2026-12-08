@@ -243,3 +243,22 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .option input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--primary); }
 .options-compact .option { min-height: 44px; padding: 8px 14px; }
 .plan-warn { background: var(--warning-soft); color: var(--warning); border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; }
+
+/* ---------- Proposta do Tutor (cartão de confirmação no chat) ---------- */
+.proposal { width: min(92%, 620px); border: 1px solid var(--primary); background: var(--surface); border-radius: 18px; border-bottom-left-radius: 6px; padding: 12px 14px; display: grid; gap: 8px; box-shadow: var(--shadow-sm); overflow-wrap: anywhere; }
+.proposal-applied { border-color: var(--success); }
+.proposal-rejected, .proposal-expired { border-color: var(--border-strong); background: var(--surface-2); }
+.proposal-failed { border-color: var(--danger); }
+.proposal-who { display: flex; align-items: center; gap: 6px; font-size: .75rem; font-weight: 800; color: var(--primary); letter-spacing: .02em; }
+.proposal-title { font-size: 1rem; line-height: 1.35; margin: 0; }
+.proposal-details { margin: 0; padding-left: 1.2em; list-style: disc; display: grid; gap: 4px; line-height: 1.4; }
+.proposal-note { display: flex; align-items: flex-start; gap: 6px; margin: 0; }
+.proposal-note svg { flex: none; margin-top: 2px; }
+.proposal-actions .btn { flex: 1 1 140px; }
+.proposal-links .btn { flex: 0 1 auto; }
+.proposal-result { display: grid; gap: 2px; border-radius: 12px; padding: 8px 10px; background: var(--surface-2); line-height: 1.4; }
+.proposal-result strong { display: inline-flex; align-items: center; gap: 6px; }
+.proposal-result-applied { background: var(--success-soft); color: var(--success); }
+.proposal-result-failed { background: var(--danger-soft); color: var(--danger); }
+.proposal-result:focus-visible { outline: none; box-shadow: var(--focus); }
+@media (max-width: 600px) { .proposal { width: 100%; } .proposal-actions .btn, .proposal-links .btn { min-height: 44px; } }

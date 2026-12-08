@@ -16,6 +16,9 @@ import {
   pageOf,
   planAdjustmentItemSchema,
   planAdjustmentListSchema,
+  proposalConfirmResponseSchema,
+  proposalListSchema,
+  proposalRejectResponseSchema,
   studyPlanSchema,
   studyProfileResponseSchema,
   studySessionSchema,
@@ -43,6 +46,7 @@ import {
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 import { api, qs } from './api';
+import { todayLocal } from './dates';
 
 /* ---------- O que cada escrita afeta: invalidação por domínio ---------- */
 /**
@@ -63,6 +67,7 @@ export const QUERY_READS = {
   changes: ['changes', 'subjects'],
   threads: ['chat', 'subjects'],
   thread: ['chat', 'subjects'],
+  proposals: ['chat'], // propostas do Tutor guardadas com a conversa; confirmar/recusar recarrega a lista direto
   materials: ['materials'],
   'study-profile': ['study_profile'],
   // plan/snapshot.ts + repo.ts: sem diagnóstico, o plano usa a meta semanal (users.weekly_goal_minutes)
@@ -373,6 +378,37 @@ export function useThreadMutations() {
         void changed(['chat']);
       },
     }),
+  };
+}
+
+/* ---------- Propostas do Tutor (cartão de confirmação) ---------- */
+export const useProposals = (threadId: number | null) =>
+  useQuery({
+    queryKey: ['proposals', threadId],
+    queryFn: async () => (await api.get(`/chats/${threadId}/proposals${qs({ today: todayLocal() })}`, proposalListSchema)).items,
+    enabled: threadId !== null,
+  });
+
+/**
+ * Confirmar aplica a proposta no servidor; a resposta traz os domínios alterados (o front recarrega só as telas que os
+ * leem). Nos dois casos, e também nos erros 409/410/422, a lista de propostas é recarregada: o servidor é quem diz
+ * em que estado a proposta ficou.
+ */
+export function useProposalDecision() {
+  const qc = useQueryClient();
+  const changed = useInvalidateDomains();
+  const reload = () => qc.invalidateQueries({ queryKey: ['proposals'] });
+  return {
+    confirm: useMutation({
+      mutationFn: (id: number) => api.post(`/proposals/${id}/confirm`, { today: todayLocal() }, proposalConfirmResponseSchema),
+      onSuccess: (r) => changed(r.changed),
+      onSettled: reload,
+    }),
+    reject: useMutation({
+      mutationFn: (id: number) => api.post(`/proposals/${id}/reject`, { today: todayLocal() }, proposalRejectResponseSchema),
+      onSettled: reload,
+    }),
+    reload,
   };
 }
 

@@ -433,6 +433,35 @@ console.log('\n[2] Mesma conta em outro dispositivo + telas da conta demo (deskt
     const texto = await page.getByLabel('Sua dúvida').inputValue();
     if (texto.length < 20) throw new Error(`o pedido do plano não veio para o Tutor (texto: "${texto}")`);
   });
+  await step('tutor propõe um ajuste do plano (prova): cartão, confirmar e o plano mostra o ajuste', async () => {
+    await page.goto(`${BASE}/tutor`);
+    await page.getByLabel('Sua dúvida').fill('tenho prova de Banco de Dados sexta');
+    await page.getByRole('button', { name: 'Enviar pergunta' }).click();
+    const card = page.getByRole('article', { name: /prova de Banco de Dados/i });
+    await card.waitFor({ timeout: 20_000 });
+    await card.getByText('Nada muda até você confirmar').waitFor();
+    await shot(page, '28-tutor-proposta');
+    await card.getByRole('button', { name: 'Confirmar' }).click();
+    await card.getByText('Feito').waitFor();
+    await card.getByRole('link', { name: 'Ver no Plano de estudos' }).click();
+    await page.waitForURL((u) => u.pathname === '/plano');
+    await page.getByRole('heading', { name: 'Ajustes valendo' }).waitFor();
+    await page.getByRole('list', { name: 'Ajustes valendo' }).getByText(/Banco de Dados/).first().waitFor();
+  });
+  await step('tutor propõe concluir um tópico: confirmar e a disciplina mostra o tópico concluído', async () => {
+    await page.goto(`${BASE}/tutor`);
+    await page.getByLabel('Sua dúvida').fill('terminei Normalização');
+    await page.getByRole('button', { name: 'Enviar pergunta' }).click();
+    const card = page.getByRole('article', { name: /Normalização/ });
+    await card.waitFor({ timeout: 20_000 });
+    await card.getByRole('button', { name: 'Confirmar' }).click();
+    await card.getByText('Feito').waitFor();
+    await card.getByRole('link', { name: 'Ver em Disciplinas' }).click();
+    await page.getByRole('link', { name: /Banco de Dados/ }).first().click();
+    const box = page.getByLabel('Concluir tópico: Normalização');
+    await box.waitFor();
+    if (!(await box.isChecked())) throw new Error('o tópico confirmado pelo Tutor não aparece como concluído na disciplina');
+  });
   await step('início mostra o plano de hoje', async () => {
     await page.getByRole('link', { name: 'Início' }).first().click();
     await page.getByRole('heading', { name: 'Plano de hoje' }).waitFor();

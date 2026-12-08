@@ -76,6 +76,8 @@ export const HELP: Record<string, HelpContent> = {
       'Escolha a disciplina antes de começar para a explicação ficar no contexto certo.',
       'A resposta aparece aos poucos, em tempo real. Você pode interromper com "Parar".',
       'O Tutor orienta o caminho e explica; confira sempre o conteúdo com seu material de aula.',
+      'O Tutor pode propor uma mudança: marcar um tópico como concluído, avisar o plano de uma prova ou criar uma meta para os próximos dias. Aparece um cartão na conversa, e nada muda até você tocar em "Confirmar". Em "Agora não" nada é alterado, e a proposta vale por 24 horas.',
+      'O Tutor nunca apaga nada e não faz trabalhos por você. Notas, pesos, tempo estudado e dados da faculdade ele não altera.',
       'Se a resposta for cortada ou o Tutor não puder ajudar, aparece um aviso no lugar do texto. Toque em "Tentar de novo" ou reformule a pergunta.',
       'Com a IA real ligada, o que o Tutor envia ao serviço de IA fica descrito no aviso no topo da conversa.',
     ],

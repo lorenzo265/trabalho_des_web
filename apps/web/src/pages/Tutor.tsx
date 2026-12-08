@@ -1,8 +1,9 @@
-import { LIMITS, type Message, type Thread } from '@edumind/contracts';
+import { LIMITS, proposalKindSchema, type ChatProposal, type Message, type Proposal, type Thread } from '@edumind/contracts';
 import { Bot, History, MessageSquarePlus, Send, Sparkles, Square, Trash2, TriangleAlert } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Markdown } from '../components/Markdown';
+import { ProposalCard } from '../components/ProposalCard';
 import { Page } from '../components/layout/Page';
 import { SubjectDot } from '../components/items';
 import { useConfirm } from '../components/ui/Confirm';
@@ -11,7 +12,7 @@ import { Empty, ErrorState, SkeletonList } from '../components/ui/bits';
 import { useToast } from '../components/ui/Toast';
 import { relativeTime } from '../lib/dates';
 import { AI_NOTICE, HELP } from '../lib/help';
-import { useConfig, useInvalidateDomains, useSubjects, useThread, useThreadMutations, useThreads } from '../lib/queries';
+import { useConfig, useInvalidateDomains, useProposals, useSubjects, useThread, useThreadMutations, useThreads } from '../lib/queries';
 import { streamChat } from '../lib/sse';
 
 interface Streaming {
@@ -21,6 +22,23 @@ interface Streaming {
   doneId?: number;
   error?: string;
 }
+
+/** A proposta que acabou de chegar pelo stream: só tem o resumo; as linhas do que muda vêm da lista, recarregada logo em seguida. */
+const fromStream = (p: ChatProposal, threadId: number | null): Proposal | null => {
+  const kind = proposalKindSchema.safeParse(p.kind);
+  if (!kind.success) return null; // tipo que este app ainda não conhece (servidor mais novo): só a lista decide
+  return {
+    ...p,
+    kind: kind.data,
+    threadId,
+    details: [],
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+    decidedAt: null,
+    error: null,
+    changed: [],
+  };
+};
 
 const SUGGESTIONS = ['Explique com um exemplo simples', 'Me dê um exercício para praticar', 'Faça um resumo do essencial'];
 
@@ -75,6 +93,25 @@ function ThreadList({ threads, activeId, onOpen, onDelete, onNew }: { threads: T
   );
 }
 
+/**
+ * Em que ponto da conversa cada cartão aparece: logo depois da primeira resposta do Tutor gravada a partir do momento
+ * em que a proposta foi criada (o servidor grava a proposta antes de fechar a resposta). Sem essa resposta ainda
+ * (chegando agora pelo stream), o cartão vai para o fim. A lista do servidor vale mais que o que chegou pelo stream.
+ */
+function useProposalCards(messages: Message[], listed: Proposal[], live: Proposal[]) {
+  return useMemo(() => {
+    const all = [...listed, ...live.filter((l) => !listed.some((p) => p.id === l.id))].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id - b.id);
+    const after = new Map<number, Proposal[]>();
+    const tail: Proposal[] = [];
+    for (const p of all) {
+      const anchor = messages.find((m) => m.role === 'assistant' && Date.parse(m.createdAt) >= Date.parse(p.createdAt));
+      if (!anchor) tail.push(p);
+      else after.set(anchor.id, [...(after.get(anchor.id) ?? []), p]);
+    }
+    return { after, tail };
+  }, [messages, listed, live]);
+}
+
 export function TutorPage() {
   const params = useParams();
   const threadId = params.threadId ? Number(params.threadId) : null;
@@ -88,6 +125,8 @@ export function TutorPage() {
   const threads = useThreads();
   const thread = useThread(threadId);
   const { create, remove } = useThreadMutations();
+  const proposals = useProposals(threadId);
+  const [live, setLive] = useState<Proposal[]>([]);
 
   const [draftSubject, setDraftSubject] = useState<number | null>(() => {
     const s = Number(search.get('subject'));
@@ -120,6 +159,7 @@ export function TutorPage() {
     }
     abortRef.current?.abort();
     setStreaming(null);
+    setLive([]);
   }, [threadId]);
 
   async function send(content: string) {
@@ -151,6 +191,12 @@ export function TutorPage() {
           },
           // o turno mexeu em dados do aluno (ex.: meta criada pela IA): Início, Progresso e Plano recarregam
           onChanged: (domains) => void changed(domains),
+          // A IA propôs uma mudança: o cartão aparece já, pendente; a lista do servidor completa as linhas do que muda.
+          onProposal: (p) => {
+            const card = fromStream(p, tid);
+            if (card) setLive((l) => [...l.filter((x) => x.id !== p.id), card]);
+            void proposals.refetch();
+          },
           // Erro no meio da resposta (recusa, corte, falha): o texto parcial sai da tela, para não parecer uma resposta
           // completa. Só fica o aviso; o que o servidor guardou (marcado como interrompido) volta ao recarregar a conversa.
           onError: (e) => {
@@ -204,7 +250,9 @@ export function TutorPage() {
 
   const shown = persisted.filter((m) => m.id !== streaming?.userId && m.id !== streaming?.doneId);
   const isNew = threadId === null;
-  const empty = shown.length === 0 && !streaming;
+  const cards = useProposalCards(shown, proposals.data ?? [], live);
+  const empty = shown.length === 0 && !streaming && cards.tail.length === 0;
+  const card = (p: Proposal) => <ProposalCard key={p.id} proposal={p} subjectId={current?.subjectId ?? null} />;
 
   const list = (
     <ThreadList
@@ -288,9 +336,12 @@ export function TutorPage() {
               </Empty>
             )}
             {shown.map((m) => (
-              <Bubble key={m.id} role={m.role}>
-                {m.role === 'assistant' ? <Markdown>{m.content}</Markdown> : <p style={{ whiteSpace: 'pre-wrap' }}>{m.content}</p>}
-              </Bubble>
+              <Fragment key={m.id}>
+                <Bubble role={m.role}>
+                  {m.role === 'assistant' ? <Markdown>{m.content}</Markdown> : <p style={{ whiteSpace: 'pre-wrap' }}>{m.content}</p>}
+                </Bubble>
+                {(cards.after.get(m.id) ?? []).map(card)}
+              </Fragment>
             ))}
             {streaming && (
               <>
@@ -331,6 +382,7 @@ export function TutorPage() {
                 )}
               </>
             )}
+            {cards.tail.map(card)}
             <div ref={endRef} />
           </div>
 
