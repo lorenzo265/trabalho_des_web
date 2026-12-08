@@ -183,12 +183,17 @@ export const fakePlan = (over: Record<string, unknown> = {}, todayItems: unknown
     today: '2026-11-06', personalized: false, weeklyMinutes: 600, blockMinutes: 25, breakMinutes: 5, capacityMinutes: 100,
     priorities: [{ subjectId: 1, name: 'Banco de Dados', color: '#2563EB', score: 3, share: 100, reasons: ['3 tópicos em aberto'] }],
     days: dates.map((date, i) => ({
-      date, available: i !== 1 && i !== 2, minutes: i === 0 ? (todayItems as { minutes: number }[]).reduce((n, x) => n + x.minutes, 0) : 0,
+      date, available: i !== 1 && i !== 2, capacityMinutes: i !== 1 && i !== 2 ? 100 : 0, minutes: i === 0 ? (todayItems as { minutes: number }[]).reduce((n, x) => n + x.minutes, 0) : 0,
       items: i === 0 ? todayItems : [],
     })),
     ...over,
   };
 };
+
+export const fakeAdjustment = (over: Record<string, unknown> = {}) => ({
+  id: 1, adjustment: { kind: 'foco', subjectId: 1, until: '2026-11-10' }, label: 'Foco em Banco de Dados até terça 10/11',
+  endsOn: '2026-11-10', source: 'aluno', ...over,
+});
 
 export const fakeAnswers = (over: Record<string, unknown> = {}) => ({
   weeklyHours: 8, days: [1, 2, 3, 4, 5], period: 'noite', focus: 'medio', strategies: ['reler'], examPrep: 'vespera',

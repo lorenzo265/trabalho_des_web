@@ -1,6 +1,7 @@
 import { studyAnswersSchema, type StudyAnswers, type StudyPlan, type StudyProfile } from '@edumind/contracts';
 import { one, run, type Db } from '../../db/db';
 import type { StudyPlanContext } from '../chat/study-context';
+import { activeAdjustments } from './adjustments';
 import { buildPlan } from './engine';
 import { defaultProfile, deriveProfile } from './profile';
 import { loadStudentSituation } from './snapshot';
@@ -40,12 +41,13 @@ export function saveStudyProfile(db: Db, userId: number, answers: StudyAnswers, 
   })();
 }
 
-/** Plano dos próximos 7 dias: lê a Situação do aluno e o diagnóstico e chama o motor (puro). */
+/** Plano dos próximos 7 dias: lê a Situação do aluno, o diagnóstico e os ajustes que valem, e chama o motor (puro). */
 export function planFor(db: Db, userId: number, today: string): StudyPlan {
   const stored = loadStudyProfile(db, userId);
   const situation = loadStudentSituation(db, userId, today);
   const profile = stored?.profile ?? defaultProfile(situation.weeklyGoalMinutes);
-  return buildPlan(situation, profile, stored !== null);
+  const adjustments = activeAdjustments(db, userId, situation).map((i) => i.adjustment);
+  return buildPlan(situation, profile, stored !== null, { adjustments });
 }
 
 /**
@@ -55,7 +57,9 @@ export function planFor(db: Db, userId: number, today: string): StudyPlan {
 export function studyPlanContext(db: Db, userId: number, subjectId: number | null, today: string): StudyPlanContext | null {
   const stored = loadStudyProfile(db, userId);
   if (!stored) return null;
-  const plan = buildPlan(loadStudentSituation(db, userId, today), stored.profile, true);
+  const situation = loadStudentSituation(db, userId, today);
+  const adjustments = activeAdjustments(db, userId, situation).map((i) => i.adjustment);
+  const plan = buildPlan(situation, stored.profile, true, { adjustments });
   const items = (plan.days[0]?.items ?? []).filter((i) => subjectId === null || i.subjectId === subjectId);
   return {
     headline: stored.profile.headline,

@@ -237,6 +237,8 @@ export const planDaySchema = z.object({
   date: dateOnly,
   /** Dia marcado como disponível no diagnóstico. */
   available: z.boolean(),
+  /** Tempo de estudo deste dia (blocos inteiros). A soma da semana não passa das horas informadas. */
+  capacityMinutes: z.number().int(),
   minutes: z.number().int(),
   items: z.array(planItemSchema),
 });
@@ -261,7 +263,7 @@ export const studyPlanSchema = z.object({
   weeklyMinutes: z.number().int(),
   blockMinutes: z.number().int(),
   breakMinutes: z.number().int(),
-  /** Tempo de estudo de um dia disponível (blocos inteiros). Prazos podem passar disso; a tela avisa. */
+  /** Maior tempo de estudo de um dia (blocos inteiros); o de cada dia está em `days[].capacityMinutes`. */
   capacityMinutes: z.number().int(),
   priorities: z.array(subjectPrioritySchema),
   days: z.array(planDaySchema),
@@ -269,6 +271,63 @@ export const studyPlanSchema = z.object({
 export type StudyPlan = z.infer<typeof studyPlanSchema>;
 
 export const PLAN_HORIZON_DAYS = 7;
+
+// ---------------------------------------------------------------------------
+// Ajustes do plano (o aluno declara; a IA só pode PROPOR um destes)
+// ---------------------------------------------------------------------------
+
+/** Uma prova pode ser informada com até 60 dias de antecedência. */
+export const EXAM_MAX_DAYS_AHEAD = 60;
+/** "Essa semana", "até sexta": ajustes temporários duram no máximo 14 dias. */
+export const ADJUSTMENT_MAX_DAYS = 14;
+
+/**
+ * Ajuste do plano: um fato ou uma preferência que o aluno declarou e que o motor sabe aplicar. A lista é FECHADA:
+ * não existe ajuste que mude nota, peso ou prazo de trabalho (esses vêm do LEX). Ids (disciplina, trabalho) são
+ * conferidos contra a Situação do aluno pelo motor (`checkAdjustment`) antes de valer.
+ */
+export const planAdjustmentSchema = z.discriminatedUnion('kind', [
+  /** "Tenho prova de Redes na sexta": sessões de recuperação espaçadas antes da prova e mais prioridade. */
+  z.object({
+    kind: z.literal('prova'),
+    subjectId: z.number().int(),
+    date: dateOnly,
+    title: z.string().trim().min(1, 'Dê um nome à prova.').max(80),
+  }),
+  /** "Essa semana trabalho e só tenho 3 horas": tempo por semana nas datas de `from` a `until`. */
+  z.object({
+    kind: z.literal('tempo'),
+    weeklyMinutes: z.number().int().min(0).max(60 * 60),
+    from: dateOnly,
+    until: dateOnly,
+  }),
+  /** "Já terminei o trabalho de BD": o plano para de marcar etapas dele (a situação no LEX não muda). */
+  z.object({ kind: z.literal('trabalho_pronto'), assignmentId: z.number().int() }),
+  /** "Quero focar em IA": mais prioridade para a disciplina até `until`. */
+  z.object({ kind: z.literal('foco'), subjectId: z.number().int(), until: dateOnly }),
+]);
+export type PlanAdjustment = z.infer<typeof planAdjustmentSchema>;
+export type PlanAdjustmentKind = PlanAdjustment['kind'];
+
+/** No máximo 20 ajustes valendo ao mesmo tempo por aluno. */
+export const MAX_ACTIVE_ADJUSTMENTS = 20;
+/** Um trabalho marcado como pronto deixa de valer 7 dias depois do prazo (a mesma janela dos trabalhos atrasados no plano). */
+export const READY_ASSIGNMENT_GRACE_DAYS = 7;
+
+/** Um ajuste guardado: o texto de `label` é montado pelo servidor a partir dos dados do aluno (nunca vem de fora). */
+export const planAdjustmentItemSchema = z.object({
+  id: z.number().int(),
+  adjustment: planAdjustmentSchema,
+  /** Ex.: "Prova: Prova 1 (Redes), sexta 30/10". */
+  label: z.string(),
+  /** Último dia em que o ajuste vale. */
+  endsOn: dateOnly,
+  source: z.enum(['aluno', 'tutor']),
+});
+export type PlanAdjustmentItem = z.infer<typeof planAdjustmentItemSchema>;
+
+export const planAdjustmentListSchema = z.object({ items: z.array(planAdjustmentItemSchema) });
+export type PlanAdjustmentList = z.infer<typeof planAdjustmentListSchema>;
 
 /** Levar as tarefas de um dia do plano para as Metas do dia. */
 export const applyPlanDayInputSchema = z.object({

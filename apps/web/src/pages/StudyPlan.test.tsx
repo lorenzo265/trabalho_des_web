@@ -1,10 +1,19 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeAnswers, fakePlan, fakePlanItem, fakeProfile, renderWithProviders, stubApi } from '../test/utils';
+import { fakeAdjustment, fakeAnswers, fakeAssignment, fakePlan, fakePlanItem, fakeProfile, fakeSubject, renderWithProviders, stubApi } from '../test/utils';
 import { StudyPlanPage } from './StudyPlan';
 
 const NO_PROFILE = { answers: null, profile: null, updatedAt: null };
+const NO_ADJUSTMENTS = { items: [] };
+const base = (over: Record<string, unknown> = {}) => ({
+  'GET /api/study-plan': fakePlan(),
+  'GET /api/study-profile': NO_PROFILE,
+  'GET /api/study-plan/adjustments': NO_ADJUSTMENTS,
+  'GET /api/subjects': { items: [fakeSubject(), fakeSubject({ id: 2, name: 'Redes' })] },
+  'GET /api/assignments': { items: [fakeAssignment(), fakeAssignment({ id: 2, title: 'Lista antiga', status: 'entregue' })] },
+  ...over,
+});
 const open = () => renderWithProviders(<StudyPlanPage />, { route: '/plano', path: '/plano' });
 
 describe('StudyPlanPage', () => {
@@ -93,5 +102,108 @@ describe('StudyPlanPage', () => {
     stubApi({ 'GET /api/study-profile': NO_PROFILE });
     open();
     expect(await screen.findByRole('button', { name: /Tentar de novo/ })).toBeInTheDocument();
+  });
+
+  describe('ajustar a semana', () => {
+    it('sem ajustes, explica e mostra a lista vazia', async () => {
+      stubApi(base());
+      open();
+      expect(await screen.findByRole('heading', { name: 'Ajustar a semana' })).toBeInTheDocument();
+      expect(screen.getByText(/Nenhum ajuste por enquanto/)).toBeInTheDocument();
+      expect(screen.getByText(/não muda suas notas nem os prazos da faculdade/)).toBeInTheDocument();
+    });
+
+    it('adiciona uma prova: manda o ajuste, avisa e refaz o plano', async () => {
+      let plans = 0;
+      const api = stubApi(
+        base({
+          'GET /api/study-plan': () => (plans++, fakePlan()),
+          'POST /api/study-plan/adjustments': fakeAdjustment({ id: 5, label: 'Prova: Prova 1 (Redes), sexta 13/11', endsOn: '2026-11-13' }),
+        }),
+      );
+      open();
+      await screen.findByRole('heading', { name: 'Ajustar a semana' });
+      await screen.findByRole('option', { name: 'Redes' });
+      await userEvent.selectOptions(screen.getByLabelText('Matéria'), 'Redes');
+      await userEvent.clear(screen.getByLabelText('Nome da prova'));
+      await userEvent.type(screen.getByLabelText('Nome da prova'), 'Prova 1');
+      await userEvent.type(screen.getByLabelText('Dia da prova'), '2026-11-13');
+      await userEvent.click(screen.getByRole('button', { name: /Adicionar ao plano/ }));
+
+      await waitFor(() => expect(api.called('POST /api/study-plan/adjustments')).toHaveLength(1));
+      const call = api.called('POST /api/study-plan/adjustments')[0]!;
+      expect(call.body).toEqual({ kind: 'prova', subjectId: 2, date: '2026-11-13', title: 'Prova 1' });
+      expect(call.query).toBe('?today=2026-11-06');
+      expect(await screen.findByText('Ajuste adicionado. O plano já foi refeito.')).toBeInTheDocument();
+      await waitFor(() => expect(plans).toBeGreaterThan(1)); // invalida 'study-plan': o plano é buscado de novo
+      expect(api.called('GET /api/study-plan/adjustments').length).toBeGreaterThan(1);
+    });
+
+    it('cada tipo monta o ajuste certo (tempo em horas, trabalho pronto, foco)', async () => {
+      const api = stubApi(base({ 'POST /api/study-plan/adjustments': fakeAdjustment() }));
+      open();
+      await screen.findByRole('heading', { name: 'Ajustar a semana' });
+      const kind = screen.getByLabelText('O que mudou?');
+      const submit = () => userEvent.click(screen.getByRole('button', { name: /Adicionar ao plano/ }));
+      const last = () => api.called('POST /api/study-plan/adjustments').at(-1)!.body;
+
+      await userEvent.selectOptions(kind, 'Vou ter menos (ou mais) tempo para estudar');
+      await userEvent.type(screen.getByLabelText('Horas de estudo por semana'), '3,5');
+      await submit();
+      await waitFor(() => expect(last()).toEqual({ kind: 'tempo', weeklyMinutes: 210, from: '2026-11-06', until: '2026-11-12' }));
+
+      await userEvent.selectOptions(kind, 'Já terminei um trabalho');
+      await screen.findByRole('option', { name: /Lista de SQL/ });
+      // só trabalhos a fazer aparecem na lista
+      expect(screen.queryByRole('option', { name: /Lista antiga/ })).not.toBeInTheDocument();
+      await userEvent.selectOptions(screen.getByLabelText('Qual trabalho?'), 'Lista de SQL (Banco de Dados), até 08/11');
+      await submit();
+      await waitFor(() => expect(last()).toEqual({ kind: 'trabalho_pronto', assignmentId: 1 }));
+
+      await userEvent.selectOptions(kind, 'Quero focar numa matéria');
+      await userEvent.selectOptions(screen.getByLabelText('Matéria'), 'Redes');
+      await submit();
+      await waitFor(() => expect(last()).toEqual({ kind: 'foco', subjectId: 2, until: '2026-11-12' }));
+    });
+
+    it('campos que faltam são avisados sem chamar o servidor; o motivo do servidor aparece no formulário', async () => {
+      const api = stubApi(
+        base({
+          'POST /api/study-plan/adjustments': () =>
+            new Response(JSON.stringify({ error: { code: 'validation_error', message: 'A data da prova já passou.' } }), { status: 422 }),
+        }),
+      );
+      open();
+      await screen.findByRole('heading', { name: 'Ajustar a semana' });
+      await userEvent.click(screen.getByRole('button', { name: /Adicionar ao plano/ }));
+      expect(await screen.findByText('Escolha a matéria da prova.')).toBeInTheDocument();
+      expect(api.called('POST /api/study-plan/adjustments')).toHaveLength(0);
+
+      await screen.findByRole('option', { name: 'Redes' });
+      await userEvent.selectOptions(screen.getByLabelText('Matéria'), 'Redes');
+      await userEvent.type(screen.getByLabelText('Dia da prova'), '2026-11-13');
+      await userEvent.click(screen.getByRole('button', { name: /Adicionar ao plano/ }));
+      expect(await screen.findByText('A data da prova já passou.')).toBeInTheDocument();
+    });
+
+    it('lista os ajustes valendo e remove um', async () => {
+      let items = [fakeAdjustment(), fakeAdjustment({ id: 2, label: 'Prova: Prova 1 (Redes), sexta 13/11', endsOn: '2026-11-13' })];
+      const api = stubApi(
+        base({
+          'GET /api/study-plan/adjustments': () => ({ items }),
+          'DELETE /api/study-plan/adjustments/1': () => ((items = items.filter((i) => i.id !== 1)), null),
+        }),
+      );
+      open();
+      const list = await screen.findByRole('list', { name: 'Ajustes valendo' });
+      expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+      expect(within(list).getByText('Foco em Banco de Dados até terça 10/11')).toBeInTheDocument();
+      expect(within(list).getByText(/vale até 13\/11/)).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Remover ajuste: Foco em Banco de Dados até terça 10/11' }));
+      await waitFor(() => expect(api.called('DELETE /api/study-plan/adjustments/1')).toHaveLength(1));
+      expect(await screen.findByText('Ajuste removido.')).toBeInTheDocument();
+      await waitFor(() => expect(within(screen.getByRole('list', { name: 'Ajustes valendo' })).getAllByRole('listitem')).toHaveLength(1));
+    });
   });
 });

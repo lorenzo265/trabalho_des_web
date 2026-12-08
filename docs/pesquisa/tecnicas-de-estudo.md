@@ -78,7 +78,8 @@ Misturar exercícios de tópicos parecidos ensina a escolher o método certo, co
 - Cada trabalho pendente (até 30 dias à frente) vira 4 etapas: entender o pedido, pesquisar e esboçar, produzir a primeira versão, revisar com os critérios e entregar.
 - As etapas se espalham pelos dias de estudo até um **prazo interno**. A folga antes da entrega real é de 2 dias para prazos de 7 dias ou mais e de 1 dia para prazos de 3 a 6 dias.
 - Quem respondeu "começo perto do prazo" ganha mais 1 dia de folga, quando houver tempo.
-- Trabalhos que valem 30% ou mais da média ganham mais blocos.
+- O tamanho das etapas é em minutos (30, 60, 90 e 60 para trabalho que vale 30% ou mais da média; 30, 30, 60 e 30 para os demais), e não em blocos: o tamanho do foco do aluno não muda o tamanho do trabalho. Cada etapa vai para o dia com mais folga antes do prazo interno; com menos de 4 dias, etapas seguidas dividem o dia. Se nada cabe, o dia passa da capacidade e a tela avisa.
+- O plano só cita "vale X% da média" quando o aluno informou os pesos da disciplina.
 - A primeira etapa pede para decidir "o dia e a hora da próxima etapa".
 - No diagnóstico, "não sei por onde começar" vira a sugestão: "quando eu sentar para estudar, começo pela primeira tarefa do plano".
 - Trabalho atrasado há até 7 dias vira tarefa de hoje.
@@ -115,11 +116,12 @@ O motor é uma função pura: Situação do aluno + perfil → plano dos próxim
    Disciplina em dia fica com peso baixo, só para revisões. A prioridade vira a parte do tempo livre de cada disciplina na semana.
 2. **Tarefas com data certa:**
    - etapas dos trabalhos;
+   - sessões de prova e demais ajustes que o aluno declarou (prova, tempo, trabalho pronto, foco): ver README;
    - estudo na véspera do prazo de um tópico;
    - revisões espaçadas;
    - revisão de aula.
 3. **Tempo livre:**
-   - Cada dia de estudo tem uma capacidade: horas por semana ÷ dias de estudo, arredondada para blocos inteiros.
+   - Cada dia de estudo tem uma capacidade: os blocos inteiros que cabem nas horas por semana, espalhados pelos dias de estudo a partir da segunda. A soma nunca passa das horas informadas, e o mesmo dia da semana tem sempre o mesmo tempo.
    - Os blocos que sobram vão para a disciplina mais "atrasada" em relação à sua parte, sem repetir a mesma disciplina em sequência no mesmo dia.
    - Cada disciplina alterna estudar o próximo tópico (os "estudando" primeiro) e praticar de memória.
 

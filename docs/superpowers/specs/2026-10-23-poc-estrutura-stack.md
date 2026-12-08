@@ -98,7 +98,7 @@ Portas locais: **web 5173** (Vite, com *proxy* de `/api` → mesma origem, sem C
 │   ├── api/                      # FRENTES 2 e núcleo
 │   │   └── src/
 │   │       ├── server.ts · app.ts · config.ts
-│   │       ├── db/{schema.sql, 002-change-events.sql, 003-grades.sql, db.ts}   # migrações em ordem (user_version)
+│   │       ├── db/{schema.sql, 002-change-events.sql … 008-plan-adjustments.sql, db.ts}   # migrações em ordem (user_version)
 │   │       ├── middleware/{auth, errors, rate-limit, security}.ts
 │   │       └── modules/{auth, access, admin, subjects, topics, goals, study, chat, lessons, sync, changes, calendar, grades}/
 │   └── scraper/                  # FRENTE 3 — extração de aulas
@@ -127,6 +127,7 @@ erDiagram
   SYNC_RUNS ||--o{ CHANGE_EVENTS : "origina (novidades)"
   SUBJECTS ||--o{ CHANGE_EVENTS : refere
   USERS ||--o| STUDY_PROFILES : "responde (diagnóstico)"
+  USERS ||--o{ PLAN_ADJUSTMENTS : "ajusta o plano"
 ```
 
 Tabelas (DDL completa em `apps/api/src/db/schema.sql`; timestamps em ISO-8601 UTC como `text`, datas AAAA-MM-DD locais):
@@ -142,10 +143,11 @@ Tabelas (DDL completa em `apps/api/src/db/schema.sql`; timestamps em ISO-8601 UT
 | `study_sessions` | `id, user_id, subject_id, started_at, day (data local), minutes` |
 | `chat_threads` / `chat_messages` | conversa (`user_id, subject_id?, title, created_at, updated_at`) e mensagens (`role, content, created_at`) |
 | `lessons` | `id, user_id, subject_id, external_id, date, start, end, topic, room, updated_at` — único `(user_id, external_id)` |
-| `assignments` | `id, user_id, subject_id, external_id, title, description, due_date, status, grade, updated_at, weight` (peso na média, > 0 e ≤ 100, padrão 1 — **local**, o sync não altera) — único `(user_id, external_id)` |
+| `assignments` | `id, user_id, subject_id, external_id, title, description, due_date, status, grade, updated_at, weight, weight_informed` (peso na média, > 0 e ≤ 100, padrão 1 — **local**, o sync não altera; `weight_informed` = 1 quando o aluno mudou o peso, migração 008) — único `(user_id, external_id)` |
 | `change_events` | `id, user_id, subject_id, sync_run_id, kind, title, old_value, new_value, created_at, seen_at` — o que mudou entre duas sincronizações (`kind`: disciplina nova, trabalho novo, prazo alterado, nota lançada/alterada, situação alterada, aula nova, aulas novas (várias), aula remarcada, sala alterada); `seen_at` nulo = ainda não vista |
 | `sync_runs` | `id, user_id, source, status (running/ok/error), started_at, finished_at, stats_json, error` |
 | `study_profiles` | `user_id → users (chave), answers (JSON validado por studyAnswersSchema), created_at, updated_at` — respostas do diagnóstico (migração 007); o perfil e o plano são derivados a cada leitura, nada do plano é gravado |
+| `plan_adjustments` | `id, user_id → users (cascata), payload (JSON de um PlanAdjustment, validado por planAdjustmentSchema), source (aluno/tutor), ends_on (último dia em que vale: data da prova, fim do período, ou prazo do trabalho + 7), created_at` — ajustes do plano (migração 008). Só os com `ends_on ≥ hoje` e que o motor aceita (`checkAdjustment`) são lidos; vencidos há mais de 30 dias são apagados ao gravar um novo; no máximo 20 valendo por aluno |
 
 **Progresso da disciplina** = tópicos concluídos ÷ total (Tela 2). **Disciplina concluída** = ≥ 1 tópico e todos concluídos.
 
@@ -200,6 +202,7 @@ paginadas: `{ "items": [...], "total": n }`. Rotas marcadas 🔒 exigem sessão;
 | Aulas | 🔒 `GET /api/calendar.ics?from&to` | arquivo `text/calendar` (download; aulas com `TZID=America/Sao_Paulo`, prazos como evento de dia inteiro, `UID` estável) |
 | Núcleo | 🔒 `GET /api/subjects/:id/grades` · `PATCH /api/subjects/:id` (`targetAverage`) | `GradeProjection` · `Subject` |
 | Núcleo | 🔒 `GET /api/study-profile` · `PUT /api/study-profile` | `StudyProfileResponse` · `StudyAnswers` → `StudyProfileResponse` (salva o diagnóstico e põe a meta semanal = horas × 60; disciplinas alheias em `hardSubjects` são ignoradas) |
+| Núcleo | 🔒 `GET /api/study-plan/adjustments?today=` · `POST /api/study-plan/adjustments?today=` · `DELETE /api/study-plan/adjustments/:id` | `{ items: PlanAdjustmentItem[] }` (só os que valem hoje, com `label` montado pelo servidor e `endsOn`) · `PlanAdjustment` (`prova`, `tempo`, `trabalho_pronto` ou `foco`) → `201` com o item (`200` se o mesmo ajuste já existia; `422` com o motivo em português se o motor recusa: disciplina ou trabalho que não é do aluno, data inválida, janela maior que 60 dias para provas e 14 para tempo e foco) · `204` (`404` se não existe ou é de outro aluno) |
 | Núcleo | 🔒 `GET /api/study-plan?today=` · `POST /api/study-plan/apply` | `StudyPlan` (7 dias; `personalized: false` sem diagnóstico) · `{ today, date }` → `{ created, skipped }` (copia as tarefas do dia para as Metas, sem duplicar; `date` de `today` a `today + 6`) |
 | Aulas | 🔒 `GET /api/sync` · `POST /api/sync` | `SyncStatus` · 202 `SyncRun` (409 se já estiver rodando) |
 

@@ -14,6 +14,8 @@ import {
   lexSessionStatusSchema,
   listOf,
   pageOf,
+  planAdjustmentItemSchema,
+  planAdjustmentListSchema,
   studyPlanSchema,
   studyProfileResponseSchema,
   studySessionSchema,
@@ -29,6 +31,7 @@ import {
   type ScrapeResult,
   type StudyAnswersInput,
   type GoalPatch,
+  type PlanAdjustment,
   type StudySessionInput,
   type SubjectInput,
   type SubjectPatch,
@@ -268,6 +271,26 @@ export function useApplyPlanDay() {
       void qc.invalidateQueries({ queryKey: ['stats'] });
     },
   });
+}
+
+/** Ajustes da semana (prova, tempo, trabalho pronto, foco). A chave começa com 'study-plan': tudo que refaz o plano refaz a lista. */
+export const usePlanAdjustments = (today: string) =>
+  useQuery({
+    queryKey: ['study-plan', 'adjustments', today],
+    queryFn: () => api.get(`/study-plan/adjustments${qs({ today })}`, planAdjustmentListSchema),
+    placeholderData: keepPreviousData,
+  });
+
+export function usePlanAdjustmentMutations(today: string) {
+  const qc = useQueryClient();
+  const refresh = () => void qc.invalidateQueries({ queryKey: ['study-plan'] });
+  return {
+    add: useMutation({
+      mutationFn: (adjustment: PlanAdjustment) => api.post(`/study-plan/adjustments${qs({ today })}`, adjustment, planAdjustmentItemSchema),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({ mutationFn: (id: number) => api.del(`/study-plan/adjustments/${id}`), onSuccess: refresh }),
+  };
 }
 
 /* ---------- Notas e projeção ---------- */

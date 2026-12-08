@@ -1,15 +1,34 @@
-import { TECHNIQUES, type PlanDay, type PlanItem, type StudyPlan, type StudyProfile, type TechniqueId } from '@edumind/contracts';
-import { BookOpen, Bot, ClipboardList, Lightbulb, ListChecks, RefreshCw, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import {
+  ADJUSTMENT_MAX_DAYS,
+  EXAM_MAX_DAYS_AHEAD,
+  TECHNIQUES,
+  type PlanAdjustment,
+  type PlanAdjustmentKind,
+  type PlanDay,
+  type PlanItem,
+  type StudyPlan,
+  type StudyProfile,
+  type TechniqueId,
+} from '@edumind/contracts';
+import { BookOpen, Bot, ClipboardList, Lightbulb, ListChecks, Plus, RefreshCw, Sparkles, X } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { SubjectDot } from '../components/items';
 import { Page } from '../components/layout/Page';
-import { Empty, ErrorState, ProgressBar, SkeletonList, Spinner } from '../components/ui/bits';
+import { Empty, ErrorState, Field, ProgressBar, SkeletonList, Spinner } from '../components/ui/bits';
 import { useToast } from '../components/ui/Toast';
-import { formatHours, formatMinutes, todayLocal } from '../lib/dates';
+import { addDays, formatDayMonth, formatHours, formatMinutes, todayLocal } from '../lib/dates';
 import { HELP } from '../lib/help';
 import { KIND_BADGE, KIND_LABEL, planDayLabel, tutorLink } from '../lib/plan';
-import { useApplyPlanDay, useStudyPlan, useStudyProfile } from '../lib/queries';
+import {
+  useApplyPlanDay,
+  useAssignments,
+  usePlanAdjustmentMutations,
+  usePlanAdjustments,
+  useStudyPlan,
+  useStudyProfile,
+  useSubjects,
+} from '../lib/queries';
 
 export function PlanItemRow({ item }: { item: PlanItem }) {
   const link = tutorLink(item);
@@ -98,12 +117,14 @@ function WeekCard({ plan, today }: { plan: StudyPlan; today: string }) {
           </p>
         ) : (
           <>
-            {day.minutes > plan.capacityMinutes && (
+            {day.minutes > day.capacityMinutes && (
               <p className="plan-warn small" role="note">
-                {day.available
-                  ? `Este dia passou do seu tempo de estudo (${formatMinutes(day.minutes)} de ${formatMinutes(plan.capacityMinutes)}). `
-                  : `Este é um dia livre no seu diagnóstico, mas há prazos que não cabem antes (${formatMinutes(day.minutes)}). `}
-                Há muitos prazos perto: comece pelo que vale mais na média e, se puder, aumente as horas no diagnóstico.
+                {day.capacityMinutes > 0
+                  ? `Este dia passou do seu tempo de estudo (${formatMinutes(day.minutes)} de ${formatMinutes(day.capacityMinutes)}). `
+                  : day.available
+                    ? `Suas horas da semana não chegam a este dia, mas há prazos que não cabem antes (${formatMinutes(day.minutes)}). `
+                    : `Este é um dia livre no seu diagnóstico, mas há prazos que não cabem antes (${formatMinutes(day.minutes)}). `}
+                Há muitos prazos perto: comece pelo que vence primeiro. Se puder estudar mais nesta semana, ou se já terminou algum trabalho, conte em "Ajustar a semana".
               </p>
             )}
             <ul>
@@ -122,6 +143,198 @@ function WeekCard({ plan, today }: { plan: StudyPlan; today: string }) {
           </>
         )}
       </div>
+    </section>
+  );
+}
+
+const ADJUSTMENT_KINDS: { value: PlanAdjustmentKind; label: string }[] = [
+  { value: 'prova', label: 'Tenho uma prova' },
+  { value: 'tempo', label: 'Vou ter menos (ou mais) tempo para estudar' },
+  { value: 'trabalho_pronto', label: 'Já terminei um trabalho' },
+  { value: 'foco', label: 'Quero focar numa matéria' },
+];
+
+/** "Ajustar a semana": o aluno conta o que mudou e o plano se refaz. Não mexe em notas, pesos nem prazos da faculdade. */
+function AdjustmentsCard({ today }: { today: string }) {
+  const subjects = useSubjects();
+  const assignments = useAssignments();
+  const list = usePlanAdjustments(today);
+  const { add, remove } = usePlanAdjustmentMutations(today);
+  const toast = useToast();
+
+  const [kind, setKind] = useState<PlanAdjustmentKind>('prova');
+  const [subjectId, setSubjectId] = useState('');
+  const [assignmentId, setAssignmentId] = useState('');
+  const [title, setTitle] = useState('Prova');
+  const [examDate, setExamDate] = useState('');
+  const [hours, setHours] = useState('');
+  const [from, setFrom] = useState(today);
+  const [until, setUntil] = useState(addDays(today, 6));
+  const [error, setError] = useState<string | null>(null);
+
+  const pending = (assignments.data ?? []).filter((a) => a.status === 'pendente');
+
+  const build = (): PlanAdjustment | string => {
+    if (kind === 'prova') {
+      if (!subjectId) return 'Escolha a matéria da prova.';
+      if (!examDate) return 'Escolha a data da prova.';
+      return { kind, subjectId: Number(subjectId), date: examDate, title: title.trim() || 'Prova' };
+    }
+    if (kind === 'tempo') {
+      const h = Number(hours.replace(',', '.'));
+      if (!hours.trim() || !Number.isFinite(h) || h < 0) return 'Diga quantas horas você terá por semana (ex.: 3 ou 7,5).';
+      if (!from || !until) return 'Escolha o período.';
+      return { kind, weeklyMinutes: Math.round(h * 60), from, until };
+    }
+    if (kind === 'trabalho_pronto') {
+      return assignmentId ? { kind, assignmentId: Number(assignmentId) } : 'Escolha o trabalho que você já terminou.';
+    }
+    if (!subjectId) return 'Escolha a matéria.';
+    return until ? { kind, subjectId: Number(subjectId), until } : 'Escolha até quando.';
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const adjustment = build();
+    if (typeof adjustment === 'string') return setError(adjustment);
+    setError(null);
+    add.mutate(adjustment, {
+      onSuccess: () => {
+        toast.show('Ajuste adicionado. O plano já foi refeito.');
+        setExamDate('');
+        setHours('');
+        setAssignmentId('');
+      },
+      onError: (err) => setError(err instanceof Error ? err.message : 'Não consegui adicionar. Tente de novo.'),
+    });
+  };
+
+  const items = list.data?.items ?? [];
+  const subjectSelect = (id: string) => (
+    <select id={id} className="select" value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
+      <option value="">Escolha a matéria</option>
+      {(subjects.data ?? []).map((s) => (
+        <option key={s.id} value={s.id}>
+          {s.name}
+        </option>
+      ))}
+    </select>
+  );
+
+  return (
+    <section className="card" aria-labelledby="h-adjust">
+      <div className="card-title">
+        <h2 id="h-adjust">Ajustar a semana</h2>
+      </div>
+      <p className="muted small">
+        Conte o que mudou e o plano se refaz. Isso não muda suas notas nem os prazos da faculdade, e vale só por um tempo.
+      </p>
+      <form className="form-grid" style={{ marginTop: 12 }} onSubmit={submit} noValidate>
+        <Field label="O que mudou?" htmlFor="adj-kind">
+          <select
+            id="adj-kind"
+            className="select"
+            value={kind}
+            onChange={(e) => {
+              setKind(e.target.value as PlanAdjustmentKind);
+              setError(null);
+            }}
+          >
+            {ADJUSTMENT_KINDS.map((k) => (
+              <option key={k.value} value={k.value}>
+                {k.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {kind === 'prova' && (
+          <>
+            <Field label="Matéria" htmlFor="adj-subject">
+              {subjectSelect('adj-subject')}
+            </Field>
+            <Field label="Nome da prova" htmlFor="adj-title">
+              <input id="adj-title" className="input" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} />
+            </Field>
+            <Field label="Dia da prova" htmlFor="adj-date" hint={`Até ${EXAM_MAX_DAYS_AHEAD} dias à frente. O plano põe questões e um simulado nos dias antes.`}>
+              <input id="adj-date" type="date" className="input" value={examDate} min={today} max={addDays(today, EXAM_MAX_DAYS_AHEAD)} onChange={(e) => setExamDate(e.target.value)} />
+            </Field>
+          </>
+        )}
+        {kind === 'tempo' && (
+          <>
+            <Field label="Horas de estudo por semana" htmlFor="adj-hours" hint="Ex.: 3 ou 7,5. Vale no lugar do seu diagnóstico, só neste período.">
+              <input id="adj-hours" className="input" inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} />
+            </Field>
+            <Field label="Vale a partir de" htmlFor="adj-from">
+              <input id="adj-from" type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} />
+            </Field>
+            <Field label="Vale até" htmlFor="adj-until" hint={`No máximo ${ADJUSTMENT_MAX_DAYS} dias. Para mudar de vez, refaça o diagnóstico.`}>
+              <input id="adj-until" type="date" className="input" value={until} min={from} onChange={(e) => setUntil(e.target.value)} />
+            </Field>
+          </>
+        )}
+        {kind === 'trabalho_pronto' && (
+          <Field label="Qual trabalho?" htmlFor="adj-assignment" hint="O plano para de marcar etapas dele. A situação no portal da faculdade não muda.">
+            <select id="adj-assignment" className="select" value={assignmentId} onChange={(e) => setAssignmentId(e.target.value)}>
+              <option value="">Escolha o trabalho</option>
+              {pending.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.title} ({a.subjectName}), até {formatDayMonth(a.dueDate)}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        {kind === 'foco' && (
+          <>
+            <Field label="Matéria" htmlFor="adj-subject">
+              {subjectSelect('adj-subject')}
+            </Field>
+            <Field label="Focar até" htmlFor="adj-until" hint={`No máximo ${ADJUSTMENT_MAX_DAYS} dias. Para sempre, marque a matéria como difícil no diagnóstico.`}>
+              <input id="adj-until" type="date" className="input" value={until} min={today} max={addDays(today, ADJUSTMENT_MAX_DAYS - 1)} onChange={(e) => setUntil(e.target.value)} />
+            </Field>
+          </>
+        )}
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div>
+          <button className="btn btn-primary btn-sm" type="submit" disabled={add.isPending}>
+            {add.isPending ? <Spinner size={16} /> : <Plus size={16} />} Adicionar ao plano
+          </button>
+        </div>
+      </form>
+
+      <h3 style={{ fontSize: '0.9375rem', marginTop: 16 }} id="h-adjust-list">
+        Ajustes valendo
+      </h3>
+      {items.length === 0 ? (
+        <p className="muted small" style={{ marginTop: 6 }}>
+          Nenhum ajuste por enquanto. O plano usa só o seu diagnóstico e os seus dados.
+        </p>
+      ) : (
+        <ul className="stack-sm" style={{ marginTop: 8 }} aria-labelledby="h-adjust-list">
+          {items.map((i) => (
+            <li key={i.id} className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
+              <span style={{ minWidth: 0 }}>
+                <span style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{i.label}</span>
+                <span className="muted small"> · vale até {formatDayMonth(i.endsOn)}</span>
+              </span>
+              <button
+                className="btn btn-outline btn-sm"
+                type="button"
+                aria-label={`Remover ajuste: ${i.label}`}
+                disabled={remove.isPending}
+                onClick={() => remove.mutate(i.id, { onSuccess: () => toast.show('Ajuste removido.'), onError: (err) => toast.error(err) })}
+              >
+                <X size={16} /> Remover
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -273,6 +486,7 @@ export function StudyPlanPage() {
             <div className="grid-2">
               <div className="stack">
                 <WeekCard key={plan.data.today} plan={plan.data} today={today} />
+                <AdjustmentsCard today={today} />
               </div>
               <div className="stack">
                 {profile.data?.profile && <ProfileCard profile={profile.data.profile} />}

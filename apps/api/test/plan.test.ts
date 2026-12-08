@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyPlanDayResultSchema,
+  planAdjustmentItemSchema,
+  planAdjustmentListSchema,
   studyPlanSchema,
   studyProfileResponseSchema,
   type StudyAnswersInput,
@@ -119,6 +121,19 @@ describe('plano (/study-plan)', () => {
     expect(plan.days.flatMap((d) => d.items).some((i) => i.kind === 'pratica' && /cartões/.test(i.detail))).toBe(true);
   });
 
+  it('com os pesos ainda no padrão, não diz quanto o trabalho vale na média; depois que o aluno informa, diz', async () => {
+    const t = makeApp();
+    const { agent } = await student(t);
+    const texts = async () => {
+      const plan = studyPlanSchema.parse((await agent.get(`/api/study-plan?today=${TODAY}`)).body);
+      return [...plan.priorities.flatMap((p) => p.reasons), ...plan.days.flatMap((d) => d.items.map((i) => i.reason))].join(' | ');
+    };
+    expect(await texts()).not.toMatch(/% da média/);
+    const g2 = (await agent.get('/api/assignments')).body.items.find((a: { title: string }) => a.title === 'Projeto G2');
+    expect((await agent.patch(`/api/assignments/${g2.id}`).send({ weight: 4 })).status).toBe(200);
+    expect(await texts()).toMatch(/100% da média/);
+  });
+
   it('valida a data', async () => {
     const t = makeApp();
     const { agent } = await signup(t.app);
@@ -150,6 +165,218 @@ describe('plano (/study-plan)', () => {
       expect((await agent.post('/api/study-plan/apply').send({ today: TODAY, date })).status).toBe(422);
     }
     expect((await agent.post('/api/study-plan/apply').send({ today: TODAY, date: '2026-10-29' })).body).toEqual({ created: 0, skipped: 0 });
+  });
+});
+
+describe('ajustes do plano (/study-plan/adjustments)', () => {
+  const ADJ = '/api/study-plan/adjustments';
+  const planOf = async (agent: Awaited<ReturnType<typeof student>>['agent'], today = TODAY) =>
+    studyPlanSchema.parse((await agent.get(`/api/study-plan?today=${today}`)).body);
+  const allItems = (plan: ReturnType<typeof studyPlanSchema.parse>) => plan.days.flatMap((d) => d.items);
+
+  it('exige login', async () => {
+    const t = makeApp();
+    const { default: request } = await import('supertest');
+    expect((await request(t.app).get(ADJ)).status).toBe(401);
+    expect((await request(t.app).post(ADJ).send({})).status).toBe(401);
+    expect((await request(t.app).delete(`${ADJ}/1`)).status).toBe(401);
+  });
+
+  it('prova: guarda, aparece na lista com texto pronto e entra no plano como "você informou"', async () => {
+    const t = makeApp();
+    const { agent, subjects } = await student(t);
+    const ia = subjects.find((s) => s.name === 'Inteligência Artificial')!;
+    expect((await agent.get(ADJ)).body).toEqual({ items: [] });
+
+    const res = await agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'prova', subjectId: ia.id, date: '2026-10-30', title: 'Prova 1' });
+    expect(res.status).toBe(201);
+    const item = planAdjustmentItemSchema.parse(res.body);
+    expect(item).toMatchObject({ label: 'Prova: Prova 1 (Inteligência Artificial), sexta 30/10', endsOn: '2026-10-30', source: 'aluno' });
+    expect(planAdjustmentListSchema.parse((await agent.get(`${ADJ}?today=${TODAY}`)).body).items).toEqual([item]);
+
+    const plan = await planOf(agent);
+    const sessions = allItems(plan).filter((i) => i.title.endsWith('— Prova 1'));
+    expect(sessions.map((i) => i.title.split(' — ')[0])).toEqual(['Primeira rodada de questões', 'Simulado com tempo', 'Refazer os erros']);
+    expect(sessions.every((i) => /você informou/.test(i.reason) && !/% da média/.test(i.reason))).toBe(true);
+    expect(plan.priorities.find((p) => p.subjectId === ia.id)!.reasons.join(' ')).toContain('Prova 1 em 30/10 (você informou)');
+  });
+
+  it('trabalho pronto tira as etapas do plano; tempo e foco também mudam o plano', async () => {
+    const t = makeApp();
+    const { agent, subjects } = await student(t);
+    const g2 = (await agent.get('/api/assignments')).body.items.find((a: { title: string }) => a.title === 'Projeto G2');
+    const mov = subjects.find((s) => s.name === 'Desenvolvimento Móvel')!;
+    const ia = subjects.find((s) => s.name === 'Inteligência Artificial')!;
+    const before = await planOf(agent);
+    expect(allItems(before).some((i) => i.assignmentId === g2.id)).toBe(true);
+
+    const ready = await agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'trabalho_pronto', assignmentId: g2.id });
+    expect(ready.status).toBe(201);
+    expect(ready.body.endsOn).toBe('2026-10-30'); // prazo 23/10 + 7 dias
+    expect(ready.body.label).toBe('Trabalho pronto: Projeto G2 (Desenvolvimento Móvel)');
+    expect(allItems(await planOf(agent)).some((i) => i.assignmentId === g2.id)).toBe(false);
+
+    await agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'foco', subjectId: ia.id, until: '2026-10-27' });
+    const focus = (await planOf(agent)).priorities.find((p) => p.subjectId === ia.id)!;
+    expect(focus.reasons).toContain('Você pediu foco até 27/10');
+    expect(mov.id).not.toBe(ia.id);
+
+    await agent.put('/api/study-profile').send(answers({ weeklyHours: 10 }));
+    const normal = await planOf(agent);
+    await agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'tempo', weeklyMinutes: 180, from: '2026-10-23', until: '2026-10-29' });
+    const tight = await planOf(agent);
+    const sum = (p: typeof normal) => p.days.reduce((n, d) => n + d.capacityMinutes, 0);
+    expect(sum(tight)).toBeLessThan(sum(normal));
+    expect(sum(tight)).toBeLessThanOrEqual(180);
+    expect((await agent.get(`${ADJ}?today=${TODAY}`)).body.items.map((i: { adjustment: { kind: string } }) => i.adjustment.kind)).toEqual([
+      'trabalho_pronto', 'foco', 'tempo',
+    ]);
+  });
+
+  it('recusa o que o motor não aceita, com o motivo em português (422)', async () => {
+    const t = makeApp();
+    const { agent, subjects } = await student(t);
+    const ia = subjects[0]!.id;
+    const post = (body: object) => agent.post(`${ADJ}?today=${TODAY}`).send(body);
+    const reason = async (body: object) => {
+      const r = await post(body);
+      expect(r.status).toBe(422);
+      return r.body.error.message as string;
+    };
+    expect(await reason({ kind: 'prova', subjectId: 999_999, date: '2026-10-30', title: 'P1' })).toBe('Não achei essa disciplina entre as suas.');
+    expect(await reason({ kind: 'prova', subjectId: ia, date: '2026-10-22', title: 'P1' })).toBe('A data da prova já passou.');
+    expect(await reason({ kind: 'prova', subjectId: ia, date: '2026-12-31', title: 'P1' })).toMatch(/próximos 60 dias/);
+    expect(await reason({ kind: 'prova', subjectId: ia, date: '2026-02-31', title: 'P1' })).toBe('A data da prova não existe.');
+    expect(await reason({ kind: 'tempo', weeklyMinutes: 120, from: '2026-10-23', until: '2026-12-01' })).toMatch(/até 14 dias/);
+    expect(await reason({ kind: 'tempo', weeklyMinutes: 120, from: '2026-10-28', until: '2026-10-25' })).toBe('O período não é válido.');
+    expect(await reason({ kind: 'foco', subjectId: ia, until: '2026-12-01' })).toMatch(/até 14 dias/);
+    expect(await reason({ kind: 'trabalho_pronto', assignmentId: 999_999 })).toBe('Não achei esse trabalho entre os seus.');
+    expect(await reason({ kind: 'prova', subjectId: ia, date: '2026-10-30', title: '   ' })).toBe('Dê um nome à prova.');
+    // tipos fora da lista fechada: não existe ajuste de nota, peso ou prazo
+    expect((await post({ kind: 'nota', assignmentId: 1, grade: 10 })).status).toBe(422);
+    expect((await post({ kind: 'prazo', assignmentId: 1, date: '2026-12-01' })).status).toBe(422);
+    expect((await agent.get(ADJ)).body.items).toEqual([]);
+  });
+
+  it('um aluno não usa disciplina nem trabalho de outro, não vê nem apaga os ajustes dele', async () => {
+    const t = makeApp();
+    const a = await student(t);
+    const b = await student(t);
+    const aSubject = a.subjects[0]!.id;
+    const aWork = (await a.agent.get('/api/assignments')).body.items[0];
+    // as disciplinas do B têm outros ids: os do A não existem para ele
+    expect(b.subjects.map((s) => s.id)).not.toContain(aSubject);
+    expect((await b.agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'foco', subjectId: aSubject, until: '2026-10-27' })).status).toBe(422);
+    expect((await b.agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'trabalho_pronto', assignmentId: aWork.id })).status).toBe(422);
+
+    const mine = (await a.agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'foco', subjectId: aSubject, until: '2026-10-27' })).body;
+    expect((await b.agent.get(`${ADJ}?today=${TODAY}`)).body.items).toEqual([]);
+    expect((await b.agent.delete(`${ADJ}/${mine.id}`)).status).toBe(404);
+    expect((await a.agent.get(`${ADJ}?today=${TODAY}`)).body.items).toHaveLength(1);
+    expect((await a.agent.delete(`${ADJ}/${mine.id}`)).status).toBe(204);
+    expect((await a.agent.get(`${ADJ}?today=${TODAY}`)).body.items).toEqual([]);
+    expect((await a.agent.delete(`${ADJ}/${mine.id}`)).status).toBe(404);
+  });
+
+  it('remover o ajuste devolve o plano ao que era', async () => {
+    const t = makeApp();
+    const { agent, subjects } = await student(t);
+    const before = await planOf(agent);
+    const { body } = await agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'foco', subjectId: subjects[0]!.id, until: '2026-10-27' });
+    expect(await planOf(agent)).not.toEqual(before);
+    await agent.delete(`${ADJ}/${body.id}`);
+    expect(await planOf(agent)).toEqual(before);
+  });
+
+  it('pedir o mesmo ajuste duas vezes não duplica (200 com o que já existe)', async () => {
+    const t = makeApp();
+    const { agent, subjects } = await student(t);
+    const body = { kind: 'foco', subjectId: subjects[0]!.id, until: '2026-10-27' };
+    const first = await agent.post(`${ADJ}?today=${TODAY}`).send(body);
+    const again = await agent.post(`${ADJ}?today=${TODAY}`).send(body);
+    expect([first.status, again.status]).toEqual([201, 200]);
+    expect(again.body.id).toBe(first.body.id);
+    expect((await agent.get(`${ADJ}?today=${TODAY}`)).body.items).toHaveLength(1);
+  });
+
+  it('o ajuste vale só até o fim do período; vencido, some da lista e do plano', async () => {
+    const t = makeApp();
+    const { agent, subjects } = await student(t);
+    const ia = subjects.find((s) => s.name === 'Inteligência Artificial')!.id;
+    await agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'prova', subjectId: ia, date: '2026-10-26', title: 'Prova 1' });
+    await agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'foco', subjectId: ia, until: '2026-10-27' });
+    const dated = (d: string) => agent.get(`${ADJ}?today=${d}`).then((r) => r.body.items.map((i: { adjustment: { kind: string } }) => i.adjustment.kind));
+    expect(await dated('2026-10-26')).toEqual(['prova', 'foco']);
+    expect(await dated('2026-10-27')).toEqual(['foco']);
+    expect(await dated('2026-10-28')).toEqual([]);
+    const late = await planOf(agent, '2026-10-28');
+    expect(late.priorities.flatMap((p) => p.reasons).join(' ')).not.toMatch(/você informou|pediu foco/);
+  });
+
+  it('o trabalho que o LEX passa a mostrar como entregue faz o ajuste "pronto" sair sozinho', async () => {
+    const t = makeApp();
+    const { agent } = await student(t);
+    const g2 = (await agent.get('/api/assignments')).body.items.find((a: { title: string }) => a.title === 'Projeto G2');
+    await agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'trabalho_pronto', assignmentId: g2.id });
+    expect((await agent.get(`${ADJ}?today=${TODAY}`)).body.items).toHaveLength(1);
+    t.db.prepare("update assignments set status = 'entregue' where id = ?").run(g2.id);
+    expect((await agent.get(`${ADJ}?today=${TODAY}`)).body.items).toEqual([]);
+  });
+
+  it('limita a 20 ajustes valendo', async () => {
+    const t = makeApp();
+    const { agent, subjects } = await student(t);
+    for (let i = 0; i < 20; i++) {
+      const r = await agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'prova', subjectId: subjects[0]!.id, date: '2026-11-0' + (1 + (i % 9)), title: `Prova ${i}` });
+      expect(r.status).toBe(201);
+    }
+    const extra = await agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'prova', subjectId: subjects[0]!.id, date: '2026-11-20', title: 'Mais uma' });
+    expect(extra.status).toBe(422);
+    expect(extra.body.error.message).toMatch(/20 ajustes/);
+  });
+
+  it('apagar o aluno apaga os ajustes (cascata) e a data inválida é recusada', async () => {
+    const t = makeApp();
+    const { agent, user, subjects } = await student(t);
+    await agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'foco', subjectId: subjects[0]!.id, until: '2026-10-27' });
+    expect((await agent.get(`${ADJ}?today=2026-02-31`)).status).toBe(422);
+    t.db.prepare('delete from users where id = ?').run(user.id);
+    expect((t.db.prepare('select count(*) n from plan_adjustments').get() as { n: number }).n).toBe(0);
+  });
+
+  it('os ajustes valem também para "levar para as metas" e para o Tutor', async () => {
+    const llm = new RecordingLlm();
+    const t = makeApp({ llm });
+    const { agent, subjects } = await student(t);
+    await agent.put('/api/study-profile').send(answers());
+    const ia = subjects.find((s) => s.name === 'Inteligência Artificial')!.id;
+    await agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'prova', subjectId: ia, date: '2026-10-27', title: 'Prova 1' });
+    const applied = (await agent.post('/api/study-plan/apply').send({ today: TODAY, date: '2026-10-26' })).body;
+    expect(applied.created).toBeGreaterThan(0);
+    const goals = (await agent.get('/api/goals?date=2026-10-26')).body.items as { description: string }[];
+    expect(goals.some((g) => g.description.includes('Prova 1'))).toBe(true);
+
+    // o Tutor recebe o mesmo plano que o aluno vê (com as sessões da prova)
+    const thread = (await agent.post('/api/chats').send({})).body;
+    await agent.post(`/api/chats/${thread.id}/messages`).send({ content: 'por onde começo?', today: TODAY }).buffer(true).parse(sseParser);
+    expect(llm.requests[0]!.system).toMatch(/Simulado com tempo — Prova 1/);
+  });
+});
+
+describe('peso informado (PATCH /assignments/:id)', () => {
+  it('marca o peso como informado só quando o aluno o muda, mesmo que seja o valor padrão', async () => {
+    const t = makeApp();
+    const { agent } = await student(t);
+    const g2 = (await agent.get('/api/assignments')).body.items[0];
+    const informed = () => (t.db.prepare('select weight_informed w from assignments where id = ?').get(g2.id) as { w: number }).w;
+    expect(informed()).toBe(0);
+    await agent.patch(`/api/assignments/${g2.id}`).send({ weight: 1 });
+    expect(informed()).toBe(1);
+    // sincronizar de novo com a faculdade não desfaz o que o aluno informou
+    t.clock.advance(60 * 60_000);
+    await agent.post('/api/sync');
+    await t.services.waitForSyncs();
+    expect(informed()).toBe(1);
   });
 });
 

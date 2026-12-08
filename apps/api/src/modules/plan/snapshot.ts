@@ -27,6 +27,11 @@ export interface SituationAssignment {
   grade: number | null;
   /** Peso do trabalho na média da disciplina, em % (0–100). */
   share: number;
+  /**
+   * `true` quando o aluno ainda não informou nenhum peso na disciplina. O `share` continua valendo para as contas
+   * (todos iguais), mas o plano não diz ao aluno quanto o trabalho vale na média.
+   */
+  defaultWeight?: boolean;
 }
 
 export interface SituationLesson {
@@ -75,9 +80,9 @@ export function loadStudentSituation(db: Db, userId: number, today: string): Stu
      where s.user_id = ? order by t.subject_id, t.position, t.id`,
     userId,
   );
-  const assignments = all<{ id: number; subject_id: number; title: string; due_date: string; status: SituationAssignment['status']; grade: number | null; weight: number }>(
+  const assignments = all<{ id: number; subject_id: number; title: string; due_date: string; status: SituationAssignment['status']; grade: number | null; weight: number; weight_informed: number }>(
     db,
-    'select id, subject_id, title, due_date, status, grade, weight from assignments where user_id = ? order by due_date, id',
+    'select id, subject_id, title, due_date, status, grade, weight, weight_informed from assignments where user_id = ? order by due_date, id',
     userId,
   );
   const lessons = all<{ subject_id: number; date: string; topic: string | null }>(
@@ -110,6 +115,7 @@ export function loadStudentSituation(db: Db, userId: number, today: string): Stu
   const shareOf = new Map<number, number>();
   for (const p of projections.values()) for (const i of p.items) shareOf.set(i.id, i.share);
   const minutesOf = new Map(minutes.map((m) => [m.subject_id, m.minutes]));
+  const weighted = new Set(assignments.filter((a) => a.weight_informed === 1).map((a) => a.subject_id));
 
   return {
     today,
@@ -139,6 +145,7 @@ export function loadStudentSituation(db: Db, userId: number, today: string): Stu
       status: a.status,
       grade: a.grade,
       share: shareOf.get(a.id) ?? 0,
+      defaultWeight: !weighted.has(a.subject_id),
     })),
     lessons: lessons.map((l) => ({ subjectId: l.subject_id, date: l.date, topic: l.topic })),
   };

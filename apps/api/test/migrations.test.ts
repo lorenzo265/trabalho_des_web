@@ -101,4 +101,19 @@ describe('migrar sem perder dados', () => {
     openDb(join(tmpDir(), 'novo.db')).close(); // banco novo: nada a guardar
     expect(readdirSync(tmpDir()).filter((f) => f.includes('.antes-da-v'))).toEqual([`edumind.db.antes-da-v${MIGRATIONS.length}`]);
   });
+
+  it('migração 8: trabalhos que já tinham peso diferente de 1 contam como "peso informado"; os demais não', () => {
+    const db = new Database(':memory:');
+    migrate(db, MIGRATIONS.slice(0, 7));
+    db.exec(`insert into users (email, name, password_hash, created_at) values ('a@b.c', 'A', 'x', '2026-01-01');
+      insert into subjects (user_id, name, color, created_at) values (1, 'Física', '#2563EB', '2026-01-01');
+      insert into assignments (user_id, subject_id, external_id, title, due_date, updated_at, weight) values
+        (1, 1, 'e1', 'Lista 1', '2026-12-10', 'x', 1), (1, 1, 'e2', 'Lista 2', '2026-12-11', 'x', 2.5);`);
+    migrate(db);
+    expect(db.prepare('select title, weight_informed w from assignments order by id').all()).toEqual([
+      { title: 'Lista 1', w: 0 },
+      { title: 'Lista 2', w: 1 },
+    ]);
+    expect(count(db, 'plan_adjustments')).toBe(0);
+  });
 });

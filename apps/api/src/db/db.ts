@@ -9,7 +9,7 @@ export type Db = Database.Database;
  * arquivo é a posição, e arquivo que já chegou na main não muda de nome, conteúdo nem lugar (test/migrations.test.ts confere
  * o que dá para conferir sem o histórico).
  */
-export const MIGRATIONS: readonly string[] = ['schema.sql', '002-change-events.sql', '003-grades.sql', '004-lex-sessions.sql', '005-google.sql', '006-materials.sql', '007-study-profile.sql'];
+export const MIGRATIONS: readonly string[] = ['schema.sql', '002-change-events.sql', '003-grades.sql', '004-lex-sessions.sql', '005-google.sql', '006-materials.sql', '007-study-profile.sql', '008-plan-adjustments.sql'];
 
 /**
  * Aplica as migrações pendentes, cada uma na sua transação. Idempotente.
