@@ -11,6 +11,7 @@ const base = (over: Partial<StudyData> = {}): StudyData => ({
   topics: [],
   lessons: [],
   assignments: [],
+  staleAssignments: 0,
   openTopicsBySubject: [],
   ...over,
 });
@@ -70,6 +71,14 @@ describe('renderStudyContext (puro)', () => {
   ])('rótulo do prazo %s → %s', (dueDate, label) => {
     const text = renderStudyContext(base({ assignments: [{ title: 'T', dueDate, status: 'pendente', grade: null }] }))!;
     expect(text).toContain(`(${label}), pendente`);
+  });
+
+  it('só a contagem dos trabalhos antigos vai ao Tutor, sem títulos', () => {
+    const one = renderStudyContext(base({ staleAssignments: 1, topics: [{ title: 'Joins', status: 'pendente', dueDate: null }] }))!;
+    expect(one).toContain('1 trabalho antigo ainda consta como pendente');
+    const many = renderStudyContext(base({ staleAssignments: 3, topics: [{ title: 'Joins', status: 'pendente', dueDate: null }] }))!;
+    expect(many).toContain('3 trabalhos antigos ainda constam como pendentes');
+    expect(renderStudyContext(base({ topics: [{ title: 'Joins', status: 'pendente', dueDate: null }] }))).not.toContain('antigos');
   });
 
   it('na conversa geral, prefixa cada item com a disciplina e resume os tópicos em aberto', () => {
@@ -187,7 +196,7 @@ describe('loadStudyData', () => {
     await b.agent.post(`/api/subjects/${b.subject.id}/topics`).send({ title: 'SEGREDO DO OUTRO ALUNO' });
     for (const id of [b.subject.id, 99999]) {
       const d = loadStudyData(t.db, a.user.id, id, '2026-11-06');
-      expect(d).toEqual({ today: '2026-11-06', subject: null, topics: [], lessons: [], assignments: [], openTopicsBySubject: [] });
+      expect(d).toEqual({ today: '2026-11-06', subject: null, topics: [], lessons: [], assignments: [], staleAssignments: 0, openTopicsBySubject: [] });
       expect(renderStudyContext(d)).toBeNull();
     }
   });

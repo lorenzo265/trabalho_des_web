@@ -30,7 +30,7 @@ export const HELP: Record<string, HelpContent> = {
     title: 'Como usar o Início',
     tips: [
       'Os cartões coloridos mostram o quanto você já concluiu de cada disciplina.',
-      'Em "Lembretes" aparecem os trabalhos que vencem em até 3 dias (ou venceram há pouco). Toque no X para dispensar.',
+      'Em "Lembretes" aparecem os trabalhos que vencem em até 3 dias (ou venceram há até 7 dias). Toque no X para dispensar. Trabalhos pendentes mais antigos ficam só na tela Aulas.',
       'Em "Metas de hoje", marque a caixinha quando terminar cada tarefa.',
       'Toque em "Tutor IA" para tirar uma dúvida a qualquer momento.',
     ],
@@ -82,8 +82,8 @@ export const HELP: Record<string, HelpContent> = {
     title: 'Como usar o Progresso',
     tips: [
       'Inicie o cronômetro quando começar a estudar e pare ao terminar: o tempo vai para o gráfico.',
-      'Esqueceu de cronometrar? Use "Registrar manualmente".',
-      'Toque no lápis para mudar a sua meta semanal de estudo.',
+      'Esqueceu de cronometrar? Use "Registrar manualmente". Se o cronômetro ficar ligado por mais de 12 horas, o app abre esse registro com 12 horas para você corrigir.',
+      'Toque no lápis para mudar a sua meta semanal de estudo (de 30 minutos até 100 horas).',
     ],
   },
   profile: {

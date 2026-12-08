@@ -182,7 +182,7 @@ paginadas: `{ "items": [...], "total": n }`. Rotas marcadas 🔒 exigem sessão;
 | Acessos | `POST /api/auth/register` | `RegisterInput` → 201 `AuthResponse` + cookie |
 | Acessos | `POST /api/auth/login` | `LoginInput` → `AuthResponse` + cookie (401 genérico se errar; 403 `account_disabled`; 429 limite) |
 | Acessos | 🔒 `POST /api/auth/logout` | 204; encerra a sessão e fecha o log (`logout_at`) |
-| Acessos | 🔒 `GET /api/me` · `PATCH /api/me` | `AuthResponse` · `ProfilePatch` → `AuthResponse` |
+| Acessos | 🔒 `GET /api/me` · `PATCH /api/me` | `AuthResponse` · `ProfilePatch` → `AuthResponse` (meta semanal de `LIMITS.weeklyGoalMinutesMin` a `Max` = 30 min a 100 h) |
 | Acessos | 🔒 `GET /api/me/access-log?limit&offset` | `Page<AccessLogEntry>` (acessos do próprio usuário) |
 | Acessos | 🔒 `GET /api/me/sessions` · `DELETE /api/me/sessions/:id` | `List<DeviceSession>` · 204 (desconecta outro dispositivo) |
 | Acessos | 🛡️ `GET /api/admin/overview` | `AdminOverview` |
@@ -193,7 +193,7 @@ paginadas: `{ "items": [...], "total": n }`. Rotas marcadas 🔒 exigem sessão;
 | Núcleo | 🔒 `GET/POST /api/subjects` · `GET/PATCH/DELETE /api/subjects/:id` | `List<Subject>` · `SubjectInput` → 201 `Subject` (409 nome repetido) · … |
 | Núcleo | 🔒 `GET/POST /api/subjects/:id/topics` · `PATCH/DELETE /api/topics/:id` | `List<Topic>` · `TopicInput` → 201 · `TopicPatch` → `Topic` · 204 |
 | Núcleo | 🔒 `GET /api/goals?date=` · `POST /api/goals` · `PATCH/DELETE /api/goals/:id` | `List<Goal>` · `GoalInput` → 201 · `GoalPatch` → `Goal` · 204 |
-| Núcleo | 🔒 `POST /api/study-sessions` | `StudySessionInput` → 201 `StudySession` |
+| Núcleo | 🔒 `POST /api/study-sessions` | `StudySessionInput` → 201 `StudySession` (1 a `LIMITS.studyMinutesMax` = 720 min; o cronômetro que passa disso abre o registro manual já com 720) |
 | Núcleo | 🔒 `GET /api/stats/week?weekStart=&today=` | `WeekStats` |
 | Núcleo | 🔒 `GET /api/chats?subjectId=` · `POST /api/chats` · `GET /api/chats/:id/messages` · `DELETE /api/chats/:id` | `List<Thread>` · `ThreadInput` → 201 `Thread` · `ThreadWithMessages` · 204 |
 | Núcleo | 🔒 `POST /api/chats/:id/messages` | `MessageInput` (`content`, `today?` AAAA-MM-DD local) → **SSE** (contrato em `contracts/src/chat.ts`). O prompt inclui um bloco `<dados_do_aluno>` com tópicos pendentes, próximas aulas e prazos e, se houver diagnóstico, o modelo de estudo e o plano de hoje (limites e `clean()` contra injeção de prompt) |

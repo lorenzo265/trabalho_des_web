@@ -1,6 +1,6 @@
-import type { GradeItem } from '@edumind/contracts';
+import { GRADE_MAX, WEIGHT_MAX, type GradeItem } from '@edumind/contracts';
 import { Calculator, ClipboardList } from 'lucide-react';
-import { diffDays, formatDayMonth, relativeDay, todayLocal } from '../lib/dates';
+import { assignmentDue, formatDayMonth } from '../lib/dates';
 import { describeProjection, fmtNum } from '../lib/grades';
 import { useGrades, useSetAssignmentWeight, useSubjectMutations } from '../lib/queries';
 import { Empty, ErrorState, SkeletonList } from './ui/bits';
@@ -12,7 +12,7 @@ const STATUS_LABEL: Record<GradeItem['status'], string> = { pendente: 'Pendente'
 function GradeRow({ item, subjectColor }: { item: GradeItem; subjectColor: string }) {
   const setWeight = useSetAssignmentWeight();
   const toast = useToast();
-  const overdue = item.status === 'pendente' && diffDays(todayLocal(), item.dueDate) < 0;
+  const { text: dueText, overdue } = assignmentDue(item.status, item.dueDate);
   return (
     <li className="item">
       <span className="item-bar" style={{ background: subjectColor }} aria-hidden />
@@ -20,7 +20,7 @@ function GradeRow({ item, subjectColor }: { item: GradeItem; subjectColor: strin
         <div style={{ fontWeight: 700 }}>{item.title}</div>
         <div className="row-wrap small muted" style={{ marginTop: 2 }}>
           <span>
-            {formatDayMonth(item.dueDate)} · {relativeDay(item.dueDate)}
+            {formatDayMonth(item.dueDate)} · {dueText}
           </span>
           <span className={`badge ${overdue ? 'badge-danger' : item.status === 'pendente' ? 'badge-warning' : 'badge-success'}`}>
             {overdue ? 'Em atraso' : STATUS_LABEL[item.status]}
@@ -35,9 +35,9 @@ function GradeRow({ item, subjectColor }: { item: GradeItem; subjectColor: strin
           value={item.weight}
           min={0}
           minExclusive
-          max={100}
+          max={WEIGHT_MAX}
           width={64}
-          invalidMessage="O peso precisa ser maior que 0 e no máximo 100."
+          invalidMessage={`O peso precisa ser maior que 0 e no máximo ${WEIGHT_MAX}.`}
           onInvalid={(m) => toast.show(m, 'error')}
           onCommit={(weight) => setWeight.mutate({ id: item.id, weight }, { onError: (e) => toast.error(e) })}
         />
@@ -83,8 +83,8 @@ export function GradesPanel({ subjectId, subjectColor }: { subjectId: number; su
             label="Média desejada"
             value={p.target}
             min={0}
-            max={10}
-            invalidMessage="A média desejada vai de 0 a 10."
+            max={GRADE_MAX}
+            invalidMessage={`A média desejada vai de 0 a ${GRADE_MAX}.`}
             onInvalid={(m) => toast.show(m, 'error')}
             onCommit={(targetAverage) => update.mutate({ id: subjectId, patch: { targetAverage } }, { onError: (e) => toast.error(e) })}
           />

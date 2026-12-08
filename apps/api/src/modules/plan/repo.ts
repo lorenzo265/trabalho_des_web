@@ -1,4 +1,4 @@
-import { studyAnswersSchema, type StudyAnswers, type StudyPlan, type StudyProfile } from '@edumind/contracts';
+import { LIMITS, studyAnswersSchema, type StudyAnswers, type StudyPlan, type StudyProfile } from '@edumind/contracts';
 import { one, run, type Db } from '../../db/db';
 import type { StudyPlanContext } from '../chat/study-context';
 import { activeAdjustments } from './adjustments';
@@ -36,7 +36,7 @@ export function saveStudyProfile(db: Db, userId: number, answers: StudyAnswers, 
       userId, JSON.stringify(answers), now, now,
     );
     // A meta semanal do app passa a ser o tempo que o aluno disse ter no diagnóstico.
-    const minutes = Math.max(30, Math.min(7 * 24 * 60, answers.weeklyHours * 60));
+    const minutes = Math.max(LIMITS.weeklyGoalMinutesMin, Math.min(LIMITS.weeklyGoalMinutesMax, answers.weeklyHours * 60));
     run(db, 'update users set weekly_goal_minutes = ? where id = ?', minutes, userId);
   })();
 }

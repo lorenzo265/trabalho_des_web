@@ -12,3 +12,4 @@ export * from './lex';
 export * from './admin';
 export * from './materials';
 export * from './plan';
+export * from './deadlines';

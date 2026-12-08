@@ -1,3 +1,4 @@
+import { LIMITS, studySessionInputSchema } from '@edumind/contracts';
 import { ChartColumn, Clock, Pencil, Play, Plus, Square } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -18,6 +19,12 @@ interface TimerState {
   subjectId: number;
   startedAt: string;
 }
+/** Valores que o "Registrar manualmente" abre já preenchidos (cronômetro que passou do limite). */
+interface ManualPrefill {
+  subjectId: number;
+  day: string;
+  minutes: number;
+}
 
 function readTimer(): TimerState | null {
   try {
@@ -37,6 +44,7 @@ function StudyTimer() {
   const [subjectId, setSubjectId] = useState<number>(Number(search.get('subject')) || 0);
   const [now, setNow] = useState(() => Date.now());
   const [manual, setManual] = useState(false);
+  const [prefill, setPrefill] = useState<ManualPrefill | null>(null);
 
   const list = subjects.data ?? [];
   useEffect(() => {
@@ -63,6 +71,16 @@ function StudyTimer() {
   async function stop() {
     if (!timer) return;
     const minutes = Math.max(1, Math.round((Date.now() - new Date(timer.startedAt).getTime()) / 60000));
+    if (minutes > LIMITS.studyMinutesMax) {
+      // Cronômetro esquecido ligado: a API só aceita até 12 h por sessão. Em vez de falhar e deixar o tempo preso no
+      // aparelho, abre o registro manual com o limite, para o aluno corrigir o tempo.
+      const day = toLocalDate(new Date(timer.startedAt));
+      storage.remove(TIMER_KEY);
+      setTimer(null);
+      setPrefill({ subjectId: timer.subjectId, day, minutes: LIMITS.studyMinutesMax });
+      setManual(true);
+      return;
+    }
     try {
       await log.mutateAsync({ subjectId: timer.subjectId, startedAt: timer.startedAt, day: toLocalDate(new Date(timer.startedAt)), minutes });
       toast.show(`Sessão registrada: ${formatMinutes(minutes)}.`);
@@ -82,7 +100,7 @@ function StudyTimer() {
     <section className="card" aria-labelledby="h-timer">
       <div className="card-title">
         <h2 id="h-timer">Sessão de estudo</h2>
-        <button className="btn btn-ghost btn-sm" onClick={() => setManual(true)} disabled={list.length === 0}>
+        <button className="btn btn-ghost btn-sm" onClick={() => { setPrefill(null); setManual(true); }} disabled={list.length === 0}>
           <Plus size={16} /> Registrar manualmente
         </button>
       </div>
@@ -125,28 +143,30 @@ function StudyTimer() {
           </div>
         </div>
       )}
-      {manual && <ManualSession onClose={() => setManual(false)} defaultSubject={subjectId || list[0]?.id || 0} />}
+      {manual && <ManualSession onClose={() => setManual(false)} defaultSubject={prefill?.subjectId ?? (subjectId || list[0]?.id || 0)} prefill={prefill} />}
     </section>
   );
 }
 
-function ManualSession({ onClose, defaultSubject }: { onClose: () => void; defaultSubject: number }) {
+function ManualSession({ onClose, defaultSubject, prefill }: { onClose: () => void; defaultSubject: number; prefill: ManualPrefill | null }) {
   const subjects = useSubjects();
   const log = useLogStudySession();
   const toast = useToast();
   const [subjectId, setSubjectId] = useState(defaultSubject);
-  const [minutes, setMinutes] = useState('30');
-  const [day, setDay] = useState(todayLocal());
+  const [minutes, setMinutes] = useState(prefill ? String(prefill.minutes) : '30');
+  const [day, setDay] = useState(prefill?.day ?? todayLocal());
   const [error, setError] = useState<string | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     const m = Number(minutes);
-    if (!Number.isInteger(m) || m < 1 || m > 720) return setError('Informe os minutos (1 a 720).');
+    if (!Number.isInteger(m) || m < 1 || m > LIMITS.studyMinutesMax) return setError(`Informe os minutos (1 a ${LIMITS.studyMinutesMax}).`);
     setError(null);
     try {
       const startedAt = new Date(`${day}T12:00:00`).toISOString();
-      await log.mutateAsync({ subjectId, startedAt, day, minutes: m });
+      const input = studySessionInputSchema.safeParse({ subjectId, startedAt, day, minutes: m });
+      if (!input.success) return setError(input.error.issues[0]?.message ?? 'Confira os dados da sessão.');
+      await log.mutateAsync(input.data);
       toast.show(`Sessão registrada: ${formatMinutes(m)}.`);
       onClose();
     } catch (err) {
@@ -169,6 +189,11 @@ function ManualSession({ onClose, defaultSubject }: { onClose: () => void; defau
         </>
       }
     >
+      {prefill && (
+        <p className="small" role="status">
+          O cronômetro ficou ligado por mais de {LIMITS.studyMinutesMax / 60} horas, e uma sessão pode ter no máximo isso. Ajuste os minutos para o tempo que você realmente estudou e salve.
+        </p>
+      )}
       <form id="manual-form" className="form-grid" onSubmit={submit} noValidate>
         <Field label="Disciplina" htmlFor="ms-subject">
           <select id="ms-subject" className="select" value={subjectId} onChange={(e) => setSubjectId(Number(e.target.value))}>
@@ -190,6 +215,8 @@ function ManualSession({ onClose, defaultSubject }: { onClose: () => void; defau
   );
 }
 
+const fmtHours = (minutes: number) => String(minutes / 60).replace('.', ',');
+
 function GoalModal({ current, onClose }: { current: number; onClose: () => void }) {
   const update = useUpdateProfile();
   const toast = useToast();
@@ -199,9 +226,12 @@ function GoalModal({ current, onClose }: { current: number; onClose: () => void 
   async function submit(e: FormEvent) {
     e.preventDefault();
     const h = Number(hours.replace(',', '.'));
-    if (!Number.isFinite(h) || h < 0.5 || h > 100) return setError('Informe entre 0,5 e 100 horas por semana.');
+    const goalMinutes = Math.round(h * 60);
+    if (!Number.isFinite(h) || goalMinutes < LIMITS.weeklyGoalMinutesMin || goalMinutes > LIMITS.weeklyGoalMinutesMax) {
+      return setError(`Informe entre ${fmtHours(LIMITS.weeklyGoalMinutesMin)} e ${fmtHours(LIMITS.weeklyGoalMinutesMax)} horas por semana.`);
+    }
     try {
-      await update.mutateAsync({ weeklyGoalMinutes: Math.round(h * 60) });
+      await update.mutateAsync({ weeklyGoalMinutes: goalMinutes });
       toast.show('Meta semanal atualizada.');
       onClose();
     } catch (err) {

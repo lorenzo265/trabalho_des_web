@@ -49,14 +49,5 @@ export const weekdayName = (date: string): string => WEEKDAYS_PT[parse(date).get
 /** Dia da semana de `date` (0 = domingo … 6 = sábado). */
 export const weekdayOf = (date: string): number => parse(date).getUTCDay();
 
-/** Prazo relativo em português: "hoje", "amanhã", "em 3 dias", "venceu ontem", "venceu há 2 dias". */
-export function dueLabel(dueDate: string, today: string): string {
-  const n = diffDays(today, dueDate);
-  if (n === 0) return 'hoje';
-  if (n === 1) return 'amanhã';
-  if (n > 1) return `em ${n} dias`;
-  return n === -1 ? 'venceu ontem' : `venceu há ${-n} dias`;
-}
-
 /** "2026-10-23" → "23/10". */
 export const dayMonth = (date: string): string => `${date.slice(8, 10)}/${date.slice(5, 7)}`;

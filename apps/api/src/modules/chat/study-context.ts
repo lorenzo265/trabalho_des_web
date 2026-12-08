@@ -1,5 +1,6 @@
+import { describeDeadline, openDeadlines } from '@edumind/contracts';
 import { all, one, type Db } from '../../db/db';
-import { dueLabel, weekdayName } from '../../lib/dates';
+import { weekdayName } from '../../lib/dates';
 
 /**
  * Contexto de estudo que o Professor Tutor recebe junto do prompt: tópicos pendentes, próximas aulas
@@ -36,6 +37,8 @@ export interface StudyData {
   topics: StudyTopic[];
   lessons: StudyLesson[];
   assignments: StudyAssignment[];
+  /** Pendentes que venceram há mais de 7 dias (regra de `packages/contracts`): só a contagem, sem os títulos. */
+  staleAssignments: number;
   /** Só na visão geral: tópicos em aberto por disciplina. */
   openTopicsBySubject: { name: string; open: number }[];
   /** Diagnóstico e plano de hoje; ausente quando o aluno ainda não fez o diagnóstico. */
@@ -102,18 +105,24 @@ export function loadStudyData(db: Db, userId: number, subjectId: number | null, 
      order by x.date, x.start_time, x.id limit ?`,
     ...params(userId, today), MAX_LESSONS,
   );
-  const pending = all<{ subject_name: string; title: string; due_date: string; status: 'pendente'; grade: number | null }>(
+  // Quais prazos importam hoje é regra de `packages/contracts` (a mesma dos lembretes, do painel e do plano):
+  // trabalho "Em atraso" do LEX que venceu há meses não pode tomar o lugar do que vence amanhã.
+  const allPending = all<{ subject_name: string; title: string; dueDate: string; status: 'pendente'; grade: number | null }>(
     db,
-    `select s.name as subject_name, x.title, x.due_date, x.status, x.grade
+    `select s.name as subject_name, x.title, x.due_date as dueDate, x.status, x.grade
      from assignments x join subjects s on s.id = x.subject_id
      where x.user_id = ? and x.status = 'pendente' ${subjectFilter}
-     order by x.due_date, x.id limit ?`,
-    ...params(userId), MAX_PENDING_ASSIGNMENTS,
+     order by x.due_date, x.id`,
+    ...params(userId),
   );
+  const open = openDeadlines(allPending, today);
+  const pending = open.slice(0, MAX_PENDING_ASSIGNMENTS);
+  // Os antigos não entram na lista, só a contagem: o Tutor pode sugerir marcá-los como entregues.
+  const staleAssignments = allPending.length - open.length;
   const graded = scoped
-    ? all<{ subject_name: string; title: string; due_date: string; status: 'corrigido'; grade: number | null }>(
+    ? all<{ subject_name: string; title: string; dueDate: string; status: 'corrigido'; grade: number | null }>(
         db,
-        `select s.name as subject_name, x.title, x.due_date, x.status, x.grade
+        `select s.name as subject_name, x.title, x.due_date as dueDate, x.status, x.grade
          from assignments x join subjects s on s.id = x.subject_id
          where x.user_id = ? and x.status = 'corrigido' and x.grade is not null ${subjectFilter}
          order by x.due_date desc, x.id desc limit ?`,
@@ -143,7 +152,8 @@ export function loadStudyData(db: Db, userId: number, subjectId: number | null, 
     subject: sub && counts ? { name: sub.name, topicTotal: counts.total, topicDone: counts.done } : null,
     topics: topics.map((r) => ({ ...withName(r), title: r.title, status: r.status, dueDate: r.due_date })),
     lessons: lessons.map((r) => ({ ...withName(r), date: r.date, start: r.start_time, end: r.end_time, topic: r.topic, room: r.room })),
-    assignments: [...pending, ...graded].map((r) => ({ ...withName(r), title: r.title, dueDate: r.due_date, status: r.status, grade: r.grade })),
+    assignments: [...pending, ...graded].map((r) => ({ ...withName(r), title: r.title, dueDate: r.dueDate, status: r.status, grade: r.grade })),
+    staleAssignments,
     openTopicsBySubject: bySubject,
   };
 }
@@ -154,7 +164,7 @@ export function loadStudyData(db: Db, userId: number, subjectId: number | null, 
 
 /** Bloco para o prompt de sistema; `null` se não há nada a contar. */
 export function renderStudyContext(d: StudyData): string | null {
-  const empty = !d.topics.length && !d.lessons.length && !d.assignments.length && !d.openTopicsBySubject.length && !d.plan;
+  const empty = !d.topics.length && !d.lessons.length && !d.assignments.length && !d.staleAssignments && !d.openTopicsBySubject.length && !d.plan;
   if (empty) return null;
 
   const tag = (s?: string) => (s ? `[${clean(s, 40)}] ` : '');
@@ -183,10 +193,17 @@ export function renderStudyContext(d: StudyData): string | null {
     for (const a of d.assignments) {
       lines.push(
         a.status === 'pendente'
-          ? `- ${tag(a.subject)}${clean(a.title)} — prazo ${a.dueDate} (${dueLabel(a.dueDate, d.today)}), pendente`
+          ? `- ${tag(a.subject)}${clean(a.title)} — prazo ${a.dueDate} (${describeDeadline(a.dueDate, d.today).label}), pendente`
           : `- ${tag(a.subject)}${clean(a.title)} — ${a.status}${a.grade !== null ? `, nota ${fmtGrade(a.grade)}` : ''}`,
       );
     }
+  }
+  if (d.staleAssignments > 0) {
+    lines.push(
+      d.staleAssignments === 1
+        ? '1 trabalho antigo ainda consta como pendente (venceu há mais de 7 dias).'
+        : `${d.staleAssignments} trabalhos antigos ainda constam como pendentes (venceram há mais de 7 dias).`,
+    );
   }
   if (d.plan) {
     const insights = d.plan.insights.length ? ` Pontos de atenção: ${d.plan.insights.map((i) => clean(i, 80)).join('; ')}.` : '';

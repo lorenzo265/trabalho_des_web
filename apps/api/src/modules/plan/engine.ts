@@ -1,5 +1,7 @@
 import {
   ADJUSTMENT_MAX_DAYS,
+  DEADLINE_SOON_DAYS,
+  describeDeadline,
   EXAM_MAX_DAYS_AHEAD,
   PLAN_HORIZON_DAYS,
   type PlanAdjustment,
@@ -12,7 +14,7 @@ import {
   type SubjectPriority,
   type TechniqueId,
 } from '@edumind/contracts';
-import { addDays, dayMonth, diffDays, dueLabel, isRealDate, weekdayOf } from '../../lib/dates';
+import { addDays, dayMonth, diffDays, isRealDate, weekdayOf } from '../../lib/dates';
 import type { SituationAssignment, SituationSubject, SituationTopic, StudentSituation } from './snapshot';
 
 /**
@@ -49,7 +51,6 @@ const HEAVY_SHARE = 30;
 /** Quando o aluno deixou um trabalho vencer: tempo para resolver a situação (conversar com o professor e entregar o que der). */
 const OVERDUE_MINUTES = 60;
 const ASSIGNMENT_LOOKAHEAD = 30;
-const OVERDUE_LOOKBACK = 7;
 const KIND_ORDER: Record<PlanItemKind, number> = { revisao: 0, trabalho: 1, estudo: 2, pratica: 3 };
 
 const clip = (s: string, max = MAX_TITLE): string => {
@@ -170,18 +171,18 @@ export function subjectPriorities(s: StudentSituation, profile: StudyProfile, ad
     );
     for (const a of pending) {
       const days = diffDays(s.today, a.dueDate);
-      const urgency = days <= 3 ? 2 : days <= 7 ? 1 : 0.5;
+      const urgency = days <= DEADLINE_SOON_DAYS ? 2 : days <= 7 ? 1 : 0.5;
       score += urgency * (0.5 + a.share / 100);
     }
     if (pending[0]) {
       const a = pending[0];
-      reasons.push(`Trabalho ${quote(a.title)} vence ${dueLabel(a.dueDate, s.today)}${citeShare(a) ? ` (${fmtShare(a.share)} da média)` : ''}`);
+      reasons.push(`Trabalho ${quote(a.title)} vence ${describeDeadline(a.dueDate, s.today).label}${citeShare(a) ? ` (${fmtShare(a.share)} da média)` : ''}`);
     }
     // Prova informada pelo aluno: pesa como um prazo, sem peso na média (o app não sabe quanto ela vale).
     const exams = adj.exams.filter((e) => e.subjectId === sub.id && e.date <= deadlineEnd);
     for (const e of exams) {
       const days = diffDays(s.today, e.date);
-      score += days <= 3 ? 2 : days <= 7 ? 1 : 0.5;
+      score += days <= DEADLINE_SOON_DAYS ? 2 : days <= 7 ? 1 : 0.5;
       reasons.push(`${clip(e.title, 80)} em ${dayMonth(e.date)} (você informou)`);
     }
     const focusUntil = adj.focus.get(sub.id);
@@ -289,11 +290,10 @@ export function buildPlan(s: StudentSituation, profile: StudyProfile, personaliz
   for (const a of s.assignments) {
     const sub = subjectById.get(a.subjectId);
     if (!sub || a.status !== 'pendente' || adj.done.has(a.id)) continue;
-    if (a.dueDate < s.today) {
-      if (diffDays(a.dueDate, s.today) <= OVERDUE_LOOKBACK) addOverdue(b, sub, a);
-    } else if (diffDays(s.today, a.dueDate) <= ASSIGNMENT_LOOKAHEAD) {
-      addAssignmentStages(b, sub, a, profile);
-    }
+    // Mesma janela dos lembretes, do painel e do Tutor (packages/contracts): atrasado só até 7 dias.
+    const due = describeDeadline(a.dueDate, s.today);
+    if (due.urgency === 'overdue') addOverdue(b, sub, a);
+    else if (due.daysLeft >= 0 && due.daysLeft <= ASSIGNMENT_LOOKAHEAD) addAssignmentStages(b, sub, a, profile);
   }
   for (const e of adj.exams) addExamPrep(b, subjectById.get(e.subjectId)!, e, block);
   for (const sub of s.subjects) {
@@ -401,7 +401,7 @@ function addAssignmentStages(b: Builder, sub: SituationSubject, a: SituationAssi
   const stageMinutes = a.share >= HEAVY_SHARE ? STAGE_MINUTES.heavy : STAGE_MINUTES.light;
   const stageDay = spreadStages(b, workDays, stageMinutes, profile.blockMinutes);
   const reason =
-    `Prazo ${dayMonth(a.dueDate)} (${dueLabel(a.dueDate, b.today)}); prazo interno ${dayMonth(internal)}` +
+    `Prazo ${dayMonth(a.dueDate)} (${describeDeadline(a.dueDate, b.today).label}); prazo interno ${dayMonth(internal)}` +
     (citeShare(a) ? `; vale ${fmtShare(a.share)} da média.` : '.');
 
   // Etapas no mesmo dia viram uma tarefa só.
@@ -507,7 +507,7 @@ function addOverdue(b: Builder, sub: SituationSubject, a: SituationAssignment): 
     minutes: OVERDUE_MINUTES,
     title: `Resolver o trabalho atrasado — ${a.title}`,
     detail: 'Pergunte ao professor se ainda aceita a entrega. Se aceitar, faça hoje a versão mais completa que conseguir e entregue. Se já entregou, marque como entregue no app.',
-    reason: `O prazo ${dueLabel(a.dueDate, b.today)} (${dayMonth(a.dueDate)}) e o trabalho ainda consta como pendente.`,
+    reason: `O prazo ${describeDeadline(a.dueDate, b.today).label} (${dayMonth(a.dueDate)}) e o trabalho ainda consta como pendente.`,
     assignmentId: a.id,
     topicId: null,
     tutorPrompt: null,
@@ -534,10 +534,10 @@ function addTopicDeadline(b: Builder, sub: SituationSubject, t: SituationTopic, 
     minutes: block,
     title: `Preparar o tópico: ${t.title}`,
     detail: 'Estude o tópico e termine testando-se: feche o material, responda sem consultar e confira o que errou.',
-    reason: `O tópico tem prazo ${dueLabel(due, b.today)} (${dayMonth(due)}).`,
+    reason: `O tópico tem prazo ${describeDeadline(due, b.today).label} (${dayMonth(due)}).`,
     assignmentId: null,
     topicId: t.id,
-    tutorPrompt: `Tenho ${quote(t.title)} de ${sub.name} ${dueLabel(due, b.today)}. Me faça perguntas, uma de cada vez, e só corrija depois que eu responder.`,
+    tutorPrompt: `Tenho ${quote(t.title)} de ${sub.name} ${describeDeadline(due, b.today).label}. Me faça perguntas, uma de cada vez, e só corrija depois que eu responder.`,
   });
 }
 
@@ -588,7 +588,7 @@ function addExamPrep(b: Builder, sub: SituationSubject, e: Exam, block: number):
       reason: `${clip(e.title, 80)} em ${dayMonth(e.date)} (você informou): praticar de memória em dias diferentes antes da prova.`,
       assignmentId: null,
       topicId: null,
-      tutorPrompt: `Tenho ${quote(e.title)} de ${sub.name} ${dueLabel(e.date, date)}. Me faça questões como na prova, uma de cada vez, e só corrija depois que eu responder.`,
+      tutorPrompt: `Tenho ${quote(e.title)} de ${sub.name} ${describeDeadline(e.date, date).label}. Me faça questões como na prova, uma de cada vez, e só corrija depois que eu responder.`,
     });
   }
 }

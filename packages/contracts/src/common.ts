@@ -34,6 +34,9 @@ export const LIMITS = {
   goalDescriptionMax: 200,
   goalMinutesMax: 600,
   studyMinutesMax: 720,
+  /** Meta semanal de estudo, em minutos: de 30 min a 100 h. */
+  weeklyGoalMinutesMin: 30,
+  weeklyGoalMinutesMax: 6000,
   chatMessageMax: 4000,
 } as const;
 

@@ -42,7 +42,7 @@ export type LoginInput = z.infer<typeof loginInputSchema>;
 export const profilePatchSchema = z.object({
   name: z.string().trim().min(LIMITS.nameMin).max(LIMITS.nameMax).optional(),
   level: studyLevelSchema.optional(),
-  weeklyGoalMinutes: z.number().int().min(30).max(7 * 24 * 60).optional(),
+  weeklyGoalMinutes: z.number().int().min(LIMITS.weeklyGoalMinutesMin).max(LIMITS.weeklyGoalMinutesMax).optional(),
 });
 export type ProfilePatch = z.infer<typeof profilePatchSchema>;
 

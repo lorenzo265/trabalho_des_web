@@ -1,4 +1,4 @@
-import type { Goal, Subject } from '@edumind/contracts';
+import { openDeadlines, type Goal, type Subject } from '@edumind/contracts';
 import { subjectProgress } from '../lib/subject';
 import { BookOpen, CalendarDays, ClipboardList, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -121,7 +121,8 @@ export function DashboardPage() {
   const [goalOpen, setGoalOpen] = useState(false);
 
   const nextLessons = (lessons.data ?? []).slice(0, 3);
-  const dueSoon = (assignments.data ?? []).filter((a) => a.status === 'pendente').sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 3);
+  // Mesma regra do Tutor e do plano: atrasados há mais de 7 dias ficam só na tela de Aulas.
+  const dueSoon = openDeadlines(assignments.data ?? [], today).slice(0, 3);
   const doneGoals = (goals.data ?? []).filter((g) => g.done).length;
 
   return (

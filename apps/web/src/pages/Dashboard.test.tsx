@@ -123,6 +123,17 @@ describe('DashboardPage', () => {
     expect(due.getByText('Projeto final')).toBeInTheDocument();
   });
 
+  it('prazos próximos e lembretes concordam: trabalhos perdidos há meses não escondem o que vence logo', async () => {
+    const old = [1, 2, 3, 4].map((n) => fakeAssignment({ id: 10 + n, title: `Lista antiga ${n}`, dueDate: `2026-09-0${n}` }));
+    stubApi(routes({ 'GET /api/assignments': { items: [...old, fakeAssignment({ id: 1, title: 'Lista de SQL', dueDate: '2026-11-08' })] } }));
+    renderWithProviders(<DashboardPage />);
+    const reminders = within(await screen.findByRole('region', { name: /Lembretes/ }));
+    expect(reminders.getByText('Lista de SQL')).toBeInTheDocument();
+    const due = within(screen.getByRole('region', { name: 'Prazos próximos' }));
+    expect(due.getByText('Lista de SQL')).toBeInTheDocument();
+    expect(due.queryByText('Lista antiga 1')).not.toBeInTheDocument(); // venceu há 2 meses: fica na tela de Aulas, não aqui
+  });
+
   it('avisa das novidades da faculdade quando há não vistas', async () => {
     stubApi(routes({ 'GET /api/changes': { items: [], unseen: 3 } }));
     renderWithProviders(<DashboardPage />);

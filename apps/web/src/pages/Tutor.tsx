@@ -1,4 +1,4 @@
-import type { Message, Thread } from '@edumind/contracts';
+import { LIMITS, type Message, type Thread } from '@edumind/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { Bot, History, MessageSquarePlus, Send, Sparkles, Square, Trash2, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
@@ -321,7 +321,7 @@ export function TutorPage() {
             <label htmlFor="msg" className="sr-only">
               Sua dúvida
             </label>
-            <textarea id="msg" className="textarea composer-input" rows={1} placeholder="Digite sua dúvida aqui..." value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} maxLength={4000} />
+            <textarea id="msg" className="textarea composer-input" rows={1} placeholder="Digite sua dúvida aqui..." value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} maxLength={LIMITS.chatMessageMax} />
             {busy ? (
               <button type="button" className="btn btn-icon send stop" onClick={stop} aria-label="Parar resposta" title="Parar">
                 <Square size={18} fill="currentColor" />
