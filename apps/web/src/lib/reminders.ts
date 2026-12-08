@@ -1,5 +1,4 @@
-import type { Assignment } from '@edumind/contracts';
-import { diffDays } from './dates';
+import { daysUntil, deadlineUrgency, dueLabel, type Assignment } from '@edumind/contracts';
 import { storage } from './storage';
 
 /**
@@ -10,9 +9,6 @@ import { storage } from './storage';
 
 export type ReminderLevel = 'overdue' | 'today' | 'tomorrow' | 'soon';
 
-export const SOON_DAYS = 3;
-export const OVERDUE_DAYS = 7;
-
 export interface Reminder {
   /** Muda quando a urgência muda: é o que permite "dispensar" sem esconder o próximo nível. */
   key: string;
@@ -22,20 +18,15 @@ export interface Reminder {
   label: string;
 }
 
+/** Janelas de `packages/contracts` (as mesmas do plano e do Tutor): `stale` (venceu há mais de 7 dias) e `later` ficam de fora. */
 export function levelFor(daysLeft: number): ReminderLevel | null {
-  if (daysLeft < -OVERDUE_DAYS) return null;
-  if (daysLeft < 0) return 'overdue';
-  if (daysLeft === 0) return 'today';
-  if (daysLeft === 1) return 'tomorrow';
-  if (daysLeft <= SOON_DAYS) return 'soon';
-  return null;
+  const u = deadlineUrgency(daysLeft);
+  return u === 'stale' || u === 'later' ? null : u;
 }
 
+/** O rótulo do contrato com o verbo no futuro: "vence amanhã", "venceu ontem". */
 export function reminderLabel(daysLeft: number): string {
-  if (daysLeft === 0) return 'vence hoje';
-  if (daysLeft === 1) return 'vence amanhã';
-  if (daysLeft > 1) return `vence em ${daysLeft} dias`;
-  return daysLeft === -1 ? 'venceu ontem' : `venceu há ${-daysLeft} dias`;
+  return daysLeft >= 0 ? `vence ${dueLabel(daysLeft)}` : dueLabel(daysLeft);
 }
 
 /** Mais urgente primeiro (vencidos, depois hoje…); empate por título para a ordem ser estável. */
@@ -43,7 +34,7 @@ export function buildReminders(assignments: readonly Assignment[], today: string
   const out: Reminder[] = [];
   for (const a of assignments) {
     if (a.status !== 'pendente') continue;
-    const daysLeft = diffDays(today, a.dueDate);
+    const daysLeft = daysUntil(a.dueDate, today);
     const level = levelFor(daysLeft);
     if (!level) continue;
     out.push({ key: `${a.id}:${level}`, assignment: a, daysLeft, level, label: reminderLabel(daysLeft) });

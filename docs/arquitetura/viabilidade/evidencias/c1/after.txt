@@ -1,0 +1,14 @@
+seed: aluno id=2, perfil de estudo=0, aulas=8, trabalhos=4, sessões=20, materiais=0
+tópicos=26, disciplinas=4
+loadStudentSituation                                       consultas= 7  tempo médio=249.0 µs
+tópicos concluídos com done_at (cada um chama dateInZone): 15
+dateInZone x1 (new Intl.DateTimeFormat a cada chamada)     consultas= 0  tempo médio=1.3 µs
+loadStudentSituation, só as 7 consultas SQL (sem montar)   consultas= 0  tempo médio=148.8 µs
+loadStudyData (Tutor, visão geral)                         consultas= 7  tempo médio=247.1 µs
+loadStudyData (Tutor, uma disciplina)                      consultas= 7  tempo médio=210.3 µs
+studyPlanContext (com diagnóstico: perfil+situação+motor)  consultas= 8  tempo médio=894.9 µs
+turno do chat (depois): loadStudyData + studyPlanContext   consultas= 8  tempo médio=837.0 µs
+
+com +400 tópicos, +400 trabalhos, +2000 sessões de estudo:
+loadStudentSituation                                       consultas= 7  tempo médio=2786.7 µs
+turno do chat (depois): loadStudyData + studyPlanContext   consultas= 8  tempo médio=8576.2 µs

@@ -1,6 +1,7 @@
 import type { Assignment, Lesson } from '@edumind/contracts';
 import { CalendarClock, MapPin } from 'lucide-react';
-import { diffDays, formatDayMonth, relativeDay, todayLocal, weekdayShort } from '../lib/dates';
+import { ASSIGNMENT_STATUS_LABEL } from '../lib/assignmentStatus';
+import { assignmentDue, diffDays, formatDayMonth, todayLocal, weekdayShort } from '../lib/dates';
 
 export function SubjectDot({ color }: { color: string }) {
   return <span className="dot" style={{ background: color }} aria-hidden />;
@@ -39,15 +40,9 @@ export function LessonRow({ lesson, showDate = true }: { lesson: Lesson; showDat
   );
 }
 
-const STATUS_LABEL: Record<Assignment['status'], string> = {
-  pendente: 'Pendente',
-  entregue: 'Entregue',
-  corrigido: 'Corrigido',
-};
-
 export function AssignmentRow({ assignment: a }: { assignment: Assignment }) {
   const today = todayLocal();
-  const overdue = a.status === 'pendente' && diffDays(today, a.dueDate) < 0;
+  const { text: dueText, overdue } = assignmentDue(a.status, a.dueDate, today);
   return (
     <li className="item">
       <span className="item-bar" style={{ background: a.subjectColor }} aria-hidden />
@@ -56,13 +51,13 @@ export function AssignmentRow({ assignment: a }: { assignment: Assignment }) {
         <div className="muted small truncate">{a.subjectName}</div>
         <div className="row-wrap small" style={{ marginTop: 4 }}>
           <span className={`row ${overdue ? '' : 'muted'}`} style={{ gap: 4, color: overdue ? 'var(--danger)' : undefined }}>
-            <CalendarClock size={13} aria-hidden /> {formatDayMonth(a.dueDate)} · {relativeDay(a.dueDate)}
+            <CalendarClock size={13} aria-hidden /> {formatDayMonth(a.dueDate)} · {dueText}
           </span>
           {a.grade !== null && <span className="badge badge-info">Nota {a.grade.toLocaleString('pt-BR')}</span>}
         </div>
       </div>
       <span className={`badge ${overdue ? 'badge-danger' : a.status === 'pendente' ? 'badge-warning' : 'badge-success'}`}>
-        {overdue ? 'Em atraso' : STATUS_LABEL[a.status]}
+        {overdue ? 'Em atraso' : ASSIGNMENT_STATUS_LABEL[a.status]}
       </span>
     </li>
   );

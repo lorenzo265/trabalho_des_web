@@ -90,7 +90,7 @@ await new Promise((ok) => google.listen(GOOGLE_PORT, ok));
 
 // ------------------------------------------------------------------ API (build de produção) apontando para o Google de teste
 const env = { ...process.env };
-for (const k of Object.keys(env)) if (/^(GOOGLE_|PUBLIC_URL|OPENROUTER_|PORT$|LEX_|PORTAL_)/.test(k)) delete env[k];
+for (const k of Object.keys(env)) if (/^(GOOGLE_|PUBLIC_URL|OPENROUTER_|TUTOR_|PORT$|LEX_|PORTAL_)/.test(k)) delete env[k];
 const api = spawn(join(ROOT, 'node_modules', '.bin', 'tsx'), ['apps/api/src/server.ts'], {
   cwd: ROOT,
   env: {

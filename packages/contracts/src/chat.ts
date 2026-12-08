@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { dateOnly, isoDateTime, LIMITS } from './common';
+import { changedDomainsSchema } from './domains';
 
 export const threadSchema = z.object({
   id: z.number().int(),
@@ -42,12 +43,41 @@ export const threadWithMessagesSchema = z.object({
 });
 export type ThreadWithMessages = z.infer<typeof threadWithMessagesSchema>;
 
-/**
- * Contrato SSE de `POST /api/chats/:id/messages` (corpo `{content, today?}`):
- *   event: user   data: Message            (mensagem do aluno já gravada)
- *   event: token  data: {"t":"texto"}      (pedaços da resposta)
- *   event: done   data: Message            (resposta completa gravada)
- *   event: error  data: {"code","message"} (falha da IA; mensagem amigável)
- */
 export const sseTokenSchema = z.object({ t: z.string() });
 export const sseErrorSchema = z.object({ code: z.string(), message: z.string() });
+
+/**
+ * Contrato SSE de `POST /api/chats/:id/messages` (corpo `{content, today?}`). Cada evento vira, no fio,
+ * `event: <event>\ndata: <JSON de data>\n\n`. A união é a fonte da verdade dos dois lados (API e web).
+ *   user     Message            mensagem do aluno já gravada
+ *   token    {t}                pedaço da resposta
+ *   done     Message            resposta completa gravada
+ *   error    {code, message}    falha da IA; mensagem amigável
+ *   changed  {domains}          dados do aluno mudaram; o front recarrega o que lê esses domínios (o turno do Tutor não o emite: quem
+ *                               altera é a confirmação da proposta, que devolve `changed` na resposta do POST)
+ *   proposal {id, kind, summary, expiresAt}  a IA propõe uma mudança; ela só vale se o aluno confirmar (POST comum)
+ * Regra de compatibilidade: quem recebe IGNORA evento que não conhece (o PWA pode estar com um front antigo em cache).
+ */
+/**
+ * O servidor emite `proposal` depois de validar e gravar a proposta da IA (`proposals.ts`). `kind` é `study_actions` ou
+ * `plan_adjustment`. O texto de `summary` é o que a IA diz; o cartão mostra também as linhas `details` de
+ * `GET /api/chats/:id/proposals`, e a confirmação é `POST /api/proposals/:id/confirm` pelo `id`.
+ */
+export const chatProposalSchema = z.object({
+  id: z.number().int(),
+  kind: z.string().min(1).max(60),
+  summary: z.string().min(1).max(500),
+  expiresAt: isoDateTime,
+});
+export type ChatProposal = z.infer<typeof chatProposalSchema>;
+
+export const chatEventSchema = z.discriminatedUnion('event', [
+  z.object({ event: z.literal('user'), data: messageSchema }),
+  z.object({ event: z.literal('token'), data: sseTokenSchema }),
+  z.object({ event: z.literal('done'), data: messageSchema }),
+  z.object({ event: z.literal('error'), data: sseErrorSchema }),
+  z.object({ event: z.literal('changed'), data: changedDomainsSchema }),
+  z.object({ event: z.literal('proposal'), data: chatProposalSchema }),
+]);
+export type ChatEvent = z.infer<typeof chatEventSchema>;
+export type ChatEventName = ChatEvent['event'];

@@ -1,4 +1,4 @@
-import { addDays, diffDays, formatHours, formatMinutes, relativeDay, toLocalDate, weekStartOf } from './dates';
+import { addDays, assignmentDue, diffDays, formatHours, formatMinutes, relativeDay, toLocalDate, weekStartOf } from './dates';
 
 describe('datas', () => {
   it('segunda-feira da semana', () => {
@@ -24,5 +24,14 @@ describe('datas', () => {
     expect(formatMinutes(150)).toBe('2h 30min');
     expect(formatHours(840)).toBe('14 h');
     expect(formatHours(150)).toBe('2,5 h');
+  });
+});
+
+describe('assignmentDue', () => {
+  it('pendente usa o rótulo de prazo; o resto, relativeDay', () => {
+    expect(assignmentDue('pendente', '2026-10-21', '2026-10-23')).toEqual({ text: 'venceu há 2 dias', overdue: true });
+    expect(assignmentDue('pendente', '2026-10-24', '2026-10-23')).toEqual({ text: 'amanhã', overdue: false });
+    expect(assignmentDue('corrigido', '2026-10-21', '2026-10-23')).toEqual({ text: 'há 2 dias', overdue: false });
+    expect(assignmentDue('entregue', '2026-10-22', '2026-10-23')).toEqual({ text: 'ontem', overdue: false });
   });
 });

@@ -5,11 +5,32 @@ export interface HelpContent {
 }
 
 export const HELP: Record<string, HelpContent> = {
+  plan: {
+    title: 'Como usar o Plano de estudos',
+    tips: [
+      'O plano é montado a cada dia com os seus dados: notas e quanto falta para a média, prazos dos trabalhos, tópicos em aberto, aulas e o tempo que você estudou.',
+      'Toque num dia para ver as tarefas. "Levar para as metas do dia" copia as tarefas para as Metas do Início, onde você marca o que fez.',
+      'Trabalhos viram etapas com um prazo interno antes da entrega. Revisões curtas aparecem 1, 3, 7 e 14 dias depois de você concluir um tópico.',
+      '"Fazer com o Tutor IA" abre o tutor com o pedido já escrito: ele faz perguntas e dá pistas, sem fazer o trabalho por você.',
+      'Em "Ajustar a semana", conte o que mudou: uma prova marcada, menos (ou mais) tempo para estudar, um trabalho que você já terminou ou uma matéria em que quer focar. O plano se refaz na hora e o ajuste some sozinho quando o período acaba.',
+      'Esses ajustes não mudam suas notas nem os prazos da faculdade, e funcionam também sem o Tutor IA. Para desfazer, toque em "Remover".',
+      'O plano só diz quanto um trabalho vale na média quando você informou os pesos da disciplina, em "Trabalhos e pesos", dentro de cada disciplina.',
+      'Refaça o diagnóstico quando a sua rotina mudar.',
+    ],
+  },
+  diagnostic: {
+    title: 'Sobre o diagnóstico',
+    tips: [
+      'Responda como você estuda hoje, não como gostaria de estudar: o plano fica mais útil.',
+      'As respostas mudam o tamanho dos blocos de foco, os dias do plano, a folga antes dos prazos e a forma de praticar.',
+      'Você pode refazer o diagnóstico quando quiser; o plano se ajusta na hora.',
+    ],
+  },
   dashboard: {
     title: 'Como usar o Início',
     tips: [
       'Os cartões coloridos mostram o quanto você já concluiu de cada disciplina.',
-      'Em "Lembretes" aparecem os trabalhos que vencem em até 3 dias (ou venceram há pouco). Toque no X para dispensar.',
+      'Em "Lembretes" aparecem os trabalhos que vencem em até 3 dias (ou venceram há até 7 dias). Toque no X para dispensar. Trabalhos a fazer que venceram há mais tempo ficam só na tela Aulas.',
       'Em "Metas de hoje", marque a caixinha quando terminar cada tarefa.',
       'Toque em "Tutor IA" para tirar uma dúvida a qualquer momento.',
     ],
@@ -55,14 +76,18 @@ export const HELP: Record<string, HelpContent> = {
       'Escolha a disciplina antes de começar para a explicação ficar no contexto certo.',
       'A resposta aparece aos poucos, em tempo real. Você pode interromper com "Parar".',
       'O Tutor orienta o caminho e explica; confira sempre o conteúdo com seu material de aula.',
+      'O Tutor pode propor uma mudança: marcar um tópico como concluído, avisar o plano de uma prova ou criar uma meta para os próximos dias. Aparece um cartão na conversa, e nada muda até você tocar em "Confirmar". Em "Agora não" nada é alterado, e a proposta vale por 24 horas.',
+      'O Tutor nunca apaga nada e não faz trabalhos por você. Notas, pesos, tempo estudado e dados da faculdade ele não altera.',
+      'Se a resposta for cortada ou o Tutor não puder ajudar, aparece um aviso no lugar do texto. Toque em "Tentar de novo" ou reformule a pergunta.',
+      'Com a IA real ligada, o que o Tutor envia ao serviço de IA fica descrito no aviso no topo da conversa.',
     ],
   },
   progress: {
     title: 'Como usar o Progresso',
     tips: [
       'Inicie o cronômetro quando começar a estudar e pare ao terminar: o tempo vai para o gráfico.',
-      'Esqueceu de cronometrar? Use "Registrar manualmente".',
-      'Toque no lápis para mudar a sua meta semanal de estudo.',
+      'Esqueceu de cronometrar? Use "Registrar manualmente". Se o cronômetro ficar ligado por mais de 12 horas, o app abre esse registro com 12 horas para você corrigir.',
+      'Toque no lápis para mudar a sua meta semanal de estudo (de 30 minutos até 100 horas).',
     ],
   },
   profile: {
@@ -84,3 +109,12 @@ export const HELP: Record<string, HelpContent> = {
     ],
   },
 };
+
+/**
+ * O que sai do app quando o Tutor usa uma IA real (Claude ou OpenRouter). Mantenha igual ao pedido montado em
+ * `apps/api/src/modules/chat/turn.ts` e `study-context.ts`; no modo demonstração nada sai do servidor.
+ */
+export const AI_NOTICE =
+  'Para responder, o Tutor envia ao serviço de IA: seu primeiro nome e nível de estudo, a disciplina da conversa, seus tópicos, aulas e prazos, ' +
+  'seus trabalhos com as notas (e a média atual e quanto falta para a meta), o plano de estudos de hoje, trechos dos materiais da disciplina que se parecem com a sua pergunta e as últimas mensagens da conversa. ' +
+  'Seu e-mail, seu sobrenome e sua senha não são enviados.';

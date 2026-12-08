@@ -2,7 +2,7 @@ import { chmodSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { openDb } from '../src/db/db';
+import { MIGRATIONS, openDb } from '../src/db/db';
 
 describe('abrir o banco', () => {
   // Como root o sistema ignora a permissão da pasta; a CI roda como usuário comum e cobre este caso.
@@ -21,7 +21,7 @@ describe('abrir o banco', () => {
     const dir = mkdtempSync(join(tmpdir(), 'edumind-db-'));
     try {
       const db = openDb(join(dir, 'sub', 'edumind.db'));
-      expect(db.pragma('user_version', { simple: true })).toBe(6);
+      expect(db.pragma('user_version', { simple: true })).toBe(MIGRATIONS.length);
       db.close();
     } finally {
       rmSync(dir, { recursive: true, force: true });

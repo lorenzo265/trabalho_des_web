@@ -1,0 +1,2348 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EduMind · Viabilidade dos 7 candidatos de arquitetura</title>
+<style>
+  :root { --fg:#0f172a; --muted:#475569; --line:#e2e8f0; --soft:#f8fafc; --accent:#1d4ed8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:#fff; }
+  nav { position: sticky; top:0; z-index:1; display:flex; gap:4px; flex-wrap:wrap; padding:8px 12px; background:#0f172a; }
+  nav a { color:#e2e8f0; text-decoration:none; padding:4px 10px; border-radius:999px; font-size:14px; }
+  nav a:hover, nav a:focus { background:#1e293b; color:#fff; }
+  main { max-width: 820px; margin: 0 auto; padding: 8px 16px 64px; }
+  section { border-bottom: 3px solid var(--line); padding-bottom: 24px; scroll-margin-top: 56px; }
+  h1 { font-size: 1.6rem; line-height:1.25; margin: 28px 0 12px; }
+  h2 { font-size: 1.2rem; margin: 28px 0 8px; }
+  h3 { font-size: 1.05rem; margin: 20px 0 6px; }
+  a { color: var(--accent); }
+  code { font: 0.88em ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--soft); border:1px solid var(--line); border-radius:4px; padding:0 3px; overflow-wrap:anywhere; }
+  pre { background: var(--soft); border:1px solid var(--line); border-radius:8px; padding:12px; overflow-x:auto; }
+  pre code { border:0; padding:0; background:none; overflow-wrap:normal; }
+  .tw { overflow-x:auto; margin: 12px 0; }
+  table { border-collapse: collapse; font-size: 14px; min-width: 100%; }
+  th, td { border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+  th { background: var(--soft); }
+  li { margin: 2px 0; }
+  .top { font-size:14px; }
+  .meta { color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<nav id="topo" aria-label="Seções"><a href="#resumo">Resumo</a><a href="#candidato-1">1</a><a href="#candidato-2">2</a><a href="#candidato-3">3</a><a href="#candidato-4">4</a><a href="#candidato-5">5</a><a href="#candidato-6">6</a><a href="#candidato-7">7</a></nav>
+<main>
+<p class="meta">EduMind · avaliação de viabilidade · base d275458 · 08/12/2026</p>
+<section id="resumo"><h1>Avaliação de viabilidade dos 7 candidatos de arquitetura</h1>
+<p>Data: 08/12/2026. Base: commit <code>d275458</code> da branch <code>claude/elegant-einstein-mx68vg</code>.</p>
+<p>Origem: a <a href="https://github.com/lorenzo265/trabalho_des_web/blob/claude/elegant-einstein-mx68vg/docs/arquitetura/revisao-arquitetura-2026-12-08.html">revisão de arquitetura</a> propôs 7 mudanças (candidatos) para preparar o EduMind para a IA dentro do app.</p>
+<h2>Situação: implementado</h2>
+<p>As 7 propostas e a etapa 2 (a IA propõe e o aluno confirma) entraram nesta branch em 08/12/2026, na ordem recomendada abaixo. Cada etapa passou nos testes da API e da web, na checagem de tipos, no build e no teste de ponta a ponta (<code>npm run e2e</code>). As decisões para o grupo seguiram as recomendações dos agentes.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Etapa</th>
+<th>Candidato</th>
+<th>Commits</th>
+<th>O que o aluno nota</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>7 · migrações</td>
+<td><code>34051ae</code></td>
+<td>Nada. Antes de migrar, a API copia o banco para <code>&lt;banco&gt;.antes-da-vN</code>.</td>
+</tr>
+<tr>
+<td>B</td>
+<td>2 · Plano de estudos</td>
+<td><code>3e37466</code></td>
+<td>Formulário &quot;Ajustar a semana&quot; (prova, mais ou menos tempo, foco, trabalho pronto). O plano respeita as horas informadas e só cita &quot;% da média&quot; quando o aluno informou os pesos.</td>
+</tr>
+<tr>
+<td>C</td>
+<td>6 · prazos e limites</td>
+<td><code>cbcb84a</code></td>
+<td>Início e Tutor deixam de mostrar trabalhos vencidos há mais de 7 dias. O cronômetro acima de 12 h abre o registro manual com 720 min.</td>
+</tr>
+<tr>
+<td>D</td>
+<td>5 · domínios</td>
+<td><code>3863826</code></td>
+<td>As telas param de mostrar dado velho depois de uma mudança.</td>
+</tr>
+<tr>
+<td>E</td>
+<td>4 · turno do Tutor e Claude</td>
+<td><code>8a2a914</code>, <code>b3621ce</code></td>
+<td>Aviso &quot;O que o Tutor envia ao serviço de IA&quot;. Uma resposta interrompida mostra um aviso em vez de texto pela metade.</td>
+</tr>
+<tr>
+<td>F</td>
+<td>1 · Situação do aluno</td>
+<td><code>17bb005</code>, <code>ef4d053</code></td>
+<td>&quot;A fazer&quot; e &quot;Aguardando nota&quot; no lugar de &quot;Pendente&quot; e &quot;Entregue&quot; nos trabalhos.</td>
+</tr>
+<tr>
+<td>G</td>
+<td>3 · ações de estudo</td>
+<td><code>b85d8d4</code>, <code>90f28ef</code></td>
+<td>Nada. Metas e tópicos passam por um caminho de escrita só.</td>
+</tr>
+<tr>
+<td>H</td>
+<td>propostas da IA</td>
+<td><code>d0af2a7</code>, <code>ada8162</code></td>
+<td>O Tutor propõe metas, tópicos concluídos e ajustes do plano num cartão. Nada muda até o aluno confirmar, e a proposta vence em 24 h.</td>
+</tr>
+<tr>
+<td>—</td>
+<td>acabamento</td>
+<td><code>7fcdb1a</code>, <code>b3bfa36</code>, <code>b1e390c</code></td>
+<td>Glossário em <a href="https://github.com/lorenzo265/trabalho_des_web/blob/claude/elegant-einstein-mx68vg/CONTEXT.md"><code>CONTEXT.md</code></a>, faixa do modo demonstração no celular e rótulo das provas.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Resultado final: API com 490 testes passando (1 pulado), web com 315, checagem de tipos e build sem erro, e2e 35/35.</p>
+<p><strong>Fica para o grupo:</strong></p>
+<ul>
+<li><strong>Ligar o Claude.</strong> Ele fica desligado até alguém definir <code>TUTOR_ANTHROPIC_API_KEY</code>. Nenhum teste chamou a API real. Falta medir custo e cache com uma chave de teste (item 11 da ordem) e conferir as ferramentas junto com o modelo reserva (<code>server-side-fallback</code>).</li>
+<li><strong>LGPD.</strong> Revisar o texto do aviso &quot;O que o Tutor envia ao serviço de IA&quot; e os termos de retenção do provedor.</li>
+<li><strong>Apresentação.</strong> <code>docs/apresentacao</code> ainda cita só o OpenRouter.</li>
+</ul>
+<p><strong>Limites conhecidos:</strong></p>
+<ul>
+<li>Uma meta proposta para hoje e confirmada no dia seguinte falha (a data já passou) e o cartão mostra o erro.</li>
+<li>As revisões espaçadas podem passar a capacidade de um dia.</li>
+<li>O status de tópico &quot;Pendente&quot; na tela da disciplina continua com esse nome. A troca para &quot;a fazer&quot; valeu só para trabalhos.</li>
+</ul>
+<p>As seções abaixo são a avaliação feita antes da implementação, sobre <code>d275458</code>.</p>
+<h2>Como foi feito</h2>
+<ol>
+<li>
+<p><strong>Um agente por candidato.</strong> Cada agente trabalhou numa cópia separada do projeto (um <em>worktree</em> do git). As instruções que todos receberam estão em <a href="https://github.com/lorenzo265/trabalho_des_web/blob/claude/elegant-einstein-mx68vg/docs/arquitetura/viabilidade/evidencias/brief-dos-agentes.md">evidencias/brief-dos-agentes.md</a>.</p>
+</li>
+<li>
+<p><strong>O que cada agente fez:</strong></p>
+<ul>
+<li>conferiu no código o que a revisão afirma;</li>
+<li>desenhou o módulo proposto;</li>
+<li>construiu um protótipo pequeno (um <em>spike</em>) que prova a ideia em 1 ou 2 lugares reais, mantendo os testes verdes;</li>
+<li>escreveu a avaliação.</li>
+</ul>
+</li>
+<li>
+<p><strong>O que eu conferi depois.</strong> Rodei de novo, em cada cópia:</p>
+<ul>
+<li>os testes da API;</li>
+<li>os testes da web;</li>
+<li>a checagem de tipos.</li>
+</ul>
+<p>Também conferi no código as afirmações mais fortes (os defeitos abaixo) e se cada patch se aplica sem erro sobre <code>d275458</code>.</p>
+</li>
+<li>
+<p><strong>Limites do que foi testado:</strong></p>
+<ul>
+<li>Nenhum agente rodou o e2e nem servidores, porque as 7 cópias dividiam as mesmas portas.</li>
+<li>Ninguém chamou uma IA de verdade: não havia chave e isso custaria dinheiro.</li>
+</ul>
+</li>
+</ol>
+<p>Arquivos desta pasta:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Arquivo</th>
+<th>O que é</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>candidato-1.md</code> … <code>candidato-7.md</code></td>
+<td>A avaliação completa de cada candidato</td>
+</tr>
+<tr>
+<td><code>spikes/candidato-N.patch</code></td>
+<td>O protótipo de cada candidato, como diferença sobre <code>d275458</code></td>
+</tr>
+<tr>
+<td><code>evidencias/</code></td>
+<td>Saídas de testes que falharam antes da correção, scripts de medida e as instruções dos agentes</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Resultado</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Candidato</th>
+<th>Veredito</th>
+<th>Esforço (estimativa)</th>
+<th>Risco</th>
+<th>Testes do spike: API · web</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><a href="#candidato-1">Situação do aluno</a></td>
+<td>Fazer agora</td>
+<td>P</td>
+<td>Baixo</td>
+<td>324 (+11) · 259</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="#candidato-2">Plano de estudos e ajustes</a></td>
+<td>Fazer agora o motor, os ajustes e um formulário. A IA propõe ajustes só depois do 3 e do 4</td>
+<td>M</td>
+<td>Baixo</td>
+<td>327 (+14) · 259</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="#candidato-3">Ações de estudo</a></td>
+<td>Fazer agora o núcleo. As propostas da IA vêm depois do 4</td>
+<td>P (núcleo), M com propostas</td>
+<td>Baixo</td>
+<td>323 (+10) · 259</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="#candidato-4">Turno do Professor Tutor e Claude</a></td>
+<td>Fazer agora o turno como módulo. O Claude entra em produção só depois de medir o custo com uma chave de teste</td>
+<td>M</td>
+<td>Baixo na reorganização, médio ao ligar o Claude</td>
+<td>339 (+26) · 259</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="#candidato-5">Eventos do chat e atualização por domínio</a></td>
+<td>Fazer agora o mapa e os eventos no contrato. Extrair o stream do Tutor para um hook fica para depois</td>
+<td>P</td>
+<td>Baixo</td>
+<td>313 · 277 (+18)</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="#candidato-6">Regras de prazo repetidas no front</a></td>
+<td>Fazer agora, só prazos e limites</td>
+<td>P</td>
+<td>Baixo</td>
+<td>332 (+19) · 260 (+1)</td>
+</tr>
+<tr>
+<td>7</td>
+<td><a href="#candidato-7">Custo de ligar um módulo novo</a></td>
+<td>Não montar o framework de módulos. Aplicar já as 3 proteções de migração</td>
+<td>P</td>
+<td>Baixo</td>
+<td>319 (+6) · 259</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Base de comparação</strong> (<code>d275458</code>): API com 313 testes passando e 1 pulado, web com 259. Nos 7 spikes:</p>
+<ul>
+<li>a checagem de tipos terminou sem erro;</li>
+<li>o teste pulado continua pulado;</li>
+<li>os números acima são os que eu obtive ao rodar de novo.</li>
+</ul>
+<p><strong>Testes antigos que mudaram:</strong></p>
+<ul>
+<li>No 4, mudou o corpo de 13 testes. Em 11 foi só troca mecânica de chamada. Em 2 a mudança é de propósito: a numeração das regras do prompt ficou fixa, para o cache funcionar.</li>
+<li>No 2, mudou 1 teste, que fixava 125 min por dia.</li>
+<li>Nos outros, nenhum.</li>
+</ul>
+<p><strong>Escala de esforço:</strong> P é até 1 dia e M é de 2 a 4 dias, para uma pessoa que já conhece o código.</p>
+<ul>
+<li>Somando as estimativas dos agentes, os 7 dão de 8,5 a 11,5 dias de trabalho, mais o tempo de juntar os spikes (veja &quot;Conflitos&quot; abaixo).</li>
+<li>A etapa de propostas da IA (tabela de propostas, cartão de confirmação e ferramenta no Tutor) soma mais 2 a 4 dias.</li>
+<li>São estimativas, não medidas.</li>
+</ul>
+<h2>Defeitos que já existem no app</h2>
+<p>Os agentes acharam defeitos reais. Cada um foi provado por um teste que falha em <code>d275458</code> e passa no spike. Também conferi o código de cada um.</p>
+<ol>
+<li>
+<p><strong>Trabalhos antigos escondem o próximo prazo</strong> (candidatos 1 e 6). O LEX importa &quot;Em atraso&quot; e &quot;Não enviado&quot; como <code>pendente</code>.</p>
+<ul>
+<li>O contexto do Tutor lista até 8 pendentes, do mais antigo para o mais novo, sem janela de datas (<code>apps/api/src/modules/chat/study-context.ts:105-111</code>).</li>
+<li>O card &quot;Prazos próximos&quot; do Início faz o mesmo com os 3 primeiros (<code>apps/web/src/pages/Dashboard.tsx:124</code>).</li>
+<li>Resultado: com 3 trabalhos antigos o Início não mostra o que vence amanhã, e com 8 o Tutor também não. Os lembretes e o Plano já cortam vencidos há mais de 7 dias, por isso discordam do Tutor e do Início.</li>
+</ul>
+</li>
+<li>
+<p><strong>O Plano de estudos da última entrega tem 3 erros e um limite</strong> (candidato 2). Esse código foi feito por mim, e o spike corrige os 3 erros:</p>
+<ul>
+<li><strong>Passa das horas informadas.</strong> O motor reserva no mínimo 1 bloco por dia (<code>apps/api/src/modules/plan/engine.ts:148</code>). Com 3 h por semana em 7 dias e blocos de 50 min, o plano marca 350 min, contra 180 informados.</li>
+<li><strong>Tópico com prazo vencido some do plano.</strong></li>
+<li><strong>&quot;Vale 100% da média&quot; sem o aluno ter informado os pesos.</strong> O peso padrão é 1, então um trabalho sozinho numa disciplina aparece como 100% da média. Isso aparece na captura do Plano enviada na entrega anterior.</li>
+<li><strong>Sobrecarga (o limite).</strong> Com 3 trabalhos para amanhã, o dia de hoje chega a 480–1.200 min, contra 100–120 de capacidade. Hoje só existe o aviso amarelo. O spike não resolve isso; a avaliação 2 propõe como resolver.</li>
+</ul>
+</li>
+<li>
+<p><strong>Tela com dado velho</strong> (candidato 5). Quatro casos foram provados:</p>
+<ul>
+<li>excluir uma disciplina não atualiza as novidades do menu;</li>
+<li>mudar a meta semanal não recarrega o plano;</li>
+<li>renomear uma disciplina deixa o nome antigo em metas, aulas, trabalhos e conversas;</li>
+<li>o fim de uma sincronização não recarrega as metas.</li>
+</ul>
+<p>Um quinto caso não tem teste: enviar materiais não recarrega o plano.</p>
+</li>
+<li>
+<p><strong>Limites de formulário diferentes dos do contrato</strong> (candidato 6):</p>
+<ul>
+<li>O cronômetro não tem teto. Uma sessão de 13 h manda 780 min, a API recusa com 422 (o máximo é 720) e o tempo fica preso no aparelho.</li>
+<li>A meta semanal vai até 100 h no front e até 168 h no contrato.</li>
+</ul>
+</li>
+<li>
+<p><strong>&quot;Hoje&quot; em UTC</strong> (candidato 1). <code>/stats/week</code> sem data, às 22h30 de domingo em São Paulo, devolve a semana seguinte, enquanto o Plano diz que hoje é domingo. As telas atuais não são afetadas, porque a web sempre manda a data.</p>
+</li>
+<li>
+<p><strong>Escritas sem conferência</strong> (candidato 3):</p>
+<ul>
+<li>A regra &quot;a disciplina é do aluno&quot; de <code>insertGoal</code> existia só num comentário.</li>
+<li>&quot;Levar para as metas&quot; gravava sem validar.</li>
+</ul>
+<p>Os dois funcionam hoje por coincidência.</p>
+</li>
+</ol>
+<p><strong>Dois riscos ainda escondidos:</strong></p>
+<ul>
+<li><strong>Migração que apaga dados</strong> (candidato 7). As migrações rodam com as chaves estrangeiras ligadas (<code>apps/api/src/db/db.ts:39</code>). Mudar um <code>CHECK</code> no SQLite exige recriar a tabela. Com as chaves ligadas, isso apaga em cascata, sem erro, as linhas que dependem dela. Recriar <code>users</code> apagaria os dados de todos os alunos.
+<ul>
+<li>Conferi as 7 migrações atuais: elas só adicionam colunas, então nada se perdeu.</li>
+<li>Os candidatos 2 e 3 vão trazer migrações novas, por isso a proteção do spike 7 deve entrar antes delas.</li>
+</ul>
+</li>
+<li><strong>Gasto com IA sem querer</strong> (candidato 4). Os testes <code>e2e/google.mjs</code> e <code>e2e/lex.mjs</code> limpavam <code>OPENROUTER_*</code>, mas não <code>ANTHROPIC_*</code>. Uma chave no terminal faria esses testes gastarem dinheiro.
+<ul>
+<li>O spike corrige os dois testes.</li>
+<li>O <code>npm run dev</code> continua exposto. A proposta é usar um nome de variável próprio, como <code>TUTOR_ANTHROPIC_API_KEY</code>.</li>
+</ul>
+</li>
+</ul>
+<h2>Onde a revisão de arquitetura errou ou exagerou</h2>
+<ul>
+<li><strong>Candidato 7.</strong> &quot;8 arquivos por módulo&quot; só vale para módulos que trouxeram um serviço externo (Google com 8, materiais com 9). O plano precisou de 5, e 2 deles eram só um número fixo em testes. Nenhum dos 15 merges teve migração dos dois lados.</li>
+<li><strong>Candidato 1.</strong> &quot;Pendente = sem nota&quot; na Projeção não é divergência: é outro conceito, documentado. A divergência real são 5 janelas de datas diferentes para &quot;pendente&quot;. O &quot;hoje&quot; em UTC não afeta as telas atuais.</li>
+<li><strong>Candidato 5.</strong>
+<ul>
+<li>&quot;~20 invalidações&quot; na verdade são 44 chamadas em 25 lugares, com 19 chaves.</li>
+<li>&quot;Uma meta criada pela IA não aparece no Início&quot; é exagero hoje: a IA não grava nada, e o Início busca de novo ao abrir (os dados valem só 15 s).</li>
+</ul>
+</li>
+<li><strong>Candidato 6.</strong> O rótulo de prazo e o progresso não discordam entre front e servidor. O que discorda é <strong>quais</strong> prazos contam (defeito 1).</li>
+<li><strong>Candidato 4.</strong>
+<ul>
+<li>O que quebra o cache do prompt não é o &quot;Hoje é…&quot;. São três coisas: o primeiro nome do aluno na primeira linha, a numeração das regras que muda conforme o caso e os trechos de materiais no mesmo texto.</li>
+<li>O seam do modelo já tinha 2 adapters. O problema era a forma do pedido.</li>
+</ul>
+</li>
+<li><strong>Candidato 2.</strong> O &quot;antes&quot; estava desatualizado: o prompt e o Tutor de demonstração já usam o plano.</li>
+<li><strong>Candidato 3.</strong> &quot;Agendar revisão&quot; e &quot;ajustar o plano&quot; não existem como dados gravados hoje. Por isso ficam fora da primeira versão das ações.</li>
+<li><strong>Linhas de código.</strong> Vários números de linha da revisão vinham do commit <code>be34d8d</code> e estavam desatualizados.</li>
+</ul>
+<h2>Conflitos: os spikes se encaixam?</h2>
+<p>Cada spike foi feito sozinho sobre <code>d275458</code>. Testei os 21 pares com <code>git merge-tree</code>:</p>
+<ul>
+<li>7 pares dão conflito de merge;</li>
+<li>o candidato 7 não conflita com nenhum;</li>
+<li>os conflitos se concentram em poucos arquivos.</li>
+</ul>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Arquivo</th>
+<th>Candidatos que mexem nele</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>apps/api/src/modules/plan/engine.ts</code></td>
+<td>1, 2, 6</td>
+</tr>
+<tr>
+<td><code>apps/api/src/modules/chat/routes.ts</code></td>
+<td>1, 4, 5</td>
+</tr>
+<tr>
+<td><code>apps/api/src/modules/chat/study-context.ts</code></td>
+<td>1, 6</td>
+</tr>
+<tr>
+<td><code>apps/api/src/modules/plan/routes.ts</code></td>
+<td>1, 3</td>
+</tr>
+<tr>
+<td><code>packages/contracts/src/index.ts</code></td>
+<td>3, 6 (só as linhas de export)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Quatro ideias aparecem em dois spikes com nomes diferentes. Ao juntar, cada uma deve virar uma só:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Ideia</th>
+<th>Onde aparece</th>
+<th>Proposta</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Janela de prazos vencidos (7 dias)</td>
+<td><code>OVERDUE_WINDOW_DAYS</code> no 1, <code>DEADLINE_OVERDUE_DAYS</code> no 6</td>
+<td>Fica a do 6, em <code>packages/contracts</code>. O 1 passa a chamá-la. Os dois agentes concordam</td>
+</tr>
+<tr>
+<td>Lista de domínios alterados</td>
+<td><code>StudyDomain</code> no 3, <code>DOMAINS</code> no 5</td>
+<td>Uma lista só em <code>packages/contracts</code></td>
+</tr>
+<tr>
+<td>Eventos do chat</td>
+<td>Eventos do turno no 4, <code>chatEventSchema</code> no 5</td>
+<td>Uma união só em <code>packages/contracts</code></td>
+</tr>
+<tr>
+<td>O que a IA pode propor</td>
+<td><code>tutorActionSchema</code> no 3, <code>planAdjustmentSchema</code> no 2</td>
+<td>Uma tabela de propostas e uma confirmação para os dois tipos</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Ordem recomendada</h2>
+<p><strong>Etapa 0 · Consertos e proteção</strong> (sem IA nova; corrige o que o aluno já vê):</p>
+<ol>
+<li><strong>Candidato 7:</strong> proteções de migração. Ele não conflita com nada e precisa vir antes de qualquer migração nova.</li>
+<li><strong>Candidato 2:</strong> correções do plano e ajustes no motor.</li>
+<li><strong>Candidato 6:</strong> regras de prazo em <code>packages/contracts</code> (defeito 1) e limites de formulário.</li>
+<li><strong>Candidato 5:</strong> mapa de atualização por domínio e eventos no contrato (defeito 3).</li>
+</ol>
+<p><strong>Etapa 1 · Base para a IA:</strong></p>
+<ol start="5">
+<li><strong>Candidato 4:</strong> turno do Tutor como módulo, com o Claude ainda desligado.</li>
+<li><strong>Candidato 1:</strong> Situação do aluno, usando as regras do 6. Fica mais simples sobre o turno do 4.</li>
+</ol>
+<p><strong>Etapa 2 · A IA propõe e o aluno confirma:</strong></p>
+<ol start="7">
+<li>Candidato 3: núcleo das ações.</li>
+<li>Tabela de propostas, que vale para as ações do 3 e os ajustes do 2.</li>
+<li>Ferramenta de propor no turno do Tutor (4).</li>
+<li>Eventos <code>proposal</code> e <code>changed</code> no chat (5).</li>
+<li>Medir custo e cache com uma chave de teste e só então ligar o Claude em produção.</li>
+</ol>
+<p>Essa ordem segue as dependências entre os candidatos e reduz os conflitos. O 2 entra antes do 6 e do 1 porque os três mexem em <code>engine.ts</code>. O 1 entra depois do 6, para adotar a regra dele, e depois do 4, porque o Tutor passa a ler a situação num lugar só. O 3 entra no fim, porque conflita com o 1 em <code>plan/routes.ts</code>.</p>
+<h2>Decisões para o grupo</h2>
+<p>As mais importantes, juntando as avaliações. Cada uma traz a recomendação do agente. A lista completa está no fim de cada avaliação.</p>
+<ol>
+<li>
+<p><strong>Trabalho vencido há mais de 7 dias sai do Início e do Tutor?</strong> Recomendação dos agentes 1 e 6: sim, como já fazem os lembretes e o Plano. Depois, o Tutor pode receber só uma contagem, para sugerir marcar como entregue.</p>
+</li>
+<li>
+<p><strong>Pesos dos trabalhos.</strong> O plano deixa de citar &quot;% da média&quot; quando o aluno não informou pesos. Recomendação do agente 2: pedir os pesos na tela de Notas e criar uma coluna &quot;peso informado&quot;.</p>
+</li>
+<li>
+<p><strong>Provedor e modelo do Tutor.</strong> Recomendação do agente 4:</p>
+<ul>
+<li>usar Claude direto pelo SDK oficial;</li>
+<li>modelo <code>claude-opus-5-5</code> com esforço <code>low</code>;</li>
+<li>decidir só depois de medir o custo.</li>
+</ul>
+<p>A estimativa do agente é de US$ 0,024 a 0,044 por pergunta, 3 a 6 vezes o Haiku 4.5 de hoje no OpenRouter. O cache economiza só de 8 a 14%.</p>
+</li>
+<li>
+<p><strong>Nome da variável da chave.</strong> Usar um nome próprio, como <code>TUTOR_ANTHROPIC_API_KEY</code>, para o <code>npm run dev</code> não ligar a IA paga sem querer.</p>
+</li>
+<li>
+<p><strong>LGPD.</strong> Atualizar o aviso aos alunos com o que vai para o provedor de IA (notas e trechos dos materiais incluídos) e conferir nos termos a retenção dos dados.</p>
+</li>
+<li>
+<p><strong>Propostas da IA:</strong></p>
+<ul>
+<li>sempre com confirmação do aluno;</li>
+<li>vencem em 24 h;</li>
+<li>a IA nunca apaga nada e nunca mexe em nota, peso, sessão de estudo, conta ou dados do LEX (lista completa na avaliação 3).</li>
+</ul>
+</li>
+<li>
+<p><strong>Cópia do banco antes de migrar.</strong> Recomendação do agente 7: aceitar a cópia automática no volume e apagar à mão as antigas. Adotar também a regra &quot;migração só acrescenta&quot;.</p>
+</li>
+<li>
+<p><strong>Nomes no código.</strong> Ações e domínios em inglês (<code>goal.create</code>, <code>goals</code>), como o resto do código. As telas continuam em português.</p>
+</li>
+</ol>
+<h2>Como usar um spike</h2>
+<p>Os patches valem sobre <code>d275458</code>, o commit atual desta branch, e cada um foi testado sozinho. Para experimentar um:</p>
+<pre><code class="language-bash">git apply docs/arquitetura/viabilidade/spikes/candidato-7.patch
+</code></pre>
+<p>Para juntar vários, siga a ordem acima e resolva os conflitos da tabela. As branches locais <code>spike/candidato-N</code> existiam só no ambiente onde os agentes trabalharam. Os patches são a cópia que fica.</p>
+<p class="top"><a href="#topo">↑ voltar ao topo</a></p></section>
+<section id="candidato-1"><h1>Candidato 1 · Um módulo só para a Situação do aluno</h1>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Veredito</td>
+<td>Fazer agora</td>
+</tr>
+<tr>
+<td>Viabilidade técnica</td>
+<td>Alta</td>
+</tr>
+<tr>
+<td>Esforço estimado</td>
+<td>P (até 1 dia) para terminar o lado da API a partir do spike. Estimativa: supõe que o grupo aceite as mudanças de comportamento listadas em &quot;Custos e riscos&quot;. Levar a mesma regra para o front é parte do candidato 6 (mais ~meio dia, estimativa)</td>
+</tr>
+<tr>
+<td>Risco</td>
+<td>Baixo: é só leitura, sem migração de banco, e os testes antigos do contexto do Tutor passaram sem mudar uma linha</td>
+</tr>
+<tr>
+<td>Depende de</td>
+<td>nenhum (os candidatos 2, 4 e 6 se apoiam nele)</td>
+</tr>
+<tr>
+<td>Spike</td>
+<td>módulo <code>situation/</code> criado a partir do <code>plan/snapshot.ts</code>, Tutor e Plano lendo dele, &quot;hoje&quot; único · API 324 passaram (1 pulado) · web 259 passaram · typecheck ok</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Resumo</h2>
+<p>O relatório diz que &quot;pendente&quot; e &quot;hoje&quot; já significam coisas diferentes em cada leitor. Isso é verdade, mas não do jeito descrito: a diferença real de &quot;pendente&quot; é a <strong>janela de datas</strong> (cinco janelas diferentes), não &quot;status vs. sem nota&quot;. Provei duas divergências com testes que falham no código atual e passam no spike: (1) com 8 trabalhos antigos esquecidos no LEX, o Tutor não vê o trabalho que vence amanhã, mas o Plano vê; (2) às 22h30 de domingo em São Paulo, <code>/stats/week</code> sem data devolve a semana seguinte, enquanto <code>/study-plan</code> diz que hoje é domingo. O spike transformou o <code>snapshot.ts</code> num módulo próprio, <code>apps/api/src/modules/situation/</code>, com uma leitura e regras puras, e migrou o Tutor. Recomendo fazer agora: o custo é pequeno e é a base dos candidatos 2, 4 e 6.</p>
+<h2>O que existe hoje</h2>
+<p>Linhas no commit <code>d275458</code>.</p>
+<p><strong>Quem lê a Situação.</strong> Só dois leitores no servidor interpretam a situação inteira: o Tutor (<code>chat/study-context.ts:82-149</code>, SQL próprio) e o Plano (<code>plan/snapshot.ts:64-145</code>, a &quot;primeira fatia&quot; deste módulo). O relatório também conta <code>lessons/routes.ts</code>, <code>calendar/routes.ts</code> e <code>grades/routes.ts</code>. Essas rotas só listam linhas para uma tela ou um arquivo .ics. Elas não definem &quot;pendente&quot; nem &quot;hoje&quot; e não devem migrar. A projeção de notas já é uma função única (<code>grades/calc.ts:60</code>), usada pela rota e pelo snapshot: aí não há cópia.</p>
+<p><strong>O turno do chat já lia o banco duas vezes.</strong> <code>chat/routes.ts:136-137</code> chama <code>loadStudyData</code> e depois <code>studyPlanContext</code>, que chama <code>loadStudentSituation</code> de novo (<code>plan/repo.ts:58</code>). Com diagnóstico salvo, são 12 consultas por mensagem (medido, abaixo).</p>
+<p><strong>&quot;Pendente&quot; (trabalho), definição por definição:</strong></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Leitor</th>
+<th>Arquivo:linha</th>
+<th>Regra</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tutor, texto da IA</td>
+<td><code>chat/study-context.ts:109-110</code></td>
+<td>status <code>pendente</code>, <strong>sem limite de data</strong>, os 8 de prazo mais antigo</td>
+</tr>
+<tr>
+<td>Tutor, modo demonstração</td>
+<td><code>chat/study-context.ts:204</code></td>
+<td>status <code>pendente</code> e prazo ≥ hoje</td>
+</tr>
+<tr>
+<td>Plano, prioridade</td>
+<td><code>plan/engine.ts:71</code></td>
+<td>status <code>pendente</code>, de hoje a hoje+14</td>
+</tr>
+<tr>
+<td>Plano, tarefas</td>
+<td><code>plan/engine.ts:156-159</code></td>
+<td>status <code>pendente</code>, de hoje−7 (<code>OVERDUE_LOOKBACK</code>, :35) a hoje+30</td>
+</tr>
+<tr>
+<td>Lembretes (front)</td>
+<td><code>web/lib/reminders.ts:26,30,45</code></td>
+<td>status <code>pendente</code>, de hoje−7 a hoje+3</td>
+</tr>
+<tr>
+<td>&quot;Prazos próximos&quot; (front)</td>
+<td><code>web/pages/Dashboard.tsx:124</code></td>
+<td>status <code>pendente</code>, <strong>sem limite de data</strong>, os 3 mais antigos</td>
+</tr>
+<tr>
+<td>Selo &quot;Em atraso&quot; (front)</td>
+<td><code>web/components/items.tsx:50</code>, <code>GradesPanel.tsx:15</code></td>
+<td>status <code>pendente</code> e prazo &lt; hoje</td>
+</tr>
+<tr>
+<td>Projeção de notas</td>
+<td><code>grades/calc.ts:28</code></td>
+<td><code>grade === null</code> (&quot;restante&quot;)</td>
+</tr>
+</tbody>
+</table></div>
+<p>A última linha não é uma divergência: &quot;sem nota&quot; é outro conceito, e o contrato já explica isso (<code>packages/contracts/src/grades.ts:7</code>: &quot;restante = sem nota (pendente ou entregue aguardando correção)&quot;). O problema é usar a mesma palavra para os dois. A divergência real está nas janelas. O LEX marca como <code>pendente</code> todo trabalho sem entrega (<code>apps/scraper/src/adapters/blackboard.ts:79-83</code>), então trabalho que o aluno pulou fica &quot;pendente&quot; para sempre e ocupa as vagas do Tutor e do painel.</p>
+<p><strong>&quot;Hoje&quot;, definição por definição:</strong></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Onde</th>
+<th>Arquivo:linha</th>
+<th>Regra</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tutor</td>
+<td><code>chat/routes.ts:135</code></td>
+<td>data do cliente, senão data de São Paulo</td>
+</tr>
+<tr>
+<td>Plano</td>
+<td><code>plan/routes.ts:46</code></td>
+<td>data do cliente, senão data de São Paulo</td>
+</tr>
+<tr>
+<td>Semana (estatísticas)</td>
+<td><code>study/routes.ts:38</code></td>
+<td>data do cliente, senão <strong>data UTC</strong></td>
+</tr>
+<tr>
+<td>Data de conclusão do tópico</td>
+<td><code>plan/snapshot.ts:129</code></td>
+<td>sempre São Paulo (<code>APP_TIMEZONE</code>), mesmo com a data do cliente em outro fuso</td>
+</tr>
+<tr>
+<td>Seed</td>
+<td><code>seed/demo.ts:23</code></td>
+<td>fuso do processo (UTC no Docker)</td>
+</tr>
+<tr>
+<td>Front</td>
+<td><code>web/lib/dates.ts:14</code></td>
+<td>fuso do aparelho; enviado em <code>sse.ts:49</code>, <code>queries.ts:137,258</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Correção ao relatório: o &quot;hoje = UTC&quot; da semana só acontece quando o cliente não manda <code>today</code>, e o front sempre manda (<code>queries.ts:137</code>). Hoje a tela não é afetada. O risco é para o próximo leitor que chamar sem data (uma ferramenta da IA, por exemplo). O servidor não sabe o fuso do aluno: não há coluna de fuso no banco (busca por <code>time_zone</code>/<code>timezone</code> em <code>apps/api/src</code>: nada fora de <code>lib/dates.ts</code>).</p>
+<p>Outras correções: <code>Dashboard.tsx:73</code> (citado no relatório) é o cabeçalho do card &quot;Plano de hoje&quot;; a lógica de prazos está em <code>Dashboard.tsx:124</code>. E o Plano não &quot;seria a 7ª cópia&quot;: ele já tem a sua (<code>snapshot.ts</code>).</p>
+<h2>Proposta</h2>
+<p>Termos usados aqui. <strong>Módulo</strong>: uma pasta com uma responsabilidade. <strong>Interface</strong>: tudo o que quem chama precisa saber (tipos, regras, erros). <strong>Seam</strong>: o lugar onde a interface mora. <strong>Adapter</strong>: uma implementação que encaixa no seam. Um módulo é <strong>profundo</strong> quando a interface é pequena e esconde muito trabalho; <strong>raso</strong> quando a interface é quase do tamanho do que ela esconde. <strong>Alavancagem</strong>: o que quem chama ganha. <strong>Localidade</strong>: o que quem mantém ganha (mudar num lugar só).</p>
+<p><strong>O módulo</strong> (<code>apps/api/src/modules/situation/</code>; o seam é o <code>index.ts</code>):</p>
+<pre><code class="language-ts">// Leitura: 7 consultas fixas, só do próprio aluno, nunca lança erro por falta de dados.
+export function loadStudentSituation(db: Db, userId: number, today: string): StudentSituation;
+
+export interface StudentSituation {
+  today: string;                       // AAAA-MM-DD, já resolvido por studentToday
+  weeklyGoalMinutes: number;
+  subjects: SituationSubject[];        // ordem: nome (sem caixa), id
+  assignments: SituationAssignment[];  // todos, por prazo e id; cada um com `share` (% da média)
+  lessons: SituationLesson[];          // de today−3 a today+14, por data e horário
+}
+// SituationSubject = { id, name, color, projection: GradeProjection, topics, materialFolders, recentMinutes }
+
+// Regras puras (sem banco):
+export const OVERDUE_WINDOW_DAYS = 7;
+export function isOpenTopic(t: Pick&lt;SituationTopic, 'status'&gt;): boolean;        // pendente ou estudando
+export function isToDo(a: Pick&lt;SituationAssignment, 'status'&gt;): boolean;        // &quot;a fazer&quot;: status 'pendente'
+export function isActionable(a: Pick&lt;SituationAssignment, 'status' | 'dueDate'&gt;, today: string): boolean;
+export function actionableAssignments(s: StudentSituation): SituationAssignment[];
+export function studentToday(clientDate: string | undefined, now: Date): string; // nunca UTC
+</code></pre>
+<p>Os leitores recebem o objeto e fazem o próprio recorte, de forma pura: o Plano com <code>buildPlan(situation, profile)</code> (já era assim), o Tutor com <code>studyDataFrom(situation, subjectId)</code> (novo).</p>
+<p><strong>Por que uma função que devolve tudo, e não várias consultas pequenas.</strong> Medi o custo com um script sobre o seed de demonstração (<code>seedDemo</code>, aluno com 4 disciplinas, 26 tópicos, 4 trabalhos, 8 aulas, 20 sessões; script fora do repositório, em <code>evidencias/c1/bench.mts</code>, contando chamadas a <code>db.prepare</code>):</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Medida (média de 2000 execuções)</th>
+<th>Antes</th>
+<th>Depois do spike</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>loadStudentSituation</code>: consultas / tempo</td>
+<td>7 / 1458–1544 µs (2 execuções)</td>
+<td>7 / 249 µs</td>
+</tr>
+<tr>
+<td>só o SQL dessas 7 consultas</td>
+<td>204 µs</td>
+<td>149 µs</td>
+</tr>
+<tr>
+<td><code>dateInZone</code>, uma chamada</td>
+<td>77 µs</td>
+<td>1,3 µs</td>
+</tr>
+<tr>
+<td>turno do chat com diagnóstico (contexto + plano de hoje)</td>
+<td>12 / 2111–2324 µs</td>
+<td>8 / 837 µs</td>
+</tr>
+<tr>
+<td>turno do chat sem diagnóstico, visão geral</td>
+<td>4+1 / ~180–245 µs</td>
+<td>7+1 / ~250 µs</td>
+</tr>
+<tr>
+<td>mesmo aluno com +400 tópicos (200 concluídos), +400 trabalhos, +2000 sessões: situação / turno</td>
+<td>19006 µs / 21891 µs</td>
+<td>2787 µs / 8576 µs</td>
+</tr>
+</tbody>
+</table></div>
+<p>Achado inesperado: o custo do snapshot não era SQL. Cerca de 75% do tempo vinha de criar um <code>Intl.DateTimeFormat</code> novo a cada tópico concluído (<code>lib/dates.ts:37-39</code>). Guardar um formatador por fuso resolveu (está no spike). Essa correção vale sozinha, com ou sem o módulo. O ganho do módulo em si é ler o banco uma vez por turno: 12 → 8 consultas. Sem diagnóstico, o Tutor passa de 5 para 8 consultas, mas o tempo fica igual (~0,25 ms). Perto de uma resposta da IA (segundos), isso não pesa.</p>
+<p><strong>Teste de deleção.</strong> Se eu apagar o módulo, as 7 consultas, a projeção por disciplina, a conversão de fuso e as regras voltam para dois leitores (Tutor e Plano), e a divergência das janelas volta junto: ele é profundo. Se eu apagasse uma &quot;consulta pequena&quot; (por exemplo, <code>toDoAssignments(db, userId)</code>), o SQL dela voltaria igual para quem chama: seria raso.</p>
+<p><strong>Seam e adapters.</strong> Não criei uma interface de repositório, porque só haveria um adapter (SQLite) e um adapter só é um seam hipotético. O seam real é o próprio tipo <code>StudentSituation</code>: ele tem dois produtores, o SQLite em produção (com <code>:memory:</code> nos testes) e o objeto escrito à mão nos testes do motor (<code>test/plan-engine.test.ts:38-66</code>) e do Tutor (<code>test/situation.test.ts</code>). Com dois produtores, o seam já é real.</p>
+<p><strong>Alternativas consideradas.</strong></p>
+<ul>
+<li><em>Várias consultas focadas</em> (<code>openTopics</code>, <code>toDoAssignments</code>, <code>weekMinutes</code>...): cada leitor combinaria 4 a 6 chamadas, as definições ficariam espalhadas em cláusulas <code>where</code>, e testar exigiria banco. Não escolhi porque isso não acaba com a divergência: cada leitor escolheria a sua combinação.</li>
+<li><em>A semana de estudo (<code>/stats/week</code>) dentro da Situação</em>: não migrei. A semana é um relatório de uma semana qualquer (a tela Progresso navega entre semanas, <code>Progress.tsx:239-240</code>), não &quot;a situação agora&quot;. Só o &quot;hoje&quot; dela foi unificado.</li>
+<li><em>Um endpoint <code>/api/situation</code> para o front</em>: não recomendo (ver &quot;Custos e riscos&quot;, PWA).</li>
+</ul>
+<h2>O que o spike provou</h2>
+<p>Commit local <code>09bd19a</code> no worktree; patch em <code>spikes/candidato-1.patch</code> (13 arquivos, +481/−98).</p>
+<ul>
+<li><code>apps/api/src/modules/situation/load.ts</code>: o antigo <code>plan/snapshot.ts</code> movido (<code>git mv</code>). As aulas agora trazem <code>start</code>, <code>end</code> e <code>room</code>, porque o Tutor precisa delas.</li>
+<li><code>situation/rules.ts</code>: as regras puras. <code>situation/index.ts</code>: o seam.</li>
+<li><code>chat/study-context.ts</code>: <code>loadStudyData</code> virou um atalho de uma linha; o recorte é <code>studyDataFrom(situation, subjectId)</code>, puro. Na conversa de uma disciplina o Tutor ganhou uma linha &quot;Notas: média atual…; precisa de média X nos N trabalho(s) sem nota&quot;, tirada da projeção que já estava na Situação: nenhuma consulta nova.</li>
+<li><code>chat/routes.ts</code>: uma leitura da Situação por turno, usada pelo contexto e pelo plano de hoje (<code>plan/repo.ts</code>: <code>studyPlanContext</code> agora recebe a situação).</li>
+<li><code>plan/engine.ts</code>: usa <code>isToDo</code>, <code>isActionable</code> e <code>isOpenTopic</code> no lugar das comparações soltas; <code>OVERDUE_LOOKBACK</code> saiu.</li>
+<li><code>plan/routes.ts</code>, <code>study/routes.ts</code>: <code>studentToday</code> nos dois. <code>lib/dates.ts</code>: cache do formatador.</li>
+</ul>
+<p>Testes. Primeiro escrevi <code>test/situation-drift.test.ts</code> contra o código antigo e os 2 testes falharam (saída em <code>evidencias/c1/red.txt</code>):</p>
+<ul>
+<li>Tutor: <code>expected '…' to contain 'Relatório final — prazo 2026-11-07 (amanhã), pendente'</code>; o bloco enviado à IA listava só &quot;Lista antiga 1…8 (venceu há 59–66 dias)&quot;, enquanto o <code>/study-plan</code> do mesmo dia tinha o relatório.</li>
+<li>Semana: <code>expected '2026-11-09' to be '2026-11-02'</code> (o Plano disse <code>2026-11-08</code>, domingo).</li>
+</ul>
+<p>Depois do spike os dois passam. <code>test/situation.test.ts</code> (9 testes) cobre a interface nova: isolamento entre alunos, janela das aulas, &quot;sem nota&quot; ≠ &quot;a fazer&quot;, data de conclusão em São Paulo, <strong>custo fixo de 7 consultas</strong> com 600 linhas a mais, limites da janela de 7 dias, <code>studentToday</code>, o recorte do Tutor a partir de um objeto escrito à mão (sem banco), a linha de notas e &quot;o turno do chat lê <code>assignments</code> uma vez só&quot;. Esse último eu não rodei contra o código antigo, porque ele importa o módulo novo. Pela leitura do código, o antigo faria 3 leituras de <code>assignments</code> (<code>study-context.ts:105,114</code> e <code>snapshot.ts:78</code>).</p>
+<p>Os 3 testes de <code>loadStudyData</code> em <code>test/study-context.test.ts</code> passaram <strong>sem alteração</strong> com a implementação nova. Em <code>test/plan-engine.test.ts</code> mudaram o import e 2 objetos de aula (campos novos).</p>
+<p>Comandos finais (no worktree):</p>
+<ul>
+<li><code>cd apps/api &amp;&amp; npx vitest run</code> → <code>Test Files 24 passed (24)</code>, <code>Tests 324 passed | 1 skipped (325)</code> (antes: 313 + 1 pulado; +11 testes novos).</li>
+<li><code>cd apps/web &amp;&amp; npx vitest run</code> → <code>Test Files 35 passed (35)</code>, <code>Tests 259 passed (259)</code>.</li>
+<li><code>npm run typecheck</code> → saída 0.</li>
+</ul>
+<p>O que o spike <strong>não</strong> provou: o front continua com as suas janelas (<code>reminders.ts</code>, <code>Dashboard.tsx:124</code>); não medi em produção nem com o banco em disco (só <code>:memory:</code>); não pus os minutos da semana no Tutor; não testei com aluno fora do fuso de São Paulo.</p>
+<h2>Custos e riscos</h2>
+<ul>
+<li><strong>Mudanças de comportamento</strong> (todas no Tutor e na semana):
+<ol>
+<li>o Tutor não vê mais trabalhos &quot;pendentes&quot; vencidos há mais de 7 dias;</li>
+<li>o Tutor só vê aulas até hoje+14 (antes, as 5 próximas sem limite). Nas férias ele pode ficar sem aulas no contexto;</li>
+<li>na visão geral, o desempate da ordem dos tópicos usa a posição dentro da disciplina e depois o nome (antes: <code>position</code> e <code>id</code>). O resultado é igual quando as posições são contínuas. A rota cria com <code>max + 1</code> (<code>topics/routes.ts:40</code>), mas apagar um tópico deixa um buraco, e aí a ordem entre disciplinas pode mudar um pouco;</li>
+<li><code>/stats/week</code> sem <code>today</code> passa a usar a data de São Paulo. A tela não muda, porque sempre manda a data.</li>
+</ol>
+</li>
+<li><strong>Produção</strong> (<code>docs/deploy.md</code>): sem migração, sem variável nova, sem mudança no Docker. O better-sqlite3 é síncrono, então cada turno trava o processo por ~0,25 ms (seed) a ~8,6 ms (aluno com centenas de itens, onde o motor do plano é a maior parte). Com uma instância e poucos alunos, isso é aceitável.</li>
+<li><strong>Notas para o provedor de IA</strong>: a linha &quot;Notas:&quot; manda a média e a nota necessária para o OpenRouter. O Tutor já mandava notas de trabalhos corrigidos (<code>study-context.ts:113-121</code>), então o tipo de dado não muda, mas é bom o grupo decidir isso de forma explícita (LGPD).</li>
+<li><strong>PWA e um endpoint para o front.</strong> O service worker guarda cada GET de <code>/api</code> pela URL exata e usa essa cópia sem conexão (<code>web/src/pwa/sw.ts:60-74</code>, <code>routing.ts:36-45</code>). Os lembretes funcionam offline num dia novo porque a lista vem de <code>/api/assignments</code> (sem data na URL, <code>queries.ts:161</code>) e a urgência é calculada no aparelho com <code>todayLocal()</code>. Se a urgência viesse do servidor, ou a URL teria a data (sem conexão no dia seguinte: nada no cache) ou não teria (rótulos velhos, &quot;vence amanhã&quot; no dia do prazo). Isso já acontece hoje com <code>/study-plan?today=</code> e <code>/stats/week?…&amp;today=</code>. Conclusão: <strong>nada de endpoint de Situação para o front</strong>. O que o front precisa é da mesma <em>regra</em>, como função pura no pacote <code>@edumind/contracts</code>, que os dois lados já importam.</li>
+<li><strong>Curva de aprendizado</strong>: baixa. É um padrão só (&quot;leia a Situação, recorte com função pura&quot;), e o motor do Plano já seguia esse padrão.</li>
+</ul>
+<h2>Como isso ajuda a IA no app</h2>
+<ul>
+<li><strong>Tutor</strong>: vê a projeção de notas (feito no spike) e os mesmos trabalhos que o Plano e os lembretes. Ler uma vez por turno também deixa barato pôr mais fatos no contexto, como os minutos da semana.</li>
+<li><strong>Plano de estudos (candidato 2)</strong>: o motor já é puro sobre <code>StudentSituation</code>; agora as regras de &quot;a fazer&quot; e &quot;hoje&quot; são as mesmas do Tutor. Os testes do motor continuam sem banco.</li>
+<li><strong>Coach de trabalhos</strong>: tudo o que ele precisa (prazo, peso na média, projeção, pastas de materiais) já está na Situação. Um recorte <code>assignmentCoachContext(situation, assignmentId)</code> seria uma função pura nova, sem SQL.</li>
+<li><strong>Ferramentas da IA (candidatos 3 e 4)</strong>: uma ferramenta &quot;ler situação&quot; devolve um recorte do mesmo objeto, com <code>studentToday</code> resolvendo a data sem cair em UTC.</li>
+<li><strong>Cache de prompt</strong>: o relatório pede dados estáveis antes de &quot;Hoje é…&quot;. Com o recorte puro, mudar a ordem do bloco é uma mudança em <code>renderStudyContext</code>, sem tocar em SQL. Não fiz essa mudança.</li>
+</ul>
+<h2>Plano em passos pequenos</h2>
+<p>Cada passo mantém os testes verdes e pode virar um commit (os passos 1 a 6 já estão no patch, mas podem ser aplicados um por um).</p>
+<ol>
+<li>Cache do <code>Intl.DateTimeFormat</code> em <code>lib/dates.ts</code> (independente; é o maior ganho de tempo).</li>
+<li><code>git mv plan/snapshot.ts situation/load.ts</code> + <code>situation/index.ts</code>; ajustar imports. Sem mudar comportamento.</li>
+<li><code>situation/rules.ts</code> com testes; o motor do Plano passa a usá-las (mesma janela de 7 dias, sem mudar comportamento).</li>
+<li><code>studentToday</code> nas rotas do chat, do plano e da semana + o teste &quot;domingo 22:30&quot;.</li>
+<li>Tutor: <code>studyDataFrom</code> sobre a Situação, uma leitura por turno + o teste &quot;8 trabalhos esquecidos&quot;.</li>
+<li>Linha &quot;Notas:&quot; no Tutor (depois da decisão 3 abaixo).</li>
+<li>(Candidato 6) Levar <code>OVERDUE_WINDOW_DAYS</code> e <code>isActionable</code> para <code>packages/contracts</code>; <code>reminders.ts</code> e <code>Dashboard.tsx:124</code> passam a usá-las, e &quot;Prazos próximos&quot; ganha a janela.</li>
+<li>(Opcional) Minutos da semana na Situação, para o Tutor dizer &quot;X de Y min nesta semana&quot;.</li>
+</ol>
+<h2>Decisões para o grupo</h2>
+<ol>
+<li><strong>Até quando um trabalho &quot;pendente&quot; vencido ainda conta?</strong> Recomendo 7 dias para todos (Tutor, Plano, lembretes, painel), como lembretes e Plano já fazem. Os mais antigos podem virar uma linha de contagem depois, se fizer falta.</li>
+<li><strong>Dois nomes para duas coisas.</strong> Recomendo &quot;a fazer&quot; (status <code>pendente</code>) e &quot;aguardando nota&quot; (entregue sem nota) na tela e no prompt, e reservar &quot;pendente&quot; para o status do LEX.</li>
+<li><strong>Mandar a projeção de notas para a IA?</strong> Recomendo sim: o Tutor já recebe notas, e &quot;quanto preciso tirar&quot; é uma pergunta típica do aluno. Registrar a decisão por causa da LGPD.</li>
+<li><strong>Guardar o fuso do aluno?</strong> Recomendo não agora: a data vem do aparelho e, sem ela, vale São Paulo. Rever se entrar aluno de outro fuso (Manaus, Acre).</li>
+<li><strong>Um endpoint de Situação para o front?</strong> Recomendo não, por causa do modo offline do PWA. Compartilhar a regra pelo pacote de contratos.</li>
+<li><strong>Uma função que devolve tudo ou consultas pequenas?</strong> Recomendo uma função: 7 consultas fixas, ~0,25 ms no seed.</li>
+</ol>
+<h2>Recomendação</h2>
+<p>Fazer agora, começando pelos passos 1 a 5 (já prontos no patch). O módulo é profundo: uma leitura e cinco regras puras escondem 7 consultas, a projeção e o fuso. Ele corrige duas divergências reais, provadas por testes que falhavam, e deixa o turno do chat mais barato (12 → 8 consultas; ~2,2 ms → ~0,8 ms no seed). O relatório exagerou em dois pontos: &quot;pendente = sem nota&quot; não é divergência, e o &quot;hoje = UTC&quot; não atinge a tela atual. Mesmo assim, a proposta se sustenta pelas janelas de &quot;pendente&quot; e pelo custo. O front fica para o candidato 6, com a regra no pacote de contratos e não num endpoint.</p>
+<p class="top"><a href="#topo">↑ voltar ao topo</a></p></section>
+<section id="candidato-2"><h1>Candidato 2 · Plano de estudos como módulo profundo e puro (a IA ajusta, não inventa)</h1>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Veredito</td>
+<td>Fazer agora (motor, ajustes e formulário na tela). A proposta feita pela IA fica para depois dos candidatos 3 e 4</td>
+</tr>
+<tr>
+<td>Viabilidade técnica</td>
+<td>Alta</td>
+</tr>
+<tr>
+<td>Esforço estimado</td>
+<td>M (estimativa: 2 a 3 dias para guardar os ajustes, criar as rotas, o formulário e a lista de ajustes ativos; supõe o spike aplicado e não inclui a ferramenta da IA)</td>
+</tr>
+<tr>
+<td>Risco</td>
+<td>Baixo: o motor é puro e tem 33 testes sem banco; o risco que sobra é a IA errar a data da prova, e a confirmação na tela cobre isso</td>
+</tr>
+<tr>
+<td>Depende de</td>
+<td>nenhum para o motor e o formulário; candidatos 3 e 4 para a IA propor ajustes; o candidato 1 muda onde mora o tipo <code>StudentSituation</code></td>
+</tr>
+<tr>
+<td>Spike</td>
+<td>4 tipos de ajuste no contrato e no motor + 3 bugs corrigidos · API 327 passaram, 1 pulado · web 259 passaram · typecheck ok</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Resumo</h2>
+<p>O plano de estudos já existe no commit <code>d275458</code> e é um módulo profundo de verdade: uma chamada (<code>buildPlan</code>) devolve a semana inteira, e as regras moram num arquivo só. A revisão achou três bugs com efeito real: o plano passa das horas que o aluno informou (350 min numa semana de 180), um tópico com prazo vencido some do plano, e o plano diz &quot;vale 100% da média&quot; quando o aluno nunca informou pesos. Também achou que a sobrecarga (dias com mais tarefas do que tempo) não é tratada: com três trabalhos para amanhã, o plano de hoje chega a 1.200 min. A metade que faltava, &quot;a IA ajusta, não inventa&quot;, virou uma lista fechada de 4 ajustes que o motor confere contra os dados do aluno antes de aplicar. Recomendo aplicar o spike agora, guardar os ajustes numa tabela e oferecer um formulário (funciona sem chave de IA); a IA entra depois, só propondo ajustes desta lista.</p>
+<h2>O que existe hoje</h2>
+<p>Termos usados: <strong>módulo</strong> é um pedaço de código com uma porta de entrada; <strong>interface</strong> é tudo o que quem chama precisa saber (tipos, regras, erros); <strong>profundo</strong> quer dizer interface pequena com muito comportamento atrás; <strong>função pura</strong> devolve sempre o mesmo resultado para a mesma entrada e não lê banco nem relógio.</p>
+<p><strong>O módulo é profundo.</strong> As citações abaixo são do <code>d275458</code>.</p>
+<ul>
+<li><code>buildPlan(s, profile, personalized, horizon)</code> em <code>apps/api/src/modules/plan/engine.ts:132-137</code> recebe a Situação do aluno e o perfil e devolve o plano. Atrás dele há cerca de 400 linhas de regras: prioridade (<code>:50-116</code>), etapas de trabalho (<code>:248-320</code>), revisões espaçadas (<code>:374-395</code>), revisão de aula (<code>:397-426</code>) e tempo livre (<code>:497-525</code>).</li>
+<li>É pura: não importa banco nem relógio (<code>engine.ts:1-13</code>), e o teste <code>plan-engine.test.ts:133-139</code> confere que duas chamadas dão o mesmo resultado.</li>
+<li>Três chamadores passam por ela: <code>GET /study-plan</code> (<code>routes.ts:48</code>), &quot;levar para as metas&quot; (<code>routes.ts:60</code>) e o contexto do Tutor (<code>repo.ts:58</code>). Isso é <strong>alavancagem</strong>: o que quem chama ganha. As regras num arquivo só são a <strong>localidade</strong>: o que quem mantém ganha.</li>
+</ul>
+<p><strong>Onde a interface vaza.</strong></p>
+<ul>
+<li>O parâmetro <code>horizon</code> não tem nenhum chamador (busca por <code>buildPlan(</code> com 4 argumentos: 0 resultados). Ele também depende de um detalhe escondido: <code>snapshot.ts:86</code> só carrega aulas até <code>today + 14</code>, então um horizonte maior perderia revisões de aula sem aviso.</li>
+<li><code>subjectPriorities</code> e <code>assignmentBuffer</code> são exportadas só para teste (<code>engine.ts:50</code>, <code>:244</code>). O resultado de <code>subjectPriorities</code> já sai no plano (<code>plan.priorities</code>), então dá para testar pela interface.</li>
+<li>As rotas guardam regra de negócio: a rota filtra as disciplinas &quot;difíceis&quot; com SQL próprio (<code>routes.ts:39-40</code>) e repete a janela de 7 dias (<code>routes.ts:57-59</code>). &quot;Levar para as metas&quot; faz a deduplicação e a gravação dentro da rota (<code>routes.ts:62-76</code>). Esse é o terreno do candidato 3.</li>
+<li><code>plan/repo.ts:3</code> importa o tipo <code>StudyPlanContext</code> do módulo do chat: o plano conhece o formato do Tutor. É um acoplamento pequeno, mas na direção errada.</li>
+<li><code>snapshot.ts:64-145</code> faz 7 consultas próprias (users, subjects, topics, assignments, lessons, study_sessions, materials). É a &quot;7ª cópia&quot; de SQL que o candidato 1 aponta.</li>
+</ul>
+<p><strong>Testes.</strong> Antes do spike, <code>plan-engine.test.ts</code> tinha 20 testes: 4 do perfil, 13 pelo <code>buildPlan</code> e 3 que passam por fora da interface (<code>subjectPriorities</code> em <code>:106-123</code> e <code>assignmentBuffer</code> em <code>:125-130</code>). <code>plan.test.ts</code> tinha 10 testes de rota. Baseline do arquivo: 30 passaram.</p>
+<p><strong>Bugs encontrados</strong> (cada um tem teste que falhou antes da correção):</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>O que acontece</th>
+<th>Evidência</th>
+<th>Corrigido?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>O tempo livre passa das horas informadas. A capacidade do dia é <code>round(horas ÷ dias ÷ bloco)</code> com mínimo de 1 bloco (<code>engine.ts:148</code>).</td>
+<td>3 h/semana, 7 dias, blocos de 50 min: plano com 350 min. 1 h e 7 dias: 140 min. 10 h e 5 dias: 625 min. Isso contradiz a promessa de <code>docs/pesquisa/tecnicas-de-estudo.md:102</code> (&quot;o tempo livre do plano cabe na carga semanal&quot;)</td>
+<td>Sim</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Um tópico aberto com prazo vencido some do plano. O tempo livre só aceita tópicos sem prazo ou com prazo depois do plano (<code>engine.ts:445</code>), e a véspera só vale para prazos de hoje em diante (<code>:165</code>).</td>
+<td>Teste com tópico &quot;estudando&quot; vencido em 20/10: nenhuma tarefa dele. No seed de demonstração, os prazos são relativos ao dia do seed (<code>seed/demo.ts:204</code>), então a partir do 4º dia depois do seed &quot;Aprendizado supervisionado&quot; some</td>
+<td>Sim</td>
+</tr>
+<tr>
+<td>3</td>
+<td>O plano inventa o peso do trabalho. O peso padrão é 1 (<code>db/003-grades.sql:6</code>), e com um trabalho só na disciplina a fatia vira 100% (<code>grades/calc.ts:80</code>).</td>
+<td>Com os dados do portal de teste, a rota devolve &quot;Trabalho &quot;Projeto G2&quot; vence hoje (100% da média)&quot;</td>
+<td>Sim (texto)</td>
+</tr>
+</tbody>
+</table></div>
+<p>O bug 3 importa para este candidato: quem inventava um número era o próprio motor, não a IA. O spike só cita a % quando algum peso da disciplina foi mudado pelo aluno. É uma heurística (<code>snapshot.ts:118</code>). O certo é uma coluna que diga &quot;peso informado&quot;. As contas continuam supondo pesos iguais, como diz o comentário da migração.</p>
+<p>Casos verificados sem bug: sem disciplinas, o plano sai vazio (<code>plan-engine.test.ts:256-263</code>). Com horizonte 0, a função devolve 0 dias e não quebra. O fuso tem um detalhe menor: <code>snapshot.ts:129</code> converte a data de conclusão sempre no fuso de São Paulo, enquanto <code>today</code> vem do navegador (<code>routes.ts:46</code>). Fora desse fuso, perto da meia-noite, a revisão pode cair um dia antes ou depois.</p>
+<p><strong>Sobrecarga (dias acima da capacidade): não está bem tratada.</strong> Medido com 3 trabalhos de 33% para amanhã: hoje fica com 480, 600 e 1.200 min para blocos de 20, 25 e 50 min, com capacidade de 100 a 120 min. Com 4 trabalhos para daqui a 7 dias e blocos de 50 min, a terça fica com 600 min para 100. As causas:</p>
+<ul>
+<li>As etapas são medidas em blocos (<code>engine.ts:258</code>, <code>:281</code>). O mesmo trabalho &quot;custa&quot; 160 min para quem tem foco curto e 400 min para quem tem foco longo. O tamanho do foco não deveria dobrar o trabalho.</li>
+<li>Com menos de 4 dias até o prazo interno, as etapas ignoram a capacidade (<code>engine.ts:262</code>). O espalhamento por custo (<code>:297-320</code>) só entra com 4 dias ou mais, e mesmo assim é guloso: o próprio teste aceita 1 bloco além do dia (<code>plan-engine.test.ts:173</code>).</li>
+<li>A única defesa é o aviso na tela (<code>StudyPlan.tsx:101-107</code>), que manda &quot;aumentar as horas no diagnóstico&quot;. Isso muda o perfil de vez, para resolver um problema de uma semana.</li>
+</ul>
+<p><strong>O relatório.</strong> As colunas &quot;Depois&quot; do candidato 2 batem com o código: prioridade por risco, etapas com folga, revisões espaçadas, intercalação (alternar tópicos), técnica citada em cada tarefa (<code>contracts/src/plan.ts:221</code>) e funcionamento no modo demonstração. O &quot;Antes&quot; está desatualizado: o plano não existe &quot;só no texto do prompt&quot;. A regra 8 já manda usar o plano de hoje (<code>chat/prompt.ts:38</code>), e o tutor de demonstração mostra as tarefas (<code>chat/demo.ts:30-31</code>). A promessa &quot;IA → ajuste estruturado (schema zod) → o motor aplica&quot; não existia no <code>d275458</code>; o spike a constrói. &quot;A IA não inventa prazos nem notas&quot; valia para a IA (ela não tinha como escrever nada), mas o motor inventava a % da média (bug 3).</p>
+<h2>Proposta</h2>
+<p><strong>O ajuste.</strong> Um ajuste é um fato ou uma preferência que o aluno declarou e que o motor sabe aplicar. A lista é fechada: não existe ajuste que mude nota, peso ou prazo de trabalho, porque esses dados vêm do LEX. A rota <code>lessons/routes.ts:47</code> já diz isso: &quot;Só o PESO é do aluno; título, prazo, situação e nota vêm da faculdade&quot;.</p>
+<pre><code class="language-ts">// packages/contracts/src/plan.ts (feito no spike)
+export const planAdjustmentSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('prova'), subjectId: z.number().int(), date: dateOnly, title: z.string().trim().min(1).max(80) }),
+  z.object({ kind: z.literal('tempo'), weeklyMinutes: z.number().int().min(0).max(3600), from: dateOnly, until: dateOnly }),
+  z.object({ kind: z.literal('trabalho_pronto'), assignmentId: z.number().int() }),
+  z.object({ kind: z.literal('foco'), subjectId: z.number().int(), until: dateOnly }),
+]);
+
+// apps/api/src/modules/plan/engine.ts (feito no spike)
+export interface PlanOptions { adjustments?: readonly PlanAdjustment[]; horizon?: number }
+export function buildPlan(s: StudentSituation, profile: StudyProfile, personalized: boolean, opts?: PlanOptions): StudyPlan;
+export function checkAdjustment(s: StudentSituation, a: PlanAdjustment): { ok: true } | { ok: false; reason: string };
+</code></pre>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>O aluno diz</th>
+<th>Ajuste</th>
+<th>O que o motor faz</th>
+<th>Até quando vale</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>&quot;tenho prova de Redes na sexta&quot;</td>
+<td><code>prova</code></td>
+<td>sessões de recuperação 6, 3 e 1 dia antes (a do meio é simulado com tempo, 2 blocos); mais prioridade; razão &quot;(você informou)&quot;, sem %</td>
+<td>até a data da prova</td>
+</tr>
+<tr>
+<td>&quot;essa semana trabalho, só tenho 3 h&quot;</td>
+<td><code>tempo</code></td>
+<td>troca as horas da semana nas datas pedidas; prazos continuam</td>
+<td><code>until</code> (no máximo 14 dias)</td>
+</tr>
+<tr>
+<td>&quot;já terminei o trabalho de BD&quot;</td>
+<td><code>trabalho_pronto</code></td>
+<td>tira as etapas e o aviso de atraso; a situação no LEX não muda</td>
+<td>até o LEX marcar como entregue, ou prazo + 7 dias</td>
+</tr>
+<tr>
+<td>&quot;quero focar em IA&quot;</td>
+<td><code>foco</code></td>
+<td>+2 de prioridade, então mais tempo livre</td>
+<td><code>until</code> (no máximo 14 dias)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Por que a IA não consegue inventar.</strong> O ajuste passa por três filtros:</p>
+<ol>
+<li>O esquema zod recusa tipos fora da lista (<code>nota</code>, <code>prazo</code>) e campos fora do formato.</li>
+<li><code>checkAdjustment</code> exige ids que existem na Situação do aluno, datas reais (a regex aceita 31/02, a função recusa) e janelas limitadas (prova em até 60 dias).</li>
+<li>O <code>buildPlan</code> confere de novo a cada leitura e ignora o ajuste que deixou de valer, por exemplo quando o LEX marca o trabalho como entregue.</li>
+</ol>
+<p>O motivo da recusa volta em português (&quot;Não achei essa disciplina entre as suas.&quot;). Assim a IA pode perguntar ao aluno em vez de chutar. A prova <strong>não</strong> vira trabalho: um trabalho manual com peso padrão 1 mudaria a &quot;nota necessária&quot; da Projeção.</p>
+<p><strong>Onde guardar (proposto, não construído).</strong></p>
+<pre><code class="language-sql">-- 008-plan-adjustments.sql
+create table plan_adjustments (
+  id integer primary key,
+  user_id integer not null references users(id) on delete cascade,
+  payload text not null,          -- JSON validado por planAdjustmentSchema
+  source text not null check (source in ('aluno', 'tutor')),
+  status text not null check (status in ('proposto', 'ativo')),
+  ends_on text not null,          -- AAAA-MM-DD; depois disso o ajuste não é lido
+  created_at text not null,
+  confirmed_at text
+);
+</code></pre>
+<p>Funções do repositório: <code>activeAdjustments(db, userId, today)</code>, <code>addAdjustment(db, userId, input, source, today)</code> (faz parse, roda <code>checkAdjustment</code> e grava), <code>confirmAdjustment</code> e <code>removeAdjustment</code>. <code>planFor</code> passa os ativos para o <code>buildPlan</code>. A limpeza acontece na leitura, apagando o que venceu há mais de 30 dias. Não precisa de tarefa agendada, porque é uma instância só (<code>docs/deploy.md</code>). Limite sugerido: 20 ajustes ativos por aluno.</p>
+<p><strong>Confirmação.</strong> Um ajuste vindo do formulário (<code>source = 'aluno'</code>) já entra ativo. Um vindo do Tutor entra como <code>proposto</code>. O servidor monta o texto do cartão a partir dos ids (&quot;Prova 1 de Redes, sexta, 30/10&quot;), e não a partir do texto da IA. O aluno toca em Confirmar ou Descartar. Uma proposta sem resposta vence em 24 h. Esse fluxo de proposta e confirmação é o mesmo do candidato 3.</p>
+<p><strong>Modo demonstração.</strong> A tela do Plano ganha &quot;Ajustar a semana&quot;, um formulário com os 4 tipos. As listas de disciplinas e trabalhos vêm dos dados do aluno, então não dá para inventar nada nem pela tela. Isso funciona sem <code>OPENROUTER_API_KEY</code>. O tutor de demonstração só aponta para o botão.</p>
+<p><strong>Seam e adapters.</strong> O seam (o lugar onde a interface mora) é <code>PlanAdjustment</code> + <code>checkAdjustment</code> + <code>buildPlan(..., { adjustments })</code>. Há dois produtores: o formulário e a ferramenta do Tutor. Com dois adapters, o seam é real, não hipotético. <strong>Teste da deleção:</strong> sem <code>checkAdjustment</code>, a validação reapareceria em três lugares (rota do formulário, ferramenta do Tutor e leitura do plano). A função se paga.</p>
+<p><strong>Sobrecarga: o que corrigir.</strong></p>
+<ul>
+<li>No motor, sem IA:
+<ul>
+<li>medir as etapas em minutos (por exemplo 200 min para trabalho pesado), arredondando para blocos;</li>
+<li>quando o prazo não deixa dias, gerar uma etapa única &quot;versão mínima&quot;;</li>
+<li>devolver por dia <code>overMinutes</code> e a ordem em que cortaria as tarefas (primeiro o tempo livre, depois os trabalhos de menor peso).</li>
+</ul>
+</li>
+<li>Ajustes que resolvem: <code>tempo</code> (mais horas só nesta semana, em vez de mudar o diagnóstico), <code>trabalho_pronto</code> (o teste de sobrecarga do spike mostra hoje com 200 min a menos), e dois tipos novos:
+<ul>
+<li><code>versao_minima {assignmentId}</code>: o aluno aceita entregar o básico de um trabalho de pouco peso;</li>
+<li><code>dias {days, from, until}</code>: &quot;esse fim de semana eu posso&quot;.</li>
+</ul>
+</li>
+<li>Nenhum desses ajustes move prazo nem muda nota.</li>
+</ul>
+<p><strong>Alternativas consideradas.</strong></p>
+<ul>
+<li>(a) A IA gerar o plano inteiro em JSON: não dá para testar, inventa prazos, não funciona na demonstração e custa por chamada.</li>
+<li>(b) Ajuste como edição do diagnóstico (&quot;só 3 h&quot; muda <code>weeklyHours</code>): o efeito ficaria para sempre e a prova não tem lugar no perfil. O <code>foco</code> permanente já existe como &quot;disciplina difícil&quot;.</li>
+<li>(c) A prova como trabalho manual: muda a Projeção de notas e briga com o LEX, que é a fonte dos trabalhos.</li>
+<li>(d) Notas livres que só a IA lê: nada é validado.</li>
+</ul>
+<h2>O que o spike provou</h2>
+<p>Commit local <code>bd31736</code> em <code>spike/candidato-2</code>; patch em <code>spikes/candidato-2.patch</code> (8 arquivos, +446 −50).</p>
+<ul>
+<li><code>packages/contracts/src/plan.ts:276-310</code>: esquema dos 4 ajustes, limites (60 e 14 dias) e <code>capacityMinutes</code> por dia (<code>:241</code>).</li>
+<li><code>apps/api/src/modules/plan/engine.ts</code>:
+<ul>
+<li><code>checkAdjustment</code> (<code>:78</code>) e <code>adjusted</code> (<code>:120</code>);</li>
+<li><code>weekdayCapacity</code> (<code>:243</code>): os blocos da semana espalhados pelos dias a partir da segunda. A soma nunca passa das horas informadas, e o mesmo dia da semana tem sempre o mesmo tempo, porque o plano anda um dia por vez;</li>
+<li>sessões de prova (<code>:494-546</code>);</li>
+<li>tópico vencido de volta ao plano;</li>
+<li><code>citeShare</code> (<code>:221</code>).</li>
+</ul>
+</li>
+<li><code>snapshot.ts:118,148</code>: marca os pesos que ainda estão no padrão.</li>
+<li>Web: o aviso usa a capacidade do dia (<code>StudyPlan.tsx:101-110</code>) e a fixture ganhou um campo (<code>test/utils.tsx:186</code>). A regra de capacidade foi atualizada em <code>docs/pesquisa/tecnicas-de-estudo.md:122</code>.</li>
+<li>Testes novos: 3 de casos de borda e 10 de ajustes em <code>plan-engine.test.ts:286-415</code>, todos pelo <code>buildPlan</code> ou pelo <code>checkAdjustment</code>, mais 1 de rota em <code>plan.test.ts</code> (peso padrão). Um teste antigo mudou: <code>plan-engine.test.ts:141-150</code> fixava 125 min/dia. Agora a sexta tem 100 e o teste confere cada dia contra a capacidade dele.</li>
+</ul>
+<p>Comandos e resultados:</p>
+<ul>
+<li><code>cd apps/api &amp;&amp; npx vitest run</code>: 22 arquivos, <strong>327 passaram, 1 pulado</strong> (baseline 313 + 14 novos).</li>
+<li><code>cd apps/web &amp;&amp; npx vitest run</code>: 35 arquivos, <strong>259 passaram</strong>.</li>
+<li><code>npm run typecheck</code>: <strong>saída 0</strong>.</li>
+<li><code>z.toJSONSchema(planAdjustmentSchema)</code> gera um JSON Schema com <code>oneOf</code> de 4 variantes (1.282 caracteres). Ou seja, o mesmo esquema pode virar a definição da ferramenta da IA.</li>
+</ul>
+<p><strong>O que o spike NÃO provou:</strong> a tabela, as rotas, o formulário, a lista de ajustes ativos na tela e a ferramenta do Tutor (nenhum modelo foi chamado). Também não provou que um provedor aceite <code>oneOf</code> no topo do esquema da ferramenta; o mais seguro é embrulhar num objeto <code>{ ajuste }</code>. Nem provou que a IA resolve &quot;sexta&quot; para a data certa. Os tipos <code>versao_minima</code> e <code>dias</code> e a correção das etapas em minutos ficaram só no desenho.</p>
+<h2>Custos e riscos</h2>
+<ul>
+<li><strong>Produção:</strong> uma migração nova (008). A lista de migrações é por posição (<code>db/db.ts:8</code>), então ela conflita com outros candidatos que também criem a 008: combinar a ordem antes. SQLite numa instância só basta. Não há variável de ambiente nova.</li>
+<li><strong>Dados:</strong> nada a migrar. A nova capacidade muda o plano de todos um pouco (10 h em 5 dias: de 625 para 600 min na semana; a sexta fica com 4 blocos). Disciplinas com peso padrão deixam de mostrar &quot;% da média&quot; no plano. No portal de teste, isso vale para todas.</li>
+<li><strong>Contrato:</strong> <code>PlanDay.capacityMinutes</code> passou a ser obrigatório. Um app antigo no cache do PWA continua funcionando, porque o zod descarta campos a mais por padrão. <code>plan.capacityMinutes</code> agora é a maior capacidade de um dia.</li>
+<li><strong>Riscos:</strong>
+<ul>
+<li>O título da prova é texto livre (até 80 caracteres) que volta para o prompt do Tutor: precisa passar pelo <code>clean</code> de <code>study-context.ts</code> como os outros dados.</li>
+<li><code>subjectPriorities</code> continua exportada e agora recebe um tipo interno; o passo 2 do plano resolve.</li>
+</ul>
+</li>
+<li><strong>Curva de aprendizado:</strong> baixa. O grupo já usa zod e Vitest; <code>discriminatedUnion</code> é o único conceito novo.</li>
+</ul>
+<h2>Como isso ajuda a IA no app</h2>
+<ul>
+<li>O modo &quot;Coach do plano&quot; da seção final do relatório passa a ter um alvo exato: uma ferramenta <code>propor_ajuste</code> cuja entrada é o <code>planAdjustmentSchema</code>. Se a IA errar, recebe o motivo de <code>checkAdjustment</code> e pergunta ao aluno.</li>
+<li>O Tutor passa a receber os ajustes ativos junto com o plano de hoje (<code>StudyPlanContext</code>), para não propor de novo o que já está valendo.</li>
+<li>Cada tarefa que vem de um ajuste diz &quot;(você informou)&quot;. O aluno vê de onde veio, e o professor pode conferir.</li>
+<li>O coach de trabalhos ganha <code>trabalho_pronto</code> e, depois, <code>versao_minima</code>, sem tocar no que vem do LEX.</li>
+<li>A ordem do cache sugerida no relatório não muda: os ajustes entram no bloco de dados do aluno.</li>
+</ul>
+<h2>Plano em passos pequenos</h2>
+<ol>
+<li>Aplicar o spike (bugs 1 a 3, esquema, motor e testes). Já está verde.</li>
+<li>Deixar de exportar <code>subjectPriorities</code> e <code>assignmentBuffer</code> e passar os 3 testes deles pelo <code>buildPlan</code>. Juntar <code>personalized</code> às opções.</li>
+<li>Migração 008 e <code>plan/adjustments.ts</code> (adicionar, listar ativos, remover), testados com <code>:memory:</code>. <code>planFor</code> passa a ler os ajustes.</li>
+<li>Rotas <code>GET/POST/DELETE /study-plan/adjustments</code> (origem <code>aluno</code>), e o plano devolve <code>adjustments: { id, label, endsOn }[]</code>.</li>
+<li>Web: &quot;Ajustar a semana&quot; e a lista com &quot;remover&quot;. Com isso a demonstração já funciona.</li>
+<li>Motor: etapas em minutos, <code>overMinutes</code> por dia e os ajustes <code>versao_minima</code> e <code>dias</code>.</li>
+<li>Tutor: ajustes ativos no contexto (texto e demo).</li>
+<li>Depois dos candidatos 3 e 4: a ferramenta <code>propor_ajuste</code>, o status <code>proposto</code>, o evento no SSE, o cartão e a confirmação.</li>
+</ol>
+<h2>Decisões para o grupo</h2>
+<ol>
+<li><strong>A prova vira ajuste ou trabalho?</strong> Recomendo ajuste: não mexe na Projeção e não briga com o LEX.</li>
+<li><strong>Quanto tempo vale um ajuste?</strong> Recomendo <code>tempo</code> e <code>foco</code> por no máximo 14 dias, a prova até a data e <code>trabalho_pronto</code> até o LEX mudar ou o prazo + 7 dias.</li>
+<li><strong>Uma proposta da IA pode valer sem confirmação?</strong> Recomendo que não. Sem resposta, ela vence em 24 h.</li>
+<li><strong>Pesos padrão:</strong> o plano não cita %, mas as contas supõem pesos iguais. Recomendo manter assim e pedir os pesos na tela de Notas, com uma coluna &quot;peso informado&quot; no lugar da heurística.</li>
+<li><strong>Dia marcado no diagnóstico que fica sem bloco na semana</strong> (poucas horas): ele recebe revisões? Recomendo que não, como o spike faz. As horas declaradas valem mais.</li>
+<li><strong>Etapas de trabalho em minutos fixos ou em blocos?</strong> Recomendo minutos: o tamanho do foco não deve mudar o tamanho do trabalho.</li>
+<li><strong>Até quantos dias antes dá para informar uma prova?</strong> Recomendo 60 dias. É o valor do spike, uma escolha minha e não um dado da pesquisa.</li>
+</ol>
+<h2>Recomendação</h2>
+<p>Aplicar o spike agora: ele corrige três erros que o aluno vê e entrega a metade que faltava do candidato no ponto mais barato, um esquema fechado mais uma função de conferência pura. Em seguida, guardar os ajustes e oferecer o formulário, o que funciona no modo demonstração. Só depois dos candidatos 3 e 4 deixar a IA propor ajustes, sempre com a confirmação do aluno. Tratar a sobrecarga no mesmo ciclo do passo 6: hoje ela gera dias de 10 a 20 horas, e o aviso na tela não resolve.</p>
+<p class="top"><a href="#topo">↑ voltar ao topo</a></p></section>
+<section id="candidato-3"><h1>Candidato 3 · Ações de estudo: um caminho de escrita para rotas, seed e IA</h1>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Veredito</td>
+<td>Fazer agora o núcleo (o spike). A tabela de propostas da IA fica para depois do candidato 4</td>
+</tr>
+<tr>
+<td>Viabilidade técnica</td>
+<td>Alta</td>
+</tr>
+<tr>
+<td>Esforço estimado</td>
+<td>P para o núcleo (estimativa: cerca de 1 dia partindo do spike, para completar <code>topic.create</code> e o seed). M com propostas e confirmação (mais 1 a 2 dias, estimativa)</td>
+</tr>
+<tr>
+<td>Risco</td>
+<td>Baixo: é refatoração dentro do processo, sem migração e sem dependência nova; muda só o texto de 2 mensagens e a ordem 422/404 em 2 rotas</td>
+</tr>
+<tr>
+<td>Depende de</td>
+<td>núcleo: nenhum. Propostas da IA: candidato 4 (ferramentas no turno do Tutor) e candidato 5 (evento no SSE e invalidação por domínio)</td>
+</tr>
+<tr>
+<td>Spike</td>
+<td>módulo <code>applyStudyActions</code> com 3 ações; POST /goals, PATCH /goals, PATCH /topics, POST /study-plan/apply e as metas do seed passam por ele · API 323 passaram, 1 pulado · web 259 passaram · typecheck ok</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Resumo</h2>
+<p>As regras de escrita de metas e tópicos (dono, data real, <code>done_at</code>, sem duplicar) estão dentro das rotas Express. O Plano de estudos e o seed gravam por fora dessas regras. A proposta é um módulo, <code>applyStudyActions</code>, que recebe uma lista de ações de estudo, valida, confere o dono, aplica tudo numa transação e devolve o resultado de cada ação e os domínios alterados. O spike construiu o módulo com 3 ações e migrou 4 rotas e o seed. Todos os testes antigos continuam verdes e há 10 testes novos que não usam HTTP. Recomendo juntar o núcleo agora: é barato e fecha furos reais. A parte da IA (propostas confirmadas pelo aluno) só se paga quando o Tutor tiver ferramentas (candidato 4).</p>
+<h2>O que existe hoje</h2>
+<p>Termos: uma <strong>rota</strong> é a função que atende uma URL (ex.: <code>POST /api/goals</code>). Uma <strong>closure</strong> é uma função criada dentro de outra; aqui, helpers como <code>ownedGoal</code> só existem dentro da rota e ninguém de fora consegue usá-los.</p>
+<p><strong>Contagem.</strong> A API tem 32 rotas de escrita (POST, PATCH, PUT, DELETE); comando: <code>grep -n &quot;r\.\(post\|patch\|put\|delete\)(&quot; -r apps/api/src/modules</code>. Dessas, 13 são do domínio de estudo (disciplinas, tópicos, metas, sessões, peso de trabalho, diagnóstico, plano). As outras são conta, admin, chat, LEX, materiais e sync.</p>
+<p><strong>Inventário das escritas de estudo (commit d275458):</strong></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Caminho</th>
+<th>Onde</th>
+<th>Regras que aplica</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>POST /goals</td>
+<td>goals/routes.ts:39-46</td>
+<td>zod, <code>assertRealDate</code> (:42), dono da disciplina via <code>requireSubject</code> (:43), <code>insertGoal</code></td>
+</tr>
+<tr>
+<td>PATCH /goals/:id</td>
+<td>goals/routes.ts:48-66</td>
+<td>dono via closure <code>ownedGoal</code> (:22-26), data real (:52), <code>done_at</code> (:53-54)</td>
+</tr>
+<tr>
+<td>POST /subjects/:id/topics</td>
+<td>topics/routes.ts:34-49</td>
+<td>dono, prazo real (:37), <code>position = max + 1</code> (:38-42)</td>
+</tr>
+<tr>
+<td>PATCH /topics/:id</td>
+<td>topics/routes.ts:51-70</td>
+<td>dono via closure <code>ownedTopic</code> (:18-26), prazo real (:55), <code>done_at</code> (:57-58), notas vazias viram null (:63)</td>
+</tr>
+<tr>
+<td>POST /study-plan/apply</td>
+<td>plan/routes.ts:52-78</td>
+<td>dia dentro do plano (:57-59), não duplica (:64-68), transação (:62), <code>insertGoal</code> (:73)</td>
+</tr>
+<tr>
+<td>POST /study-sessions</td>
+<td>study/routes.ts:15-33</td>
+<td>zod, dia real (:18), dono (:19)</td>
+</tr>
+<tr>
+<td>PATCH /assignments/:id</td>
+<td>lessons/routes.ts:48-60</td>
+<td>só o peso; dono conferido em linha (:52)</td>
+</tr>
+<tr>
+<td>POST e PATCH /subjects</td>
+<td>subjects/routes.ts:27-63</td>
+<td>nome único sem caixa e com acentos (:30, :48)</td>
+</tr>
+<tr>
+<td>PUT /study-profile</td>
+<td>plan/routes.ts:35-43 e plan/repo.ts:29-41</td>
+<td>filtra disciplinas alheias (:39-40); grava também <code>users.weekly_goal_minutes</code> (repo :38-39)</td>
+</tr>
+<tr>
+<td>Seed de demonstração</td>
+<td>seed/demo.ts:194-242</td>
+<td>nenhuma validação; posição = índice (:201), <code>done_at</code> de tópico no passado (:206), <code>done_at</code> de meta (:221-222)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Regras duplicadas:</strong></p>
+<ul>
+<li><code>done_at</code> (&quot;preenche ao concluir, mantém se já estava concluído, limpa ao reabrir&quot;) está escrito 2 vezes: goals/routes.ts:54 e topics/routes.ts:58. O seed monta o mesmo resultado à mão (demo.ts:206 e :222).</li>
+<li>Dono do recurso: 4 formas diferentes. Closure <code>ownedGoal</code> (goals/routes.ts:22), closure <code>ownedTopic</code> (topics/routes.ts:18), <code>requireSubject</code> (subjects/repo.ts:16, 14 chamadas) e SQL em linha (lessons/routes.ts:52).</li>
+<li>Limites da meta: o motor do plano redeclara <code>MAX_TITLE = 200</code> e <code>MAX_MINUTES = 600</code> (plan/engine.ts:28-29), que são os mesmos <code>LIMITS.goalDescriptionMax</code> e <code>goalMinutesMax</code> de contracts/src/common.ts:34-35.</li>
+<li>Meta semanal de 30 a 10 080 minutos: em contracts/src/auth.ts:45 e de novo como números soltos em plan/repo.ts:38.</li>
+</ul>
+<p><strong>Regras que faltam:</strong></p>
+<ul>
+<li><code>insertGoal</code> (goals/repo.ts:10-14) diz num comentário: &quot;Quem chama já validou a entrada e confirmou que a disciplina é do usuário&quot;. Nada no código garante isso. O banco também não: <code>daily_goals</code> tem <code>user_id</code> e <code>subject_id</code> sem nenhuma ligação entre eles (db/schema.sql:80-89). Um chamador novo que esqueça a conferência grava meta na disciplina de outro aluno.</li>
+<li>POST /study-plan/apply chama <code>insertGoal</code> sem zod, sem data real e sem conferir o dono. Hoje funciona por coincidência: o motor só lê disciplinas do próprio aluno e corta título e minutos com as constantes duplicadas acima.</li>
+<li>O contrato <code>dateOnly</code> só confere o formato AAAA-MM-DD (common.ts:6). A data real (<code>2026-02-30</code> é recusada) só existe nas rotas, via <code>assertRealDate</code>.</li>
+</ul>
+<p><strong>O que o relatório acerta e o que corrijo:</strong></p>
+<ul>
+<li>Certo: as regras moram nas rotas; o seed repete o resultado delas; <code>topics/routes.ts:18-42,58</code> está exato.</li>
+<li>Linhas desatualizadas: &quot;goals/routes.ts:21,58&quot;. A closure está em :22-26 e o <code>done_at</code> em :53-54; a linha 58 é só um campo do UPDATE.</li>
+<li>&quot;HttpError em repo&quot;: confirmado, mas é um caso só (subjects/repo.ts:18). Como <code>requireSubject</code> tem 14 chamadas, esse caso pesa.</li>
+<li>&quot;Agendar revisão&quot; e &quot;ajustar o plano&quot; como ações: hoje não existe entidade &quot;revisão&quot;. O motor calcula as revisões a partir do <code>done_at</code> dos tópicos (engine.ts:31, <code>REVIEW_OFFSETS</code>). Então &quot;agendar revisão&quot; é criar uma meta num dia. O plano também não é gravado: <code>planFor</code> recalcula a cada pedido (plan/repo.ts:44-49). &quot;Ajustar o plano&quot; precisa de algo gravado, que é assunto do candidato 2. Não entra na v1.</li>
+<li>&quot;A IA teria de voltar por HTTP&quot;: vale para o futuro. Hoje o Tutor não tem ferramentas (<code>LlmRequest</code> em chat/llm.ts:9-24 não tem campo de ferramentas; <code>grep -i tool apps/api/src/modules/chat</code> não encontra nada).</li>
+<li>Histórico: os arquivos de escrita mudaram pouco (goals/routes.ts: 2 commits; topics/routes.ts: 1; seed: 2; num total de 48 commits). A dor de manutenção hoje é pequena. O ganho principal é preparar a escrita da IA e fechar os furos acima.</li>
+</ul>
+<h2>Proposta</h2>
+<p><strong>Módulo:</strong> <code>apps/api/src/modules/actions/apply.ts</code>. <strong>Interface</strong> (tudo o que quem chama precisa saber):</p>
+<pre><code class="language-ts">// packages/contracts/src/actions.ts (zod; tipos inferidos)
+type StudyAction =
+  | { type: 'goal.create'; subjectId: number; goalDate: string; description: string;
+      targetMinutes?: number | null; ifExists?: 'create' | 'skip' }   // skip = não duplica
+  | { type: 'goal.update'; goalId: number; description?: string; targetMinutes?: number | null;
+      goalDate?: string; done?: boolean }
+  | { type: 'topic.update'; topicId: number; title?: string; notes?: string | null;
+      dueDate?: string | null; status?: 'pendente' | 'estudando' | 'concluido' };
+type StudyDomain = 'subjects' | 'topics' | 'goals' | 'study_sessions' | 'assignments' | 'study_profile';
+interface StudyActionsResult {
+  results: { type: StudyAction['type']; id: number; outcome: 'created' | 'updated' | 'skipped' }[];
+  changed: StudyDomain[];   // sem repetição; ação &quot;skipped&quot; não conta
+}
+
+// apps/api/src/modules/actions/apply.ts
+function applyStudyActions(db: Db, userId: number, actions: readonly StudyActionInput[],
+                           opts: { now: string }): StudyActionsResult;
+class StudyActionError extends DomainError { kind: 'not_found' | 'invalid' | 'conflict'; index: number }
+</code></pre>
+<p>Invariantes, ou seja, o que o módulo garante sempre:</p>
+<ol>
+<li>Toda ação passa pelo schema zod, com no máximo 50 por lote, e por data de calendário real.</li>
+<li>Disciplina, meta ou tópico de outro aluno dá <code>not_found</code>, como as rotas já faziam com 404.</li>
+<li>O lote é <strong>atômico</strong>, isto é, tudo ou nada. Se a ação 3 falha, as ações 1 e 2 são desfeitas. O erro traz o <code>index</code> da ação.</li>
+<li>A regra do <code>done_at</code> existe num lugar só (<code>doneAtAfter</code>).</li>
+<li><code>now</code> vem de fora. As rotas passam <code>ctx.now()</code> e o seed passa o &quot;agora&quot; da demonstração.</li>
+<li>O módulo pode rodar dentro de outra transação; o better-sqlite3 usa savepoint. O seed precisa disso.</li>
+</ol>
+<p><strong>Erro de domínio, não HttpError.</strong> <code>DomainError</code> (lib/errors.ts) não conhece HTTP. Só o <code>errorHandler</code> traduz: <code>not_found</code> vira 404, <code>invalid</code> vira 422 <code>validation_error</code> e <code>conflict</code> vira 409. O código e o formato da resposta continuam iguais para o front.</p>
+<p><strong>Seam e adapters.</strong> O seam, isto é, o lugar onde a interface mora, é a assinatura de <code>applyStudyActions</code> mais a união de ações no pacote de contratos. Não há porta para o banco: o SQLite é substituído localmente por <code>:memory:</code> nos testes, e isso basta. Os adapters de entrada traduzem algo para ações:</p>
+<ul>
+<li>rota HTTP: corpo da requisição para ação;</li>
+<li>Plano: item do plano para <code>goal.create</code> com <code>ifExists: 'skip'</code>;</li>
+<li>seed: dados fixos para ações;</li>
+<li>no futuro, o Tutor: JSON da ferramenta, conferido por <code>tutorActionSchema</code>, para ações.</li>
+</ul>
+<p>Já existem 3 adapters reais, então o seam é real, não hipotético.</p>
+<p><strong>Teste da deleção.</strong> Se o módulo for apagado, as 6 regras (zod, data real, dono, <code>done_at</code>, não duplicar, transação) voltam para 5 chamadores: 3 rotas, o plano e o seed. Com o Tutor seriam 6. A complexidade reaparece; ela não some. A interface é uma função e uma união de tipos. A implementação esconde SQL, dono, datas e transação. Por isso o módulo é <strong>profundo</strong>.</p>
+<p><strong>Alavancagem</strong> (o que quem chama ganha): uma linha por escrita, lote atômico de graça e domínios alterados prontos. <strong>Localidade</strong> (o que quem mantém ganha): mudar a regra do <code>done_at</code> ou do dono mexe num arquivo.</p>
+<p><strong>Ações na v1:</strong> <code>goal.create</code>, <code>goal.update</code> e <code>topic.update</code>, já no spike. Falta <code>topic.create</code>, com a regra de posição, para o seed e a rota de tópicos. <code>study_session.create</code> pode entrar para as rotas, mas nunca para a IA.</p>
+<p><strong>Recorte da IA</strong> (<code>tutorActionSchema</code>, já no spike). É um subconjunto estrito, em que campo a mais é recusado:</p>
+<ul>
+<li><code>goal.create</code> sem <code>ifExists</code>;</li>
+<li><code>goal.update</code> só com <code>done</code> e <code>goalDate</code>;</li>
+<li><code>topic.update</code> só com <code>status</code> e <code>dueDate</code>.</li>
+</ul>
+<p>Isso cobre &quot;tenho prova sexta&quot; (prazo do tópico), &quot;terminei normalização&quot; (status) e &quot;coloca revisão amanhã&quot; (meta).</p>
+<p><strong>O que NUNCA deve ser ação da IA:</strong></p>
+<ul>
+<li>Apagar qualquer coisa. Apagar uma disciplina leva junto tópicos, metas, aulas, trabalhos, conversas e materiais (subjects/routes.ts:65-70), e não há lixeira.</li>
+<li>Nota, situação, título e prazo de trabalho. Esses dados vêm da faculdade (lessons/routes.ts:47).</li>
+<li>O peso do trabalho, porque muda a Projeção de notas.</li>
+<li>Sessão de estudo. Registrar tempo que o aluno não estudou falsifica o Progresso e a prioridade do plano, que lê esses minutos (plan/snapshot.ts:90).</li>
+<li>Respostas do diagnóstico e meta semanal.</li>
+<li>Conta, sessões de login, admin, LEX, materiais e sync.</li>
+<li>Reescrever o texto do aluno (descrição de meta, anotações de tópico).</li>
+</ul>
+<p><strong>Alternativa considerada: uma função de serviço por domínio, sem união</strong> (<code>createGoal()</code>, <code>updateTopic()</code>). Ela é mais familiar e tem tipos simples. Não escolhi porque a IA e o registro de propostas precisam de uma forma <strong>serializável</strong> da ação, ou seja, algo que vira JSON, é guardado e é reaplicado depois. Com serviços soltos, essa união apareceria de qualquer jeito na camada da IA, junto com o lote e o cálculo de &quot;domínios alterados&quot;. Quando houver mais de 6 ações, o <code>switch</code> pode ser dividido em <code>goals/actions.ts</code> e <code>topics/actions.ts</code> sem mudar a interface.</p>
+<p>Também descartei:</p>
+<ul>
+<li>a IA chamar a própria API por HTTP: exigiria forjar o cookie e não teria lote atômico;</li>
+<li>um barramento de comandos com log de eventos: é grande demais para uma instância com SQLite (docs/deploy.md:30).</li>
+</ul>
+<h2>O que o spike provou</h2>
+<p>Arquivos (patch: <code>spikes/candidato-3.patch</code>, 11 arquivos, +473 −83, dos quais 181 linhas de teste e 86 de contrato):</p>
+<ul>
+<li>novos: <code>packages/contracts/src/actions.ts</code>, <code>apps/api/src/modules/actions/apply.ts</code> (151 linhas) e <code>apps/api/test/actions.test.ts</code> (10 testes);</li>
+<li>alterados: <code>lib/errors.ts</code> (+<code>DomainError</code>), <code>middleware/errors.ts</code>, <code>goals/routes.ts</code>, <code>topics/routes.ts</code>, <code>plan/routes.ts</code> e <code>seed/demo.ts</code>;</li>
+<li>apagado: <code>goals/repo.ts</code>. O <code>insertGoal</code> e o comentário de pré-condição deixaram de existir, porque a pré-condição agora é garantida pelo módulo.</li>
+</ul>
+<p>Comandos e resultados (worktree c3):</p>
+<ul>
+<li><code>cd apps/api &amp;&amp; npx vitest run</code>: <strong>23 arquivos, 323 passaram, 1 pulado</strong>. A base era 313 passaram e 1 pulado; os 10 a mais são os novos.</li>
+<li><code>cd apps/web &amp;&amp; npx vitest run</code>: <strong>35 arquivos, 259 passaram</strong> (igual à base).</li>
+<li><code>npm run typecheck</code>: <strong>saída 0</strong>.</li>
+</ul>
+<p>Os testes novos chamam o módulo sem HTTP e cobrem:</p>
+<ul>
+<li>dono gravado;</li>
+<li>recurso alheio dá <code>not_found</code> sem gravar nada, para as 3 ações;</li>
+<li><code>2026-02-30</code> dá <code>invalid</code>, com a mesma mensagem de antes;</li>
+<li>tipo desconhecido (<code>subject.delete</code>) e lote de 51 ações são recusados;</li>
+<li><strong>atomicidade</strong>: a 3ª ação falha e as 2 primeiras são desfeitas;</li>
+<li><code>skip</code> sem duplicar, inclusive dentro do mesmo lote;</li>
+<li><code>done_at</code> preenche, mantém e limpa, em metas e tópicos;</li>
+<li>o módulo roda dentro da transação do seed;</li>
+<li>mapeamento HTTP (422 e 404);</li>
+<li>recorte da IA recusa campos extras;</li>
+<li><code>z.toJSONSchema(tutorProposalInputSchema, { io: 'input' })</code> gera o schema da ferramenta: um objeto com <code>oneOf</code> de 3 variantes e cerca de 2,4 KB.</li>
+</ul>
+<p>Os testes antigos que já cobriam essas rotas (isolamento entre alunos em core.test.ts:72-106, metas em core.test.ts:155-169, plano em plan.test.ts:128-153 e seed em seed.test.ts:45-47) passaram sem mudança.</p>
+<p>Mudanças de comportamento (nenhum teste dependia delas):</p>
+<ol>
+<li>Em PATCH /goals/:id e PATCH /topics/:id, um corpo inválido para id alheio agora dá 422 antes do 404. Isso não revela nada, porque o 422 vem para qualquer id.</li>
+<li>As mensagens &quot;Meta não encontrado.&quot; e &quot;Disciplina não encontrado.&quot; viraram &quot;...encontrada.&quot;, mas só nos caminhos que passam pelo módulo.</li>
+<li>&quot;Levar para as metas&quot; agora valida o dono, a data e os limites de cada item. Se o motor um dia gerar título com mais de 200 caracteres, a resposta será 422 em vez de gravar o dado inválido.</li>
+</ol>
+<p>O spike <strong>não</strong> provou:</p>
+<ul>
+<li><code>topic.create</code> e posição;</li>
+<li>o seed de tópicos, que precisa de <code>now</code> no passado; a interface já aceita;</li>
+<li>tabela de propostas e confirmação;</li>
+<li><code>changed</code> chegando ao front, porque não mudei nenhuma resposta HTTP;</li>
+<li>uso real do schema numa chamada de modelo (proibido no brief);</li>
+<li>desempenho: há uma consulta a mais por item no &quot;levar para as metas&quot;. Não medi, mas um dia do plano tem poucos itens.</li>
+</ul>
+<h2>Custos e riscos</h2>
+<ul>
+<li><strong>Produção</strong> (docs/deploy.md): o núcleo não muda nada. Não há migração nem dependência nova, e continua uma instância só. A tabela de propostas seria a migração 008, na lista por posição de db/db.ts:8. Duas branches criando a migração 008 ao mesmo tempo dão conflito; o candidato 7 trata disso.</li>
+<li><strong>Dados:</strong> nenhuma migração de dados no núcleo.</li>
+<li><strong>Testes:</strong> nenhum teste antigo mudou. Testes de regra podem migrar aos poucos de supertest para chamadas diretas ao módulo, que são mais rápidas.</li>
+<li><strong>Curva de aprendizado:</strong> é um padrão novo. A união discriminada é uma lista de tipos marcada pelo campo <code>type</code>, e um erro de domínio é traduzido no fim. São cerca de 150 linhas para ler.</li>
+<li><strong>Riscos:</strong>
+<ul>
+<li>O módulo virar um &quot;serviço-deus&quot; com toda escrita do app. Regra proposta: só escritas de estudo que o aluno ou a IA fazem. Sync, conta e materiais ficam fora.</li>
+<li>Duas formas de escrever conviverem por um tempo. DELETE e POST de tópico ainda gravam direto.</li>
+</ul>
+</li>
+</ul>
+<h2>Como isso ajuda a IA no app</h2>
+<p>Fluxo pensado (seção final do relatório):</p>
+<ol>
+<li>O Tutor chama a ferramenta &quot;propor ações&quot;.</li>
+<li>A entrada é validada por <code>tutorProposalInputSchema</code>, que já existe no spike.</li>
+<li>A proposta é gravada.</li>
+<li>O front mostra um cartão.</li>
+<li>O aluno confirma.</li>
+<li>O servidor chama <code>applyStudyActions</code> e devolve <code>changed</code>.</li>
+</ol>
+<p>O coach do plano (&quot;tenho prova sexta&quot;) vira <code>topic.update { dueDate }</code>. O motor do plano já usa esse prazo para marcar estudo na véspera, então o plano muda sozinho no próximo GET. &quot;Levar para as metas&quot; usa o mesmo caminho e o mesmo lote atômico. No modo demonstração, o Tutor de mentira pode propor ações fixas pelo mesmo caminho, e os testes não precisam de chave.</p>
+<p><strong>Proposta, confirmação e aplicação (desenho, não construído):</strong></p>
+<pre><code class="language-sql">create table study_proposals (            -- migração 008
+  id integer primary key autoincrement,
+  user_id   integer not null references users(id) on delete cascade,
+  thread_id integer references chat_threads(id) on delete set null,
+  summary   text not null,                 -- frase do cartão
+  actions   text not null,                 -- JSON validado por tutorActionSchema
+  status    text not null default 'pending'
+            check (status in ('pending','applied','rejected','expired','failed')),
+  created_at text not null, expires_at text not null, decided_at text,
+  result    text, error text               -- StudyActionsResult em JSON, ou a mensagem do erro
+);
+</code></pre>
+<p>Como funciona:</p>
+<ul>
+<li><strong>Confirmar</strong> (<code>POST /api/proposals/:id/confirm</code>) roda numa transação. Primeiro troca o status de <code>pending</code> para <code>applied</code> com <code>where status = 'pending'</code>; se nenhuma linha mudar, é clique duplo e a resposta é 409. Depois chama <code>applyStudyActions</code>, que confere de novo dono e datas, porque a meta pode ter sido apagada depois da proposta. Por fim grava o <code>result</code>.</li>
+<li><strong>Se falhar:</strong> o status vira <code>failed</code> e a mensagem volta ao aluno.</li>
+<li><strong>Quem confirmou:</strong> só o dono pode confirmar (<code>user_id</code>). Como uma conta é de um aluno só, <code>decided_at</code> basta. Um campo <code>decided_by</code> só faria sentido se o admin agisse por alguém.</li>
+<li><strong>Expiração:</strong> sugiro 24 h, verificada na leitura (expiração preguiçosa). Não precisa de rotina agendada, porque é uma instância só.</li>
+<li><strong>Custo estimado:</strong> migração, repo, 3 rotas (confirmar, recusar, listar por conversa) e testes, cerca de 1 dia. O cartão no front, mais 0,5 a 1 dia. Sem o candidato 4, a tabela não teria quem crie propostas.</li>
+</ul>
+<p><strong>Ligação com o cache do front (candidato 5, não construído).</strong> Hoje o saber &quot;esta escrita afeta quais telas&quot; está repetido em cada hook:</p>
+<ul>
+<li>metas atualizam <code>goals</code> e <code>stats</code> (web/src/lib/queries.ts:123);</li>
+<li>tópicos atualizam <code>topics</code>, <code>subjects</code>, <code>subject</code>, <code>stats</code> e <code>study-plan</code> (queries.ts:93-100);</li>
+<li>&quot;levar para as metas&quot; atualiza <code>goals</code> e <code>stats</code> (queries.ts:264-269).</li>
+</ul>
+<p>Como <code>StudyDomain</code> está no pacote de contratos, o candidato 5 pode ter um mapa só, <code>Record&lt;StudyDomain, QueryKey[]&gt;</code>, com essas mesmas listas. O TypeScript obriga a mapear todo domínio novo. O servidor diz <strong>quais dados</strong> mudaram, e o front decide <strong>quais consultas</strong> dependem deles. O <code>changed</code> chega por 3 caminhos:</p>
+<ul>
+<li>na resposta de &quot;confirmar proposta&quot;;</li>
+<li>num evento do SSE quando a ação vem do Tutor;</li>
+<li>opcionalmente, nas rotas atuais.</li>
+</ul>
+<p>Sem isso, uma meta criada pela IA não aparece no Início até recarregar.</p>
+<h2>Plano em passos pequenos</h2>
+<ol>
+<li>Juntar o spike como está: módulo, 3 ações, 4 rotas, metas do seed e <code>DomainError</code>.</li>
+<li>Motor do plano: trocar <code>MAX_TITLE</code> e <code>MAX_MINUTES</code> (engine.ts:28-29) por <code>LIMITS</code>.</li>
+<li><code>topic.create</code>, com a regra de posição: migrar <code>POST /subjects/:id/topics</code> e os tópicos do seed, passando <code>now</code> no passado para o <code>done_at</code> histórico.</li>
+<li><code>requireSubject</code> passa a lançar <code>DomainError</code>. Ele tem 14 chamadas, e o comportamento HTTP fica igual.</li>
+<li>Opcional: <code>study_session.create</code> para a rota do cronômetro (fora do recorte da IA).</li>
+<li>Depois do candidato 4: migração 008 <code>study_proposals</code>, repo e rotas de confirmar e recusar, com testes pelo módulo.</li>
+<li>Com o candidato 5: o evento <code>proposal</code> e o evento ou resposta com <code>changed</code>, e o mapa de invalidação no front.</li>
+</ol>
+<p>Cada passo mantém <code>npx vitest run</code> e o typecheck verdes e pode ser um commit.</p>
+<h2>Decisões para o grupo</h2>
+<ol>
+<li><strong>Nomes das ações em inglês (<code>goal.create</code>) ou português (<code>meta.criar</code>)?</strong> Recomendo inglês, como o resto do código (<code>insertGoal</code>, <code>requireSubject</code>). Mensagens e telas continuam em português.</li>
+<li><strong>As rotas PATCH também passam pelo módulo, ou só a IA?</strong> Recomendo que passem, como no spike. Senão a regra do <code>done_at</code> continua em dois lugares.</li>
+<li><strong><code>changed</code> diz dados ou telas?</strong> Recomendo dados (domínios). O mapa para as telas fica no front (candidato 5).</li>
+<li><strong>Proposta em tabela própria ou dentro da mensagem do chat?</strong> Recomendo a tabela. Ela guarda o que a IA propôs de verdade, impede o front de ampliar a proposta, torna a confirmação idempotente (repetir o clique não aplica duas vezes) e sobrevive ao recarregar.</li>
+<li><strong>Expiração da proposta?</strong> Recomendo 24 h. Ao confirmar, revalidar tudo.</li>
+<li><strong>A IA pode propor &quot;concluído&quot; num tópico?</strong> Recomendo que sim, só com confirmação, porque é o aluno quem diz que terminou.</li>
+<li><strong>A IA pode criar meta em qualquer data?</strong> Recomendo limitar a hoje até hoje + 6, o horizonte do plano. Isso entra na criação da proposta, que conhece &quot;hoje&quot;; o módulo não conhece.</li>
+<li><strong>O seed de aulas e trabalhos passa pelo módulo?</strong> Recomendo que não. Esses dados imitam o LEX, e o caminho deles é o sync (sync/import.ts).</li>
+</ol>
+<h2>Recomendação</h2>
+<p>Fazer o núcleo agora. O custo é baixo: 151 linhas de módulo, nenhum teste antigo mudou e não há migração. O núcleo fecha dois furos reais: a pré-condição de <code>insertGoal</code> que só existia num comentário e o &quot;levar para as metas&quot; sem validação. Também deixa uma regra de <code>done_at</code> num lugar só. A parte que motivou o candidato (ações da IA com proposta e confirmação) deve esperar o candidato 4, porque antes dele ninguém cria propostas. Quando o candidato 4 chegar, o schema da ferramenta (<code>tutorActionSchema</code>) e o ponto de aplicação já estarão prontos e testados.</p>
+<p class="top"><a href="#topo">↑ voltar ao topo</a></p></section>
+<section id="candidato-4"><h1>Candidato 4 · Turno do Professor Tutor como módulo, com o seam do modelo embaixo</h1>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Veredito</td>
+<td>Fazer agora o módulo do turno e o pedido único; ligar o Claude em produção só depois de medir custo e cache com uma chave de teste</td>
+</tr>
+<tr>
+<td>Viabilidade técnica</td>
+<td>Alta</td>
+</tr>
+<tr>
+<td>Esforço estimado</td>
+<td>M (2 a 4 dias). Suposição: 1 dia para revisar e integrar o patch, 1 a 2 dias para medir com chave real e ajustar a tela do Tutor</td>
+</tr>
+<tr>
+<td>Risco</td>
+<td>Baixo no refactor (contrato SSE igual, todos os testes verdes). Médio ao ligar o Claude: custo e texto do prompt mudam e não foram medidos com chave real</td>
+</tr>
+<tr>
+<td>Depende de</td>
+<td>nenhum. Facilita o 1 (a Situação do aluno passa a ter um só ponto de chamada no Tutor) e é a base do 3 e do 5 (evento de proposta)</td>
+</tr>
+<tr>
+<td>Spike</td>
+<td>turno como módulo + pedido único + adapter Claude com <code>@anthropic-ai/sdk</code> 1.18.0 · API 339 passaram (1 pulado) · web 259 passaram · typecheck ok</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Resumo</h2>
+<p>A rota <code>POST /chats/:id/messages</code> faz tudo num handler de 106 linhas e monta o pedido ao modelo duas vezes: um texto para a IA real e uma estrutura paralela para a demonstração. O spike tirou o turno da rota (<code>runTutorTurn</code>, que devolve eventos tipados), deixou a rota com 34 linhas que só emolduram eventos em SSE e trocou o pedido por uma forma só, com os fatos do turno, que cada adapter traduz. Um terceiro adapter, Claude pelo SDK oficial, entrou sem mudar a rota nem o turno, com cache de prompt, recusa e reserva. Recomendo integrar agora o módulo e o pedido único, e ligar o Claude só depois de o grupo decidir modelo e custo com números medidos.</p>
+<h2>O que existe hoje</h2>
+<p>Termos: <strong>SSE</strong> (Server-Sent Events) é o formato em que o servidor manda a resposta aos pedaços pela mesma conexão HTTP. <strong>Seam</strong> é o lugar onde mora a interface que permite trocar a implementação; <strong>adapter</strong> é cada implementação que encaixa nele.</p>
+<ul>
+<li>Handler: <code>apps/api/src/modules/chat/routes.ts:88-193</code> (106 linhas; o relatório diz 89-185). Ele faz limites (<code>:95-101</code>), grava pergunta e título (<code>:103-106</code>), lê o histórico de 12 (<code>:107-111</code>), abre o SSE (<code>:113-128</code>), carrega estudo e plano (<code>:136-138</code>), busca materiais (<code>:140-146</code>), monta o pedido (<code>:147-164</code>), faz o streaming (<code>:165-168</code>) e trata erro, cancelamento e gravação (<code>:169-192</code>).</li>
+<li><strong>Pedido montado duas vezes: confirmado.</strong> <code>llm.ts:9-24</code> tem <code>system</code> (&quot;usado pela IA real&quot;) e <code>context</code> (&quot;usado pelo tutor de demonstração&quot;). Em <code>routes.ts:147-162</code> os mesmos fatos entram duas vezes: estudo como texto (<code>renderStudyContext</code>) e como resumo (<code>summarizeStudy</code>), materiais como bloco (<code>renderMaterialsContext(hits)</code>) e como dica (<code>materialsHint</code>, <code>:146</code>), e nome, disciplina e nível repetidos.</li>
+<li><strong>Cada adapter lê metade do pedido.</strong> Demo lê só <code>context</code> e <code>history</code> (<code>demo.ts:24, 38, 49-54</code>). OpenRouter lê só <code>system</code> e <code>history</code> (<code>openrouter.ts:44</code>).</li>
+<li><strong>Custo de mudança medido no git:</strong> os 3 commits que deram contexto novo ao Tutor (<code>1dbe62f</code> estudo, <code>9c51ef6</code> materiais, <code>d275458</code> plano) mudaram <code>routes.ts</code>, <code>demo.ts</code> e <code>prompt.ts</code> nos 3 casos e <code>llm.ts</code> em 2.</li>
+<li><strong>Testes pela rota:</strong> 21 testes fazem o turno inteiro por HTTP e leem o SSE (<code>chat.test.ts</code> 9, <code>chat-materials.test.ts</code> 6, <code>study-context.test.ts</code> 4, <code>plan.test.ts</code> 1, <code>contracts.test.ts</code> 1). Desses, 16 testam regras do turno (prompt, histórico, materiais, falhas) e só 5 testam coisas de HTTP (cabeçalhos, limite, desconexão, stream ocupado, schemas). Outros 3 batem na rota e param antes do stream (422 e 404).</li>
+</ul>
+<p>Correções ao relatório:</p>
+<ol>
+<li>&quot;Hoje é … quebraria o cache&quot; está exagerado. A data muda uma vez por dia e o cache vive 5 minutos. O que impede o cache hoje é outra coisa: o primeiro nome do aluno na primeira linha do system (<code>prompt.ts:25</code>), a numeração condicional das regras (<code>prompt.ts:46</code>, regra 8 ou 9) e os trechos dos materiais, que mudam a cada pergunta, dentro da mesma string do system (<code>prompt.ts:43-48</code>). Numa string única não há onde pôr um ponto de cache entre regras e dados.</li>
+<li>&quot;Dois adapters reais: o seam se paga&quot;: o seam já existe (<code>llm.ts:27-31</code>) com dois adapters (Demo e OpenRouter). O problema é a forma do pedido, não a falta de seam.</li>
+<li>&quot;Evento novo muda um módulo&quot; é parcial. Um tipo novo de evento muda o turno, a moldura SSE da rota, o contrato e o front. Um fato novo no contexto ainda muda 2 a 3 arquivos (carga, texto e, se quiser, a demo). O que sai da lista é a rota.</li>
+<li>LGPD &quot;sem e-mail&quot;: já é assim hoje (<code>routes.ts:134</code> manda só o primeiro nome). O spike transforma isso em propriedade da interface: o pedido não tem campo para e-mail.</li>
+</ol>
+<h2>Proposta</h2>
+<p><strong>O módulo</strong> (<code>chat/turn.ts</code>): recebe a pergunta e devolve eventos. Um <strong>gerador assíncrono</strong> (<code>async function*</code>) é uma função que entrega valores um a um enquanto trabalha; quem chama usa <code>for await</code>.</p>
+<pre><code class="language-ts">export type TutorEvent =
+  | { type: 'user'; message: Message }   // pergunta gravada
+  | { type: 'text'; text: string }       // pedaço da resposta
+  | { type: 'done'; message: Message }   // resposta gravada
+  | { type: 'error'; code: string; message: string };
+// depois (candidatos 3 e 5): | { type: 'proposal'; action: AcaoDeEstudo }
+
+export function runTutorTurn(
+  deps: { db: Db; llm: LlmClient; clock: Clock },
+  input: { student: { id: number; name: string; level: StudyLevel }; thread: ThreadRow;
+           question: string; today?: string; signal?: AbortSignal },
+): AsyncGenerator&lt;TutorEvent&gt;;
+</code></pre>
+<p>Invariantes da interface: um <code>user</code>, zero ou mais <code>text</code>, e um <code>done</code> <strong>ou</strong> um <code>error</code>. Cancelado pelo <code>signal</code>, grava o parcial com &quot;<em>[resposta interrompida]</em>&quot; e termina sem evento final. Falha da IA nunca vira exceção, só <code>error</code>. Recusa do modelo não grava o parcial.</p>
+<p><strong>O seam do modelo</strong> (<code>chat/llm.ts</code>): um pedido só, com fatos, e cada adapter traduz.</p>
+<pre><code class="language-ts">export interface TutorRequest {
+  student: { firstName: string; level: StudyLevel };  // sem e-mail, sem sobrenome
+  subjectName: string | null;
+  study: StudyData;          // tópicos, aulas, trabalhos, plano de hoje; study.today = data local
+  materials: MaterialHit[];  // até 4 trechos
+  history: LlmTurn[];        // até 12; a última é a pergunta
+}
+export interface LlmClient {
+  readonly mode: 'demo' | 'openrouter' | 'anthropic';
+  stream(req: TutorRequest, signal?: AbortSignal): AsyncIterable&lt;string&gt;;
+}
+export class LlmError { code; message; discardPartial }
+</code></pre>
+<p><strong>A tradução para modelos de texto</strong> (<code>chat/prompt.ts</code>): <code>renderTutorPrompt(req)</code> devolve as partes na ordem do cache: <code>rules</code> (texto fixo, igual para todo aluno), <code>situation</code> (nome, nível, disciplina e <code>&lt;dados_do_aluno&gt;</code>), <code>earlier</code> (conversa), <code>turnData</code> (<code>&lt;materiais_da_disciplina&gt;</code> desta pergunta) e <code>question</code>. Demo lê os fatos direto; OpenRouter junta tudo com <code>toPlainChat</code>; Claude manda blocos.</p>
+<p><strong>Onde ficam as peças:</strong> a janela de 12 mensagens, a busca nos materiais (com falha tolerada) e o plano de hoje (<code>studyPlanContext</code>) ficam em <code>turn.ts</code> (<code>buildRequest</code>). Limite de 20 por minuto e &quot;um stream por aluno&quot; ficam na rota, porque precisam responder 429 em JSON antes de abrir o SSE. Quando o candidato 1 existir, <code>loadStudyData</code> + <code>studyPlanContext</code> viram uma chamada só, num lugar só.</p>
+<p><strong>Teste de remoção:</strong> apagar <code>turn.ts</code> faz a ordem de gravação, a marca de interrompido, o descarte na recusa e a normalização de erros voltarem para cada chamador. Hoje há um chamador (a rota), então o ganho imediato é de <strong>localidade</strong> (o que quem mantém ganha: um lugar e testes sem HTTP). A <strong>alavancagem</strong> (o que quem chama ganha) cresce com os próximos chamadores: modos do Tutor, coach de trabalhos, prática com os materiais. O seam passa no teste com folga: três adapters reais.</p>
+<p><strong>Alternativas consideradas:</strong></p>
+<ul>
+<li><em>Só acrescentar um adapter Claude ao <code>LlmRequest</code> atual.</em> É o mais barato, mas o <code>system</code> em string única não permite pontos de cache entre regras e dados, e o pedido ganharia uma terceira representação. Não escolhi.</li>
+<li><em>Managed Agents</em> (a Anthropic hospeda o loop e um contêiner). Está em beta, cobra tempo de sessão e guarda o histórico da sessão fora do SQLite do app. Para um turno de chat sem ferramentas é demais. Não escolhi.</li>
+<li><em>Biblioteca multi-provedor ou camada compatível com OpenAI.</em> Perde o que interessa no Claude (cache por bloco, reserva em recusa, <code>stop_reason</code>). Não escolhi.</li>
+</ul>
+<h2>O que o spike provou</h2>
+<p>Construído (patch em <code>spikes/candidato-4.patch</code>, commit local <code>d934c83</code> no worktree):</p>
+<ul>
+<li><code>apps/api/src/modules/chat/turn.ts</code> (novo, 125 linhas): o turno.</li>
+<li><code>routes.ts</code>: handler de 106 para 34 linhas. O contrato SSE (<code>user</code>, <code>token</code>, <code>done</code>, <code>error</code>) não mudou; o front não foi tocado.</li>
+<li><code>llm.ts</code>, <code>prompt.ts</code>, <code>demo.ts</code>, <code>openrouter.ts</code>: pedido único e tradução por adapter.</li>
+<li><code>anthropic.ts</code> (novo, 113 linhas): adapter Claude com <code>@anthropic-ai/sdk</code> 1.18.0, <code>client.beta.messages.stream</code>, modelo <code>claude-opus-5-5</code> (via <code>ANTHROPIC_MODEL</code>), raciocínio adaptativo (<code>thinking: {type: 'adaptive'}</code>), <code>output_config.effort: 'low'</code>, <code>max_tokens: 8192</code>, <code>cache_control</code> nos dois blocos do system, <code>fallbacks: 'default'</code> com o beta <code>server-side-fallback-2026-07-01</code> (se os classificadores recusarem, a API tenta de novo num modelo de reserva no mesmo stream). Depois do stream ele olha o <code>stop_reason</code> (o motivo de parada): <code>refusal</code> vira <code>ai_refused</code> e descarta o parcial; <code>max_tokens</code> vira <code>ai_truncated</code>. Erros do SDK são mapeados pelas classes tipadas (401/403, 402, 429, 529, 5xx, rede).</li>
+<li><code>server.ts</code> e <code>config.ts</code>: <code>ANTHROPIC_API_KEY</code> &gt; <code>OPENROUTER_API_KEY</code> &gt; demonstração. <code>packages/contracts/src/auth.ts:55</code>: <code>aiMode</code> ganhou <code>'anthropic'</code>.</li>
+<li><code>docs/deploy.md</code> e <code>.env.example</code>: novas variáveis. <code>e2e/google.mjs:93</code> e <code>e2e/lex.mjs:180</code>: passam a apagar <code>ANTHROPIC_*</code> do ambiente, como já faziam com <code>OPENROUTER_*</code>; sem isso, uma chave no terminal faria o e2e gastar dinheiro.</li>
+</ul>
+<p>Testes novos (26), sem HTTP:</p>
+<ul>
+<li><code>test/tutor-turn.test.ts</code> (8): ordem dos eventos e gravação, janela de 12, nada de e-mail ou sobrenome no pedido, falha com parcial, recusa sem gravar parcial, erro inesperado, resposta vazia, cancelamento, e &quot;Demo e IA veem os mesmos fatos&quot;.</li>
+<li><code>test/anthropic.test.ts</code> (18): forma do pedido, bloco de regras idêntico para alunos diferentes, materiais junto da pergunta e fora do system, conversa começando no aluno, regra de integridade em todo pedido, só texto repassado (raciocínio ignorado), recusa, corte, 6 erros do SDK, cancelamento. Dois testes usam o <strong>SDK de verdade</strong> contra um servidor falso em 127.0.0.1: o SDK mandou <code>POST /v1/messages</code>, <code>anthropic-beta: server-side-fallback-2026-07-01</code>, <code>anthropic-version: 2026-10-21</code>, <code>Authorization: Bearer</code> e o corpo esperado, e o adapter leu o stream e a recusa.</li>
+</ul>
+<p>Testes que mudaram: 13 corpos de teste em 5 arquivos, mais 5 classes de IA falsa. Nenhum foi apagado. Onze só trocaram <code>req.system</code> / <code>req.context</code> por <code>renderTutorPrompt(req)</code> / <code>req.study</code>. Dois mudaram de sentido de propósito: a numeração condicional das regras 8 e 9 virou texto fixo (por causa do cache).</p>
+<p>Comandos (no worktree <code>c4</code>):</p>
+<ul>
+<li><code>cd apps/api &amp;&amp; npx vitest run</code> → <strong>339 passed, 1 skipped</strong> (base: 313 + 1; os 313 seguem passando).</li>
+<li><code>cd apps/web &amp;&amp; npx vitest run</code> → <strong>259 passed</strong>.</li>
+<li><code>npm run typecheck</code> → <strong>exit 0</strong>.</li>
+</ul>
+<p>O spike <strong>não</strong> provou: nenhuma chamada real foi feita. Não medi se o cache acerta (<code>usage.cache_read_input_tokens</code>), quantos tokens têm as regras (2.033 caracteres; estimo 450 a 580 tokens, perto do mínimo de 512 do Opus 5.5 para cachear), a qualidade das respostas com o prompt reorganizado, a demora até o primeiro pedaço com raciocínio ligado (no Opus 5.5 ele não desliga), nem a reserva em recusa de verdade. A imagem Docker não foi construída e o e2e não rodou (proibido pelo brief).</p>
+<h2>Custos e riscos</h2>
+<p><strong>Custo por turno (estimativa).</strong> Suposições: amostra realista medida com <code>renderTutorPrompt</code> (regras 2.033 caracteres, situação 1.456, 4 trechos 2.988), mais 11 mensagens de histórico (~8.100 caracteres) e cerca de 4 caracteres por token. Isso dá ~3.700 tokens de entrada, ~870 cacheáveis. Saída: ~400 tokens de texto mais 200 a 1.000 de raciocínio em <code>low</code>. Preços da tabela da skill (cache de 2026-11-03).</p>
+<ul>
+<li><code>claude-opus-5-5</code> ($4/$20 por milhão; leitura de cache $0,20): ~US$ 0,011 de entrada + US$ 0,012 a 0,028 de saída ≈ <strong>US$ 0,024 a 0,044 por turno</strong>, ou US$ 24 a 44 por mil perguntas. O cache economiza ~US$ 0,003 por turno (8 a 14%): o histórico e a saída pesam mais que as regras.</li>
+<li>Padrão atual (<code>anthropic/claude-haiku-4.5</code> no OpenRouter, <code>config.ts:111</code>; preço Anthropic $1/$5, o do OpenRouter não conferi): ≤ US$ 0,007 por turno. O Opus 5.5 sai de 3 a 6 vezes mais caro.</li>
+<li><code>ANTHROPIC_MODEL</code> troca o modelo sem código, mas o pedido só serve para modelos atuais (raciocínio adaptativo e <code>effort</code>); <code>claude-haiku-4-5</code>, por exemplo, recusaria o pedido (400). O Claude Haiku 5.5 aceita, mas não tem reserva no servidor: recusa volta como <code>ai_refused</code>.</li>
+</ul>
+<p><strong>Riscos.</strong></p>
+<ul>
+<li>Gasto acidental: <code>ANTHROPIC_API_KEY</code> é um nome comum no terminal de quem usa ferramentas da Anthropic. Com ele exportado, <code>npm run dev</code> passa a usar o Claude pago. O e2e foi protegido; o dev, não.</li>
+<li>Prompt reorganizado: regras sem o nome do aluno e com numeração fixa; materiais junto da pergunta e não no system. Pode mudar o tom das respostas. Precisa de uma rodada manual com chave antes de ligar.</li>
+<li>Recusa no meio da resposta: o servidor descarta o parcial, mas a tela continua mostrando os pedaços já recebidos até recarregar (<code>apps/web/src/pages/Tutor.tsx:149-152</code>). O aviso do modo demonstração ainda cita só <code>OPENROUTER_API_KEY</code> (<code>Tutor.tsx:233</code>).</li>
+<li><code>max_tokens: 8192</code> é um teto de custo (a skill sugere 64.000 em streaming). Resposta longa demais vira <code>ai_truncated</code> com o parcial gravado.</li>
+<li>Produção: duas variáveis novas (<code>ANTHROPIC_API_KEY</code>, <code>ANTHROPIC_MODEL</code>) e uma dependência nova (<code>@anthropic-ai/sdk</code> 1.18.0, que traz 6 pacotes no lockfile). Sem migração de dados. <code>/api/config</code> pode responder <code>&quot;aiMode&quot;:&quot;anthropic&quot;</code>.</li>
+<li>Curva de aprendizado: gerador assíncrono (<code>async function*</code>), o SDK e testes com cliente falso. O <code>turn.ts</code> tem 125 linhas e um comentário com as invariantes.</li>
+</ul>
+<p><strong>Privacidade (LGPD).</strong> Vai ao provedor: primeiro nome, nível, nomes das disciplinas, tópicos, aulas (data e sala), trabalhos com notas, plano de hoje, trechos dos materiais e as últimas 12 mensagens. Não vai: e-mail, sobrenome, id do aluno (os testes conferem). Notas são dado pessoal: o aviso aos alunos precisa dizer isso.</p>
+<p><strong>Integridade acadêmica.</strong> A regra 4 (&quot;Nos trabalhos, ajude a planejar, pesquisar e revisar, mas não escreva o trabalho por ele&quot;) ficou no bloco fixo e um teste garante que ela vai em todo pedido ao Claude. O coach de trabalhos com saída estruturada (critério → comentário) não foi feito.</p>
+<h2>Como isso ajuda a IA no app</h2>
+<ul>
+<li><strong>Modos do Tutor</strong> (socrático, prática com materiais, coach de trabalhos, coach do plano): viram um campo <code>mode</code> no <code>TutorRequest</code>, com um bloco de regras fixo por modo. Cada modo continua cacheável e a rota não muda.</li>
+<li><strong>Plano de estudos:</strong> o plano de hoje entra no pedido em um lugar só (<code>turn.ts</code>), e a demo mostra o mesmo plano que a IA vê (teste em <code>tutor-turn.test.ts</code>).</li>
+<li><strong>Ações propostas pela IA</strong> (candidatos 3 e 5): o adapter Claude passa a repassar uso de ferramenta, o turno valida contra o schema das ações e emite <code>{ type: 'proposal' }</code>, e a rota ganha uma linha na moldura SSE.</li>
+<li><strong>Botão &quot;Fazer com o Tutor&quot;</strong> e outros pontos de entrada usam o mesmo turno, testado sem HTTP.</li>
+</ul>
+<h2>Plano em passos pequenos</h2>
+<ol>
+<li>Pedido único: <code>TutorRequest</code>, <code>LlmClient.stream(req, signal)</code>, <code>renderTutorPrompt</code>; Demo e OpenRouter traduzem; migrar os 13 testes. (commit)</li>
+<li>Extrair <code>runTutorTurn</code>; rota vira moldura SSE; somar <code>tutor-turn.test.ts</code>. (commit)</li>
+<li>Opcional: passar os 16 testes de regra do turno que hoje vão por HTTP para a interface do turno, deixando 5 testes de HTTP. (commit)</li>
+<li>Adapter Claude, config, contrato <code>aiMode</code>, <code>docs/deploy.md</code>, <code>.env.example</code> e a proteção no e2e. Fica dormente sem chave. (commit)</li>
+<li>Front: texto do aviso de demonstração e limpar o balão parcial quando chegar <code>ai_refused</code>. (commit)</li>
+<li>Com chave de teste e orçamento aprovado: <code>count_tokens</code> nas regras, dois turnos seguidos para ver <code>cache_read_input_tokens</code> maior que zero, registrar <code>usage</code> por turno, 10 perguntas reais para comparar respostas. Decidir modelo e <code>effort</code>.</li>
+<li>Depois: evento <code>proposal</code> (com 3 e 5) e o modo coach de trabalhos com saída estruturada.</li>
+</ol>
+<p>Os passos 1 a 4 já estão no patch; o 5 e o 6 não.</p>
+<h2>Decisões para o grupo</h2>
+<ol>
+<li><strong>Provedor em produção: Claude direto ou OpenRouter?</strong> Recomendo Claude direto quando houver chave: cache por bloco, reserva em recusa e <code>stop_reason</code> vêm do SDK oficial. Manter o OpenRouter como opção custa um arquivo (<code>openrouter.ts</code>).</li>
+<li><strong>Modelo e esforço.</strong> Padrão do spike: <code>claude-opus-5-5</code> com <code>effort: low</code> (o que o relatório e a skill indicam). É 3 a 6 vezes o custo do Haiku 4.5 atual pela estimativa acima. A escolha de um modelo mais barato é do grupo; recomendo decidir depois do passo 6, com números.</li>
+<li><strong>Nome da variável da chave.</strong> <code>ANTHROPIC_API_KEY</code> é o nome padrão, mas pode ligar o Claude sem querer no <code>npm run dev</code>. Recomendo um nome próprio, por exemplo <code>TUTOR_ANTHROPIC_API_KEY</code> (muda 1 linha em <code>config.ts</code>).</li>
+<li><strong>As duas chaves definidas.</strong> Hoje vale a da Anthropic, com aviso no log. Recomendo manter.</li>
+<li><strong>Teto da resposta.</strong> <code>max_tokens: 8192</code> como teto de custo. Recomendo manter e rever com os dados de <code>usage</code>.</li>
+<li><strong>LGPD.</strong> Recomendo atualizar o aviso aos alunos com a lista do que vai ao provedor (notas e trechos dos materiais incluídos) e conferir nos termos da Anthropic a retenção dos dados da API.</li>
+<li><strong>&quot;Um stream por aluno&quot; no turno ou na rota?</strong> Recomendo deixar na rota por enquanto: precisa responder 429 em JSON antes do SSE.</li>
+</ol>
+<h2>Recomendação</h2>
+<p>Integrar agora os passos 1 a 4 do patch: o comportamento visível não muda, a demonstração continua o padrão, a rota deixa de crescer a cada contexto novo, e os testes do turno passam a rodar sem HTTP. Deixar o Claude desligado em produção até o grupo escolher o nome da variável, o modelo e o esforço, e até uma rodada curta com chave de teste mostrar o cache funcionando e o custo por pergunta. O candidato 1 fica mais simples depois disto, porque o Tutor passa a ler a situação do aluno em um lugar só (<code>turn.ts</code>).</p>
+<p class="top"><a href="#topo">↑ voltar ao topo</a></p></section>
+<section id="candidato-5"><h1>Candidato 5 · Eventos do chat em contrato e atualização da tela por domínio</h1>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Veredito</td>
+<td>Fazer agora (mapa domínio → consultas e união de eventos). Extrair o stream num hook: fazer depois que houver um segundo uso do stream</td>
+</tr>
+<tr>
+<td>Viabilidade técnica</td>
+<td>Alta</td>
+</tr>
+<tr>
+<td>Esforço estimado</td>
+<td>P (até 1 dia) para revisar e integrar o spike e extrair o hook. Suposição: o patch do spike é a base, e o servidor só passa a emitir eventos novos com os candidatos 3 e 4</td>
+</tr>
+<tr>
+<td>Risco</td>
+<td>Baixo: nenhuma invalidação existente foi removida (diferença calculada por mutação), o formato do SSE no fio não mudou e há testes novos protegendo o Tutor</td>
+</tr>
+<tr>
+<td>Depende de</td>
+<td>nenhum para o mapa e a união. Candidatos 3 e 4 para o servidor emitir <code>changed</code> e propostas de ação</td>
+</tr>
+<tr>
+<td>Spike</td>
+<td>domínios e união de eventos em <code>contracts</code>, mapa central em <code>queries.ts</code> usado por 18 pontos de escrita, 18 testes novos · API 313 passaram (1 pulado) · web 277 passaram · typecheck ok</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Resumo</h2>
+<p>Hoje o front decide &quot;o que recarregar depois de uma escrita&quot; em 25 lugares, e o protocolo do chat (SSE, o fluxo de eventos que o servidor manda enquanto a IA responde) só existe num comentário. Achei 4 bugs reais de dado velho na tela e provei cada um com um teste que falha no código atual. O spike põe a lista de domínios e a união de eventos do chat em <code>packages/contracts</code> e cria um mapa só (&quot;cada consulta lê estes domínios&quot;). Mutações locais e eventos do servidor passam pela mesma função. Os 4 testes passaram a verde sem nenhuma correção pontual, e todos os testes antigos seguem verdes. Recomendo fazer agora a parte do mapa e do contrato. O hook do stream pode esperar.</p>
+<h2>O que existe hoje</h2>
+<p>Termos usados: <strong>invalidar</strong> uma consulta é avisar o TanStack Query que o dado em cache está velho. Se a consulta está na tela, ele busca de novo. Se não está, só marca como velha. <strong>queryKey</strong> é o nome da consulta no cache, por exemplo <code>['goals', '2026-11-06']</code>. <strong>Mutação</strong> é uma escrita (POST, PATCH, DELETE) feita pelo front.</p>
+<p>Conferência do relatório (linhas do commit <code>d275458</code>):</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Afirmação do relatório</th>
+<th>O que medi</th>
+<th>Situação</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Só 4 eventos, formato num comentário (<code>chat.ts:45-53</code>)</td>
+<td><code>user</code>, <code>token</code>, <code>done</code>, <code>error</code> em <code>packages/contracts/src/chat.ts:45-51</code>. O servidor envia com <code>send(event: string, data: unknown)</code> (<code>apps/api/src/modules/chat/routes.ts:122</code>): nada liga o nome do evento ao formato dos dados</td>
+<td>Confirmado</td>
+</tr>
+<tr>
+<td>Dispatch fechado (<code>sse.ts:79-98</code>)</td>
+<td>Cadeia de <code>if/else</code>. Evento desconhecido é descartado em silêncio. Somar um evento exige mexer em 3 lugares sem ajuda do compilador</td>
+<td>Confirmado</td>
+</tr>
+<tr>
+<td>TutorPage com ~265 linhas e 6 papéis</td>
+<td><code>Tutor.tsx:79-345</code> = 267 linhas: conversa ativa pela rota, rascunho vindo de <code>?subject</code>/<code>?q</code>, estado do stream, parar/abortar, excluir conversa, desenho da tela</td>
+<td>Confirmado</td>
+</tr>
+<tr>
+<td>&quot;~20 invalidações&quot; em <code>queries.ts</code></td>
+<td>37 chamadas a <code>invalidateQueries</code> em <code>queries.ts</code> (47 chaves, contando os laços das linhas 212 e 250), distribuídas em 20 pontos de decisão. Mais 3 em <code>materials.ts:37,45,53</code> e 4 em <code>Tutor.tsx:156,166-167</code>. Total em <code>apps/web/src</code>: 44 chamadas, 25 pontos de decisão. São 24 formatos de queryKey com 19 raízes distintas</td>
+<td>&quot;~20&quot; vale para pontos de decisão em <code>queries.ts</code>. O total no front é 25</td>
+</tr>
+<tr>
+<td>Depois do stream o Tutor só atualiza a conversa (<code>Tutor.tsx:155</code>)</td>
+<td>Linha 156: invalida <code>['thread', tid]</code> e <code>['threads']</code></td>
+<td>Confirmado (linha 156)</td>
+</tr>
+<tr>
+<td>&quot;Meta criada pela IA não aparece no Início&quot;</td>
+<td>Exagerado para hoje. A IA ainda não escreve nada fora do chat (<code>routes.ts:103-105</code> e <code>180-187</code> só gravam mensagens e título). E o <code>staleTime</code> (tempo em que o dado conta como novo) é 15 s (<code>apps/web/src/app/providers.tsx:13</code>): o Início busca de novo ao abrir se a última busca tem mais de 15 s</td>
+<td>O risco real é menor: voltar ao Início em menos de 15 s, ou um componente que já está na tela. Nesse caso o dado fica velho até outro gatilho, porque <code>refetchOnWindowFocus</code> é <code>false</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Quem invalida o quê hoje (<code>apps/web/src/lib/queries.ts</code>, commit <code>d275458</code>):</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Mutação (linha)</th>
+<th>Invalida</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>disciplina criar/editar (56-62)</td>
+<td>subjects, subject, stats, grades, study-plan</td>
+</tr>
+<tr>
+<td>disciplina excluir (74-80)</td>
+<td>as 5 acima + goals, threads, lessons, assignments</td>
+</tr>
+<tr>
+<td>tópicos (93-100)</td>
+<td>topics/id, subjects, subject/id, stats, study-plan</td>
+</tr>
+<tr>
+<td>metas (123) e &quot;levar o dia para as metas&quot; (266-269)</td>
+<td>goals, stats</td>
+</tr>
+<tr>
+<td>sessão de estudo (145-148)</td>
+<td>stats, study-plan</td>
+</tr>
+<tr>
+<td>sync terminou, <code>refreshAfterSync</code> (211-213)</td>
+<td>subjects, subject, lessons, assignments, stats, changes, grades, lex, study-plan</td>
+</tr>
+<tr>
+<td>salvar diagnóstico (247-251)</td>
+<td>study-profile (setQueryData), study-plan, stats, me</td>
+</tr>
+<tr>
+<td>peso de trabalho (281-285)</td>
+<td>grades, assignments, study-plan</td>
+</tr>
+<tr>
+<td>perfil e meta semanal (352-355)</td>
+<td>me (setQueryData), stats</td>
+</tr>
+<tr>
+<td>novidades vistas (296), conversas (316, 320)</td>
+<td>changes; threads</td>
+</tr>
+<tr>
+<td>infraestrutura: sync (174, 205), LEX (186, 194), dispositivos (341-342), admin (372, 415)</td>
+<td>sync; lex; me/sessions, me/access; admin</td>
+</tr>
+<tr>
+<td>materiais (<code>materials.ts:37,45,53</code>)</td>
+<td>materials/id</td>
+</tr>
+<tr>
+<td>Tutor (<code>Tutor.tsx:156</code>, <code>166-167</code>)</td>
+<td>thread/id, threads</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Bugs de dado velho encontrados (provados com teste)</h3>
+<p>Arquivo <code>apps/web/src/lib/invalidation.test.tsx</code>, com o QueryClient de produção. No código de <code>d275458</code> os 4 falharam: <code>Tests 4 failed (4)</code> (saída guardada em <code>evidencias/c5/c5-red-baseline.txt</code>).</p>
+<ol>
+<li><strong>Excluir disciplina deixa o selo de novidades errado.</strong> <code>change_events</code> some em cascata (<code>apps/api/src/db/002-change-events.sql:5</code>), mas <code>remove</code> não invalida <code>changes</code> (<code>queries.ts:74-80</code>). O selo fica no menu, sempre montado (<code>AppShell.tsx:51-55</code>). Depois de excluir, a tela vai para <code>/disciplinas</code> (<code>SubjectDetail.tsx:179</code>) e o número velho continua lá.</li>
+<li><strong>Mudar a meta semanal não recarrega o Plano de estudos.</strong> Sem diagnóstico, o plano usa <code>users.weekly_goal_minutes</code> (<code>plan/repo.ts:47</code>, <code>snapshot.ts:65,116</code>). <code>useUpdateProfile</code> (<code>queries.ts:347-357</code>, usado em <code>Progress.tsx:204</code>) só invalida <code>stats</code>. O Início mostra o plano (<code>Dashboard.tsx:64</code>).</li>
+<li><strong>Renomear disciplina não atualiza metas, aulas, trabalhos, conversas e novidades.</strong> Todas essas leituras fazem join com <code>subjects</code> para nome e cor (<code>goals/routes.ts:13-15</code>, <code>lessons/routes.ts:29,40</code>, <code>changes/repo.ts:26</code>).</li>
+<li><strong>O fim de um sync não recarrega as metas.</strong> O sync renomeia disciplinas (<code>sync/import.ts:77,92</code>), mas <code>refreshAfterSync</code> não inclui <code>goals</code> nem <code>threads</code>.</li>
+</ol>
+<p>Um quinto bug sem teste: enviar ou apagar materiais não recarrega o plano, que lê as pastas dos materiais (<code>snapshot.ts:93-99</code>, usado em <code>engine.ts:486</code>).</p>
+<p>Os bugs são pequenos (nome, cor, selo, capacidade do plano). Mas são exatamente o tipo de erro que as ações da IA vão multiplicar.</p>
+<p><strong>Evidência no histórico.</strong> O commit <code>d275458</code> criou a consulta <code>study-plan</code> e teve de somá-la em 5 mutações existentes e numa nova (<code>git show d275458 -- apps/web/src/lib/queries.ts</code>). Esqueceu duas: a meta semanal (bug 2) e os materiais (bug 5). Com o mapa, seria uma linha.</p>
+<h2>Proposta</h2>
+<p><strong>Domínio</strong> é uma parte dos dados do aluno que uma escrita pode alterar (disciplinas, tópicos, metas...). Quem escreve diz QUAIS domínios mudou. Quem mostra sabe QUAIS consultas leem cada domínio. O servidor nunca conhece chaves de cache do front.</p>
+<p><strong>União discriminada</strong> é um tipo &quot;um destes formatos&quot;, escolhido por um campo. Aqui o campo é <code>event</code>.</p>
+<p>Interface (o que quem chama precisa saber):</p>
+<pre><code class="language-ts">// packages/contracts/src/domains.ts — a lista vive no contrato: servidor e front falam os mesmos nomes
+export const DOMAINS = ['subjects','topics','goals','studySessions','assignments','lessons',
+  'changes','profile','studyProfile','chat','materials'] as const;
+export type Domain = (typeof DOMAINS)[number];
+export const changedDomainsSchema: z.ZodType&lt;{ domains: Domain[] }&gt;; // pelo menos 1
+
+// packages/contracts/src/chat.ts — no fio: `event: &lt;event&gt;\ndata: &lt;JSON&gt;\n\n` (igual a hoje)
+export const chatEventSchema = z.discriminatedUnion('event', [user, token, done, error, changed]);
+export type ChatEvent =
+  | { event: 'user'; data: Message } | { event: 'token'; data: { t: string } }
+  | { event: 'done'; data: Message } | { event: 'error'; data: { code: string; message: string } }
+  | { event: 'changed'; data: { domains: Domain[] } };
+
+// apps/web/src/lib/queries.ts — o seam do front
+export const QUERY_READS: Record&lt;QueryRoot, readonly Domain[]&gt;; // consulta → domínios que o SQL dela lê
+export function invalidateDomains(qc: QueryClient, domains: readonly Domain[]): Promise&lt;void&gt;;
+export function useInvalidateDomains(): (domains: readonly Domain[]) =&gt; Promise&lt;void&gt;;
+
+// apps/web/src/lib/sse.ts
+export function toChatEvent(ev: SseEvent): ChatEvent | null;
+</code></pre>
+<p>Regras da interface:</p>
+<ul>
+<li>Evento desconhecido é ignorado. Isso importa no PWA (app instalável com o front em cache): um front antigo pode falar com um servidor novo.</li>
+<li><code>error</code> com dados inválidos ainda vira erro, com a mensagem padrão (como hoje).</li>
+<li><code>changed</code> com domínio fora da lista é ignorado.</li>
+<li><code>invalidateDomains</code> só termina depois que as consultas na tela buscaram de novo. O Tutor espera isso antes de limpar a bolha do stream (<code>Tutor.tsx:157</code>).</li>
+</ul>
+<p><strong>Como mutações locais e eventos do servidor dividem o mapa.</strong> Os dois chamam <code>invalidateDomains</code>. A mutação local declara o domínio fixo, por exemplo <code>changed(['goals'])</code>. O evento do servidor traz os domínios no <code>data</code>, validados por <code>domainSchema</code>. Um teste prova que os dois caminhos invalidam exatamente as mesmas chaves (<code>invalidation.test.tsx</code>, &quot;mutação local e evento do servidor usam o mesmo caminho&quot;).</p>
+<p><strong>Por que o mapa vai de &quot;consulta → domínios que lê&quot;.</strong> A mudança mais comum no histórico é uma consulta nova, como a <code>study-plan</code>. Nesse sentido ela custa uma linha, e cada linha pode ser conferida contra o SQL de uma rota GET.</p>
+<p><strong>Profundidade e teste de remoção.</strong> A interface é pequena: uma lista e uma função. A implementação guarda um conhecimento grande: qual SQL lê quais tabelas, e o que apaga em cascata. Se o mapa for apagado, a complexidade volta para os 25 pontos de decisão de hoje, e cada ação nova da IA teria de adivinhar o que recarregar. Se a união for apagada, os nomes dos eventos voltam para o comentário e para 3 lugares sem checagem.</p>
+<p><strong>Seam (o ponto onde a interface fica) e adapters.</strong> <code>invalidateDomains</code> tem dois tipos de chamador reais: as mutações locais (18 pontos no spike) e os eventos do servidor (Tutor). Dois adapters: o seam é real. Já o hook do stream teria um só usuário hoje (<code>streamChat</code> só é chamado pelo Tutor). Um adapter só: o seam é hipotético. Por isso deixo o hook para depois.</p>
+<p>Assinatura proposta para quando houver o segundo uso (por exemplo o coach de trabalhos, ou o Tutor dentro do Plano):</p>
+<pre><code class="language-ts">export function useChatStream(threadId: number | null): {
+  state: { userText: string; userId?: number; assistant: string; doneId?: number; error?: string } | null;
+  busy: boolean;
+  send(threadId: number, content: string): Promise&lt;void&gt;; // invalida 'chat' e os domínios de `changed`
+  stop(): void;
+  adopt(threadId: number): void; // conversa criada por esta tela: não cancelar ao navegar para ela
+  dismiss(): void;
+};
+</code></pre>
+<p>Com o candidato 3, a proposta de ação entra na união: <code>{ event: 'proposal', data: { id, summary, action: studyActionSchema } }</code>. A confirmação deve ser um POST comum (por exemplo <code>POST /api/actions/:id/apply</code>), com resposta <code>{ changed: Domain[] }</code> e a mesma <code>invalidateDomains</code>. Assim a proposta sobrevive ao recarregar a página, porque fica gravada no servidor, não no stream.</p>
+<p><strong>Alternativas consideradas.</strong></p>
+<ol>
+<li><em>Invalidar tudo depois de qualquer escrita</em> (<code>qc.invalidateQueries()</code> sem filtro). Não precisa de mapa. Não escolhi porque também força a busca de <code>config</code> e <code>me</code> (que têm <code>staleTime: Infinity</code>) e refaz o plano a cada caixinha marcada no Início (6 consultas no Dashboard e 2 no AppShell, contra 2 hoje). Também não diz à tela o que mudou. Serve de plano B só para o evento do chat.</li>
+<li><em>Servidor manda as chaves de cache.</em> Prende a API ao jeito do front guardar dados. Rejeitada.</li>
+<li><em><code>MutationCache</code> global com <code>meta: { changes: [...] }</code>.</em> Usa o mesmo mapa e tira até a chamada das mutações. Não usei no spike porque faria todas as mutações esperarem a nova busca, o que muda o tempo de fechar modais. É um bom passo seguinte.</li>
+</ol>
+<h2>O que o spike provou</h2>
+<p>Arquivos (patch em <code>spikes/candidato-5.patch</code>, 11 arquivos, +481 −96; commit local <code>e21d9ec</code> em <code>spike/candidato-5</code>):</p>
+<ul>
+<li><code>packages/contracts/src/domains.ts</code> (novo), <code>chat.ts:45-67</code> (união), <code>index.ts</code>.</li>
+<li><code>apps/api/src/modules/chat/routes.ts:123-188</code>: o <code>send</code> do servidor agora só aceita <code>ChatEvent</code>. Os mesmos 4 eventos, o mesmo formato no fio.</li>
+<li><code>apps/web/src/lib/sse.ts:81-120</code>: <code>toChatEvent</code> com <code>switch</code> exaustivo.</li>
+<li><code>apps/web/src/lib/queries.ts:44-88</code>: <code>QUERY_READS</code> e <code>invalidateDomains</code>, mais 13 mutações migradas. <code>materials.ts</code> tem 3; <code>Tutor.tsx:149,157,167</code> tem <code>onChanged</code> e <code>changed(['chat'])</code>.</li>
+<li>Testes: <code>invalidation.test.tsx</code> (8), <code>sse.test.ts</code> (+5), <code>Tutor.test.tsx</code> (+5).</li>
+</ul>
+<p>Resultados (comandos do brief):</p>
+<ul>
+<li><code>cd apps/api &amp;&amp; npx vitest run</code>: <strong>313 passaram, 1 pulado</strong> (igual à base).</li>
+<li><code>cd apps/web &amp;&amp; npx vitest run</code>: <strong>277 passaram</strong> (259 da base + 18 novos).</li>
+<li><code>npm run typecheck</code>: <strong>exit 0</strong>.</li>
+</ul>
+<p>Provas específicas:</p>
+<ul>
+<li>Os 4 testes de bug falham na base e passam com o mapa, sem correção pontual.</li>
+<li>Um evento <code>changed: [&quot;goals&quot;]</code> no meio do stream faz o Tutor recarregar <code>goals</code> e <code>stats/week</code> (o que o Início mostra) e não recarrega <code>lessons</code> (<code>Tutor.test.tsx:242</code>). Se eu tiro o <code>onChanged</code> do Tutor, esse teste falha.</li>
+<li><strong>O compilador cobra o evento novo.</strong> Somei um evento falso <code>action_proposed</code> à união. <code>tsc</code> falhou em <code>sse.ts(116,13): error TS2322 ... not assignable to type 'never'</code>. Depois desfiz.</li>
+<li><strong>Nenhuma invalidação foi removida.</strong> Calculei, mutação por mutação, as raízes antes e depois. Ganharam raízes: disciplina criar/editar (+goals, lessons, assignments, changes, threads, thread), excluir (+topics, changes, thread, materials), sync (+goals, threads, thread), diagnóstico (+study-profile), conversas (+thread), meta semanal (+study-plan, me), materiais (+study-plan). As outras ficaram iguais.</li>
+<li>Chamadas diretas a <code>invalidateQueries</code> em <code>apps/web/src</code> caíram de 44 para 10: 1 dentro do mapa e 9 de infraestrutura (sync, LEX, dispositivos, admin), que deixei fora de propósito.</li>
+</ul>
+<p>O que o spike NÃO provou:</p>
+<ul>
+<li>O servidor emitindo <code>changed</code> ou propostas (fica para os candidatos 3 e 4).</li>
+<li>O cartão de proposta na tela.</li>
+<li>A extração do hook (não fiz).</li>
+<li>Que o mapa bate com o SQL: a conferência é manual, com comentários. Só o plano tem teste próprio.</li>
+<li>O custo real das buscas extras no navegador (não medi). O e2e não foi rodado (regra do brief).</li>
+</ul>
+<h2>Custos e riscos</h2>
+<ul>
+<li><strong>Produção</strong> (<code>docs/deploy.md</code>: uma imagem, uma instância, SQLite). O servidor só ganhou tipos e o formato do SSE é o mesmo. Não há migração de dados nem variável nova.</li>
+<li><strong>PWA.</strong> Um front antigo em cache ignora eventos novos (teste em <code>sse.test.ts</code>). Um front novo com servidor antigo nunca recebe <code>changed</code>, e nada quebra.</li>
+<li><strong>Mais requisições.</strong> Renomear uma disciplina agora recarrega até 6 consultas a mais. Só as que estão na tela buscam de novo; as outras ficam marcadas como velhas. Há duas buscas redundantes: salvar o diagnóstico refaz <code>GET /study-profile</code> logo depois do <code>setQueryData</code>, e salvar o perfil refaz <code>/me</code>. A invalidação agora é por raiz (<code>['subject']</code> inteiro) e não por id; isso é mais largo, mas barato pelo mesmo motivo.</li>
+<li><strong>O mapa pode errar.</strong> Se alguém somar um JOIN numa rota GET sem atualizar <code>QUERY_READS</code>, nasce um bug igual aos de hoje. A diferença é que existe um lugar só para olhar. O candidato 1 (Situação do aluno) concentraria as leituras e ajudaria aqui.</li>
+<li><strong>Refatorar o Tutor (stream, abortar, histórico).</strong> Medi com testes de mutação: quebrei de propósito uma regra por vez e rodei <code>Tutor.test.tsx</code>.
+<ul>
+<li>Nos 13 testes originais, só 1 de 7 quebras foi pega (o erro que some ao terminar).</li>
+<li>Passavam sem perceber: sem a guarda <code>ownNavigation</code>, trocar de conversa sem abortar, sem recarregar ao fim do stream, &quot;Parar&quot; sem abortar, trocar de conversa sem limpar, e sem o filtro de mensagens duplicadas.</li>
+<li>Somei 4 testes que só fixam o comportamento atual (passam no <code>Tutor.tsx</code> original). Com eles, 7 de 8 quebras são pegas, contando a do <code>onChanged</code>.</li>
+<li>Sobrou o filtro de duplicadas (<code>Tutor.tsx:194</code>), que parece redundante com as condições das linhas 280 e 285. Não confirmei.</li>
+<li>O e2e (<code>e2e/run.mjs:369-384</code>) cobre só o caminho feliz do stream.</li>
+</ul>
+</li>
+<li><strong>Curva de aprendizado.</strong> O grupo precisa aprender um conceito (domínio) e uma função. Falta escrever um glossário (CONTEXT.md) e uma regra de PR: &quot;mudou um SELECT, confira o <code>QUERY_READS</code>&quot;.</li>
+<li><strong>Conflito com outros candidatos.</strong> Os candidatos 3 e 4 também mexem em <code>chat/routes.ts</code>. Aqui a mudança no servidor tem 17 linhas, só de tipos.</li>
+</ul>
+<h2>Como isso ajuda a IA no app</h2>
+<ul>
+<li><strong>Tutor.</strong> Quando a IA propõe &quot;criar a meta Revisar joins hoje&quot; e o aluno confirma, a resposta traz <code>changed: ['goals']</code>. O Início, o Progresso e o Plano se atualizam pela mesma função das telas comuns. Ninguém precisa lembrar quais consultas existem.</li>
+<li><strong>Coach do plano</strong> (&quot;tenho prova sexta&quot;). Um ajuste vira <code>['studyProfile']</code> ou <code>['goals']</code>, e o plano recarrega sozinho, porque <code>QUERY_READS['study-plan']</code> já lista tudo o que ele lê.</li>
+<li><strong>Coach de trabalhos.</strong> Etapas viram metas (<code>['goals']</code>). Se o coach usar o stream fora do Tutor, ele vira o segundo usuário do stream, e aí o hook <code>useChatStream</code> se paga.</li>
+<li><strong>Proposta de ação.</strong> O evento <code>proposal</code> cabe na união com o tipo de ação do candidato 3. O compilador obriga o front a tratá-lo.</li>
+</ul>
+<h2>Plano em passos pequenos</h2>
+<ol>
+<li>Integrar só os 4 testes de proteção do Tutor (<code>Tutor.test.tsx:274-361</code>). Não muda código.</li>
+<li>Integrar <code>domains.ts</code> e o mapa com <code>invalidateDomains</code>, sem migrar nada. Somar os testes do mapa.</li>
+<li>Migrar as mutações aos poucos, 1 ou 2 por commit, cada uma com o teste de bug correspondente: primeiro disciplina e sync (bugs 1, 3 e 4), depois o perfil (bug 2), depois materiais, depois o resto.</li>
+<li>Pôr a união de eventos em <code>contracts</code>, <code>toChatEvent</code> com <code>switch</code> exaustivo e <code>send</code> tipado no servidor.</li>
+<li>No Tutor: <code>onChanged</code> e <code>changed(['chat'])</code> (o teste do <code>changed: [&quot;goals&quot;]</code>).</li>
+<li>Junto com o candidato 3: a resposta de &quot;aplicar ação&quot; traz <code>changed</code>, e o servidor emite <code>proposal</code>.</li>
+<li>Quando aparecer o segundo usuário do stream: extrair <code>useChatStream</code>, com a rede do passo 1 já no lugar.</li>
+</ol>
+<h2>Decisões para o grupo</h2>
+<ol>
+<li><strong>Nomes dos domínios: inglês (como as tabelas) ou português?</strong> Recomendo inglês no código, com glossário em português no CONTEXT.md.</li>
+<li><strong>A confirmação de ação da IA vai pelo stream ou por um POST comum?</strong> Recomendo POST comum, com <code>changed</code> na resposta. O SSE fica só com <code>proposal</code> e <code>changed</code>. Assim a proposta sobrevive ao recarregar e é testada sem stream.</li>
+<li><strong>Consultas de infraestrutura (sync, LEX, admin, dispositivos) entram no mapa?</strong> Recomendo que não: ninguém as altera &quot;por domínio&quot;.</li>
+<li><strong>Aceitamos algumas buscas a mais em troca de não esquecer nenhuma?</strong> Recomendo que sim, e otimizar só se alguém medir lentidão.</li>
+<li><strong>Extrair o hook do stream agora?</strong> Recomendo esperar o segundo uso. Os testes de proteção entram agora.</li>
+<li><strong>Quem confere o <code>QUERY_READS</code> quando uma rota GET muda?</strong> Recomendo um item no checklist de PR.</li>
+</ol>
+<h2>Recomendação</h2>
+<p>Fazer agora o mapa domínio → consultas e a união de eventos no contrato. Os dois corrigem 4 bugs que já existem, sem depender da IA, e deixam pronto o caminho por onde as ações da IA vão atualizar a tela. O risco é baixo: o spike não removeu nenhuma invalidação, manteve o formato do SSE e deixou todos os testes verdes (API 313 + 1 pulado, web 277, typecheck ok). A extração do Tutor para um hook deve esperar um segundo usuário do stream. Antes dela, integrem os 4 testes de proteção: hoje os testes do Tutor pegam só 1 de 7 quebras deliberadas.</p>
+<p class="top"><a href="#topo">↑ voltar ao topo</a></p></section>
+<section id="candidato-6"><h1>Candidato 6 · Regras de domínio recalculadas no front</h1>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Veredito</td>
+<td>Fazer agora (só a parte de prazos e de limites; a parte de &quot;progresso&quot; não precisa ser feita)</td>
+</tr>
+<tr>
+<td>Viabilidade técnica</td>
+<td>Alta</td>
+</tr>
+<tr>
+<td>Esforço estimado</td>
+<td>P (até 1 dia). Estimativa: o núcleo já está no spike; faltam uns 10 pontos de chamada e duas decisões do grupo</td>
+</tr>
+<tr>
+<td>Risco</td>
+<td>Baixo: são funções puras com teste de tabela, e a única mudança de comportamento (prazos vencidos há mais de 7 dias saem do painel e do Tutor) está coberta por teste</td>
+</tr>
+<tr>
+<td>Depende de</td>
+<td>nenhum (o candidato 1 passa a usar estas funções, não o contrário)</td>
+</tr>
+<tr>
+<td>Spike</td>
+<td>regras de prazo puras em <code>packages/contracts/src/deadlines.ts</code>, usadas por lembretes e painel (web) e por Tutor e plano (API) · API 332 passaram, 1 pulado · web 260 passaram · typecheck ok</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Resumo</h2>
+<p>O relatório diz que urgência de prazo, progresso e limites de formulário são calculados duas vezes, no front e no servidor. Conferi cada caso. O rótulo do prazo e o progresso não discordam hoje. A regra que discorda é outra, que o relatório não viu: <strong>quais prazos contam</strong>. Lembretes e plano cortam trabalhos vencidos há mais de 7 dias; o Tutor e o card &quot;Prazos próximos&quot; não cortam nada e mostram os mais antigos primeiro. Com trabalhos &quot;Em atraso&quot; vindos do LEX, o Tutor e o painel deixam de mostrar o que vence amanhã. Provei isso com 3 testes que falham no código atual e passam depois do spike. Também achei dois limites de formulário que discordam do contrato. Recomendo pôr as regras como <strong>funções puras em <code>packages/contracts</code></strong>, chamadas dos dois lados, e não mandar a urgência pronta do servidor, porque o app funciona sem conexão (PWA).</p>
+<h2>O que existe hoje</h2>
+<p>Termos: <strong>regra de domínio</strong> é uma decisão do negócio (ex.: &quot;atrasado há mais de 7 dias não vira lembrete&quot;). <strong>Contrato</strong> é o pacote <code>packages/contracts</code>, que o front e a API já importam.</p>
+<p><strong>Correções ao relatório.</strong> Os números de linha do relatório são do commit anterior (<code>be34d8d</code>): conferi com <code>git show be34d8d:&lt;arquivo&gt;</code>. Em <code>d275458</code>:</p>
+<ul>
+<li>O <code>dueLabel</code> saiu de <code>study-context.ts:65-71</code> e foi para <code>apps/api/src/lib/dates.ts:53-59</code>. Hoje <code>study-context.ts:65-71</code> são as constantes <code>MAX_*</code> e <code>clean()</code>. O motor do plano virou mais um usuário: <code>engine.ts:80,264,332,359,362</code>.</li>
+<li><code>Dashboard.tsx:21-26,73,158</code> hoje são <code>:22-27</code> (progresso da disciplina), <code>:124</code> (<code>dueSoon</code>) e <code>:211</code> (razão da meta semanal).</li>
+<li><code>Progress.tsx:145,202,256</code> e <code>GradesPanel.tsx:15,73</code> estão certos.</li>
+<li>&quot;Progresso calculado de novo no servidor&quot; está exagerado: o servidor devolve contagens, não porcentagem (linha 6 da tabela).</li>
+</ul>
+<p><strong>Inventário</strong> (em <code>d275458</code>; <code>web/</code> e <code>api/</code> = <code>apps/web/</code> e <code>apps/api/</code>; arquivos do contrato em <code>packages/contracts/src/</code>):</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Regra</th>
+<th>Front</th>
+<th>Servidor / contrato</th>
+<th>Discordam hoje?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Quais prazos contam (janela)</td>
+<td><code>web/src/lib/reminders.ts:13-14,25-32</code> (atraso até 7 dias, &quot;em breve&quot; até 3); <code>web/src/pages/Dashboard.tsx:124</code> (sem janela: todos os pendentes, mais antigos primeiro, 3 primeiros)</td>
+<td><code>api/src/modules/plan/engine.ts:35,155-160</code> (atraso até 7, futuro até 30); <code>api/src/modules/chat/study-context.ts:105-112</code> (sem janela: 8 pendentes mais antigos) e <code>:204</code> (<code>nextDue</code> só entre esses 8)</td>
+<td><strong>Sim, provado</strong></td>
+</tr>
+<tr>
+<td>2</td>
+<td>Rótulo do prazo</td>
+<td><code>reminders.ts:34-39</code> (&quot;vence amanhã&quot;); <code>web/src/lib/dates.ts:65-71</code> <code>relativeDay</code> (&quot;ontem&quot;, &quot;há 2 dias&quot;), usado em <code>components/items.tsx:59</code> e <code>GradesPanel.tsx:23</code></td>
+<td><code>api/src/lib/dates.ts:53-59</code> <code>dueLabel</code> (&quot;amanhã&quot;, &quot;venceu ontem&quot;)</td>
+<td>Não no número de dias. Só a redação muda, de propósito</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Conta de dias entre datas</td>
+<td><code>web/src/lib/dates.ts:30-34</code> (Date local)</td>
+<td><code>api/src/lib/dates.ts:42-44</code> (UTC)</td>
+<td>Não: 0 diferenças em 27.600 pares de datas de 2026, em 5 fusos (script abaixo)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>&quot;Em atraso&quot;</td>
+<td><code>items.tsx:50</code>, <code>GradesPanel.tsx:15</code></td>
+<td><code>engine.ts:157</code></td>
+<td>Não</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Limiar &quot;em breve&quot; = 3 dias</td>
+<td><code>reminders.ts:13</code></td>
+<td><code>engine.ts:75</code> (pontuação 3/7)</td>
+<td>Não (mesmo número, copiado)</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Progresso da disciplina</td>
+<td><code>web/src/lib/subject.ts:4-6</code> (já centralizado; usado em Dashboard, Subjects, SubjectDetail)</td>
+<td><code>api/src/modules/study/routes.ts:67-69</code> (concluída = tem tópicos e todos feitos); <code>study-context.ts:164</code> (contagem)</td>
+<td>Não. O servidor não calcula %</td>
+</tr>
+<tr>
+<td>7</td>
+<td>% da meta semanal</td>
+<td><code>Dashboard.tsx:211</code>, <code>Progress.tsx:256</code></td>
+<td>nenhum</td>
+<td>Não há cópia no servidor</td>
+</tr>
+<tr>
+<td>8</td>
+<td>% do peso com nota</td>
+<td><code>GradesPanel.tsx:73</code></td>
+<td>nenhum (<code>grades/calc.ts:80</code> calcula outro número)</td>
+<td>Não é duplicação</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Minutos da sessão, registro manual</td>
+<td><code>Progress.tsx:145</code> (720 fixo no código)</td>
+<td>contrato <code>common.ts:36</code>, <code>study.ts:49</code></td>
+<td>Não hoje (número copiado)</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Minutos da sessão, cronômetro</td>
+<td><code>Progress.tsx:65</code> (sem teto)</td>
+<td>720</td>
+<td><strong>Sim, provado</strong></td>
+</tr>
+<tr>
+<td>11</td>
+<td>Meta semanal</td>
+<td><code>Progress.tsx:202</code> (0,5 a 100 h)</td>
+<td>contrato <code>auth.ts:45</code> (30 a 10.080 min = 0,5 a 168 h)</td>
+<td><strong>Sim, provado</strong></td>
+</tr>
+<tr>
+<td>12</td>
+<td>Peso / média desejada / tamanho da mensagem</td>
+<td><code>GradesPanel.tsx:36-38</code>, <code>:84-86</code>; <code>pages/Tutor.tsx:324</code></td>
+<td>contrato <code>grades.ts:54,57</code>; <code>subjects.ts:36</code>; <code>common.ts:37</code></td>
+<td>Não (números copiados)</td>
+</tr>
+<tr>
+<td>13</td>
+<td>&quot;Hoje&quot;</td>
+<td><code>web/src/lib/dates.ts:14</code>, enviado em <code>lib/sse.ts:49</code>, <code>lib/queries.ts:137,258</code></td>
+<td>sem <code>today</code>: <code>chat/routes.ts:135</code> e <code>plan/routes.ts:46</code> usam São Paulo; <code>study/routes.ts:38</code> usa UTC</td>
+<td>Não no uso do app (o front sempre manda a data). A diferença é servidor contra servidor: assunto do candidato 1</td>
+</tr>
+</tbody>
+</table></div>
+<p>Os outros formulários já validam pelo contrato: <code>SubjectFormModal.tsx:23</code>, <code>GoalFormModal.tsx:18</code>, <code>Login.tsx:134</code>, <code>Register.tsx:23</code>, <code>StudyDiagnostic.tsx:80</code>. <code>Progress.tsx</code> é a exceção, e não tem nenhum teste (<code>grep -rln ProgressPage apps/web/src</code> só acha <code>App.tsx</code> e <code>Progress.tsx</code>).</p>
+<p><strong>Por que a regra 1 importa.</strong> O LEX transforma &quot;Em atraso&quot; e &quot;Não enviado&quot; em <code>pendente</code> (<code>apps/scraper/src/normalize.ts:46-58</code>; <code>adapters/blackboard.ts:20,82</code>). Um trabalho perdido fica pendente para sempre. Bastam 3 desses para sumir o próximo prazo do card &quot;Prazos próximos&quot; e 8 para sumir do Tutor.</p>
+<p><strong>Provas, rodadas no código de <code>d275458</code></strong> (testes do spike com os arquivos de <code>src</code> voltados ao original via <code>git stash</code>):</p>
+<ul>
+<li><code>apps/api/test/deadlines.test.ts</code>, &quot;8 trabalhos perdidos há 2 meses…&quot;: o plano tem a tarefa da &quot;Prova final&quot; (passa), o Tutor não (<code>expected [ 'Lista antiga 1', …(7) ] to deeply equal [ 'Prova final' ]</code>).</li>
+<li>Mesmo arquivo, &quot;na borda dos 7 dias…&quot;: o plano cria &quot;Resolver o trabalho atrasado — Atrasado 7&quot;, o Tutor não o vê (<code>to include 'Atrasado 7'</code> falha).</li>
+<li><code>apps/web/src/pages/Dashboard.test.tsx</code>, &quot;prazos próximos e lembretes concordam…&quot;: na mesma tela, &quot;Lembretes&quot; mostra &quot;Lista de SQL&quot; e &quot;Prazos próximos&quot; não (<code>Unable to find an element with the text: Lista de SQL</code>).</li>
+<li>Limites: <code>evidencias/c6/Progress.limits.test.tsx</code> (fica fora do patch; para rodar, copie para <code>apps/web/src/pages/</code>). Resultado: <code>minutos enviados = 780 | LIMITS.studyMinutesMax = 720 | contrato aceita? false</code> (a API responde 422 por <code>api/src/lib/http.ts:13</code>) e <code>contrato aceita 120 h? true</code>, enquanto o front mostra &quot;Informe entre 0,5 e 100 horas por semana.&quot;. Os 2 testes passaram, ou seja, as duas divergências existem.</li>
+<li>Fuso: <code>evidencias/c6/diffdays-tz.mjs</code> com <code>TZ=America/Sao_Paulo</code>, <code>America/New_York</code>, <code>Europe/Lisbon</code>, <code>Australia/Sydney</code>, <code>Pacific/Apia</code>: <code>divergências=0</code> em todos.</li>
+</ul>
+<h2>Proposta</h2>
+<p>Vocabulário: <strong>módulo</strong> é um pedaço de código com uma <strong>interface</strong> (tudo o que quem chama precisa saber) e uma <strong>implementação</strong> (o resto). Um módulo é <strong>profundo</strong> quando a interface é pequena e esconde muita coisa, e <strong>raso</strong> quando quase não esconde nada. O <strong>seam</strong> é o lugar onde a interface mora. <strong>Adapter</strong> é o que se encaixa no seam. <strong>Alavancagem</strong> é o que quem chama ganha; <strong>localidade</strong> é o que quem mantém ganha (mudar num lugar só).</p>
+<p><strong>Módulo:</strong> <code>packages/contracts/src/deadlines.ts</code> (no spike). Não faz I/O e não lê relógio. Por isso não tem adapter: o seam é a própria fronteira do pacote, que o front e a API já importam.</p>
+<pre><code class="language-ts">export const DEADLINE_OVERDUE_DAYS = 7;
+export const DEADLINE_SOON_DAYS = 3;
+export type DeadlineUrgency = 'stale' | 'overdue' | 'today' | 'tomorrow' | 'soon' | 'later';
+export interface Deadline { daysLeft: number; urgency: DeadlineUrgency; label: string }
+
+export function daysUntil(dueDate: string, today: string): number;   // aritmética de calendário em UTC: igual em qualquer fuso
+export function deadlineUrgency(daysLeft: number): DeadlineUrgency;
+export function dueLabel(daysLeft: number): string;                  // &quot;hoje&quot;, &quot;amanhã&quot;, &quot;em 3 dias&quot;, &quot;venceu ontem&quot;, &quot;venceu há 2 dias&quot;
+export function describeDeadline(dueDate: string, today: string): Deadline;
+/** Pendentes, futuros ou atrasados há até 7 dias, do prazo mais próximo ao mais distante. */
+export function openDeadlines&lt;T extends { status: string; dueDate: string }&gt;(items: readonly T[], today: string): T[];
+</code></pre>
+<p>Invariante: <code>today</code> é sempre parâmetro. O front passa <code>todayLocal()</code>; a API passa a data que o front mandou.</p>
+<p><strong>Teste de exclusão</strong> (apagar o módulo: a complexidade some ou volta em N lugares?). Se <code>deadlines.ts</code> for apagado, a janela e o rótulo voltam para 4 lugares (lembretes, painel, Tutor, plano). Foi assim que nasceram: lembretes e Tutor surgiram no mesmo commit <code>1dbe62f</code>, e duas das quatro cópias já divergiram. O módulo se paga.</p>
+<p><strong>Alternativa principal: o servidor calcula e manda pronto</strong> (o que o relatório propôs: a &quot;Situação do aluno&quot; devolve a urgência).</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Critério</th>
+<th>Servidor manda a urgência pronta</th>
+<th>Função pura no contrato (recomendada)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sem conexão (PWA)</td>
+<td>O service worker guarda respostas GET por URL completa, com a query (<code>web/src/pwa/sw.ts:65</code>, sem <code>ignoreSearch</code>). Se a URL tiver <code>?today=</code>, no dia seguinte offline não há resposta guardada; é o que já acontece com <code>/study-plan?today=</code> (<code>queries.ts:255-258</code>). Sem <code>today</code> na URL, o rótulo fica velho (&quot;vence amanhã&quot; no próprio dia)</td>
+<td><code>/api/assignments</code> não tem <code>today</code> (<code>queries.ts:160-161</code>). O aparelho guarda as datas cruas e calcula com a data local: lembretes certos mesmo offline e em dia novo</td>
+</tr>
+<tr>
+<td>Tela aberta na virada do dia</td>
+<td><code>refetchOnWindowFocus: false</code>, <code>staleTime: 15s</code> (<code>app/providers.tsx:13</code>): o rótulo do servidor só muda quando a consulta refaz</td>
+<td>recalcula a cada renderização</td>
+</tr>
+<tr>
+<td>Fuso</td>
+<td>o servidor precisa receber <code>today</code> (já recebe em chat, plano e semana)</td>
+<td><code>today</code> é parâmetro explícito; a conta de dias não depende de fuso</td>
+</tr>
+<tr>
+<td>Testes</td>
+<td>precisam de banco e HTTP; o front só testa JSON falso, que pode trazer uma urgência que o servidor nunca daria</td>
+<td>tabela pura, roda em milissegundos (17 testes em <code>deadlines.test.ts</code>)</td>
+</tr>
+<tr>
+<td>Tutor e plano</td>
+<td>natural</td>
+<td>a API chama a mesma função (o spike já faz em <code>study-context</code> e <code>engine</code>)</td>
+</tr>
+<tr>
+<td>Contrato</td>
+<td><code>assignmentSchema</code> ganha campos derivados; fakes dos testes mudam</td>
+<td>nenhum schema muda</td>
+</tr>
+</tbody>
+</table></div>
+<p>O servidor calcular só vence para dados que exigem o banco (projeção de notas, minutos da semana). Isso é o candidato 1. As duas ideias se completam: a &quot;Situação do aluno&quot; carrega os dados e chama estas funções para o Tutor, e o front chama as mesmas funções para as telas.</p>
+<p><strong>Segunda alternativa: um pacote novo <code>packages/domain</code>.</strong> O nome seria mais honesto (&quot;contracts&quot; sugere só formatos). Para um arquivo, porém, custa um workspace, um <code>package.json</code> e um <code>tsconfig</code> a mais. Fico com <code>contracts</code> até haver 3 ou 4 arquivos de regras. Já existe precedente: <code>PLAN_HORIZON_DAYS</code>, <code>GRADE_MAX</code> e <code>LIMITS</code> moram lá.</p>
+<h2>O que o spike provou</h2>
+<p>Arquivos (patch: <code>spikes/candidato-6.patch</code>, 9 arquivos, +210/−52, commit local <code>4def4a5</code> em <code>spike/candidato-6</code>):</p>
+<ul>
+<li>novo <code>packages/contracts/src/deadlines.ts</code> e export em <code>index.ts</code>;</li>
+<li>web: <code>lib/reminders.ts</code> usa <code>deadlineUrgency</code>/<code>dueLabel</code> (mesmo comportamento; os testes antigos de <code>reminders.test.ts</code> passam sem mudança); <code>pages/Dashboard.tsx:124</code> usa <code>openDeadlines</code>;</li>
+<li>API: <code>lib/dates.ts</code> perde o <code>dueLabel</code>; <code>chat/study-context.ts</code> seleciona com <code>openDeadlines</code> e rotula com <code>describeDeadline</code>; <code>plan/engine.ts</code> usa <code>describeDeadline</code> na janela de atraso (sem <code>OVERDUE_LOOKBACK</code>) e nos 5 rótulos;</li>
+<li>testes: <code>apps/api/test/deadlines.test.ts</code> (17 de regra pura + 2 de concordância Tutor × plano) e 1 teste novo em <code>Dashboard.test.tsx</code>.</li>
+</ul>
+<p>Comandos e resultados:</p>
+<ul>
+<li><code>cd apps/api &amp;&amp; npx vitest run</code> → <code>Test Files 23 passed (23)</code>, <code>Tests 332 passed | 1 skipped (333)</code> (antes: 313 + 1 pulado; +19 novos).</li>
+<li><code>cd apps/web &amp;&amp; npx vitest run</code> → <code>Test Files 35 passed (35)</code>, <code>Tests 260 passed (260)</code> (antes: 259; +1 novo).</li>
+<li><code>npm run typecheck</code> → exit 0, nenhum <code>error TS</code>.</li>
+<li>Os 3 testes de concordância falham no código original (ver &quot;Provas&quot;) e passam com o spike.</li>
+</ul>
+<p>O que ele <strong>não</strong> provou:</p>
+<ul>
+<li>Não migrou <code>relativeDay</code> (<code>items.tsx:59</code>, <code>GradesPanel.tsx:23</code>), o &quot;Em atraso&quot; (<code>items.tsx:50</code>, <code>GradesPanel.tsx:15</code>) nem a pontuação <code>engine.ts:75</code>.</li>
+<li>Não mexeu nos limites (linhas 9 a 12): só provou as divergências.</li>
+<li>Não rodei o app offline nem o e2e (portas compartilhadas). O argumento do PWA vem da leitura de <code>sw.ts</code>, <code>routing.ts</code> e <code>queries.ts</code>.</li>
+<li>A consulta de pendentes do Tutor perdeu o <code>limit</code> do SQL: carrega todos os pendentes do aluno e filtra em TypeScript. O plano já faz igual (<code>plan/snapshot.ts:78-80</code>). Não medi o tempo.</li>
+</ul>
+<h2>Custos e riscos</h2>
+<ul>
+<li><strong>Produção</strong> (<code>docs/deploy.md</code>): nada muda. A API roda TypeScript direto com <code>tsx</code> (<code>apps/api/package.json</code>, script <code>start</code>) e o Vite empacota o contrato. Sem dependência nova e sem migração de banco.</li>
+<li><strong>Mudança visível:</strong> trabalhos vencidos há mais de 7 dias saem de &quot;Prazos próximos&quot; e do contexto do Tutor. Continuam na tela de Aulas (<code>pages/Lessons.tsx:108-110</code>). O plano e os lembretes já agiam assim.</li>
+<li><strong>Testes que mudam:</strong> nenhum teste antigo precisou mudar.</li>
+<li><strong>Risco de desenho:</strong> o contrato vira &quot;formatos + regras&quot;. Precisa de uma regra escrita do que entra lá: funções puras, sem I/O, usadas pelos dois lados.</li>
+<li><strong>Testes do contrato</strong> moram em <code>apps/api/test</code> (precedente: <code>contracts.test.ts</code>), porque <code>packages/contracts</code> não tem runner de testes. Dá para adicionar o vitest, que já está em <code>node_modules/.bin</code>.</li>
+<li><strong>Curva de aprendizado:</strong> baixa. São funções de 1 a 5 linhas.</li>
+</ul>
+<h2>Como isso ajuda a IA no app</h2>
+<ul>
+<li>O Tutor passa a ver os mesmos prazos que a tela. Antes, com trabalhos antigos pendentes, ele falava de listas de setembro e não sabia da prova de amanhã. O Tutor de demonstração também não achava o próximo prazo (<code>summarizeStudy</code>, <code>study-context.ts:204</code>, devolvia <code>nextDue: null</code>; o teste novo cobre isso).</li>
+<li>O plano, o Tutor e os lembretes usam o mesmo texto (&quot;amanhã&quot;, &quot;venceu há 2 dias&quot;), então a frase da IA bate com o selo da tela.</li>
+<li><code>DeadlineUrgency</code> é um tipo do contrato. O coach de trabalhos e uma futura ferramenta &quot;propor ajuste&quot; podem receber e devolver urgência tipada, em vez de texto livre.</li>
+<li>A &quot;Situação do aluno&quot; (candidato 1) fica menor: chama <code>describeDeadline</code>/<code>openDeadlines</code> em vez de criar a 5ª cópia.</li>
+</ul>
+<h2>Plano em passos pequenos</h2>
+<ol>
+<li>Spike: <code>deadlines.ts</code>, lembretes, painel, Tutor e plano, com testes (já feito; um commit).</li>
+<li><code>items.tsx:50,59</code> e <code>GradesPanel.tsx:15,23</code> passam a usar <code>describeDeadline</code> (depois da decisão 4). Hoje nenhum teste confere esse texto (<code>grep</code> por &quot;ontem&quot;/&quot;há &quot; nos testes da web não acha asserção), então vale escrever um.</li>
+<li><code>engine.ts:75</code>: a pontuação usa <code>deadlineUrgency</code> para o degrau de 3 dias.</li>
+<li><code>LIMITS.weeklyGoalMinutesMin/Max</code> em <code>common.ts</code>, usado por <code>auth.ts:45</code> e <code>Progress.tsx:202</code> (decisão 2). Primeiro teste de <code>ProgressPage</code>.</li>
+<li><code>Progress.tsx:145</code> valida com <code>studySessionInputSchema</code>, como já fazem os outros formulários.</li>
+<li>Cronômetro (<code>Progress.tsx:65</code>): tratar sessões acima de <code>LIMITS.studyMinutesMax</code> (decisão 3), com teste.</li>
+<li><code>GradesPanel.tsx:38,86</code> usa <code>WEIGHT_MAX</code>/<code>GRADE_MAX</code>; <code>Tutor.tsx:324</code> usa <code>LIMITS.chatMessageMax</code>.</li>
+<li>Opcional: vitest em <code>packages/contracts</code> e mover para lá os 17 testes puros.</li>
+</ol>
+<p>Cada passo mantém os testes verdes e vira um commit.</p>
+<h2>Decisões para o grupo</h2>
+<ol>
+<li><strong>Trabalho vencido há mais de 7 dias deve sumir do painel e do Tutor?</strong> Recomendo que sim (como já fazem lembretes e plano). Mais tarde, o Tutor pode receber só uma contagem (&quot;3 trabalhos antigos ainda constam como pendentes&quot;) para sugerir marcar como entregue.</li>
+<li><strong>Meta semanal máxima: 100 h (front) ou 168 h (contrato)?</strong> Recomendo um valor só, em <code>LIMITS</code>. Sugiro 100 h: ninguém estuda 168 h por semana. Valores já gravados não são afetados, porque o schema só valida a entrada.</li>
+<li><strong>Cronômetro esquecido por mais de 12 h:</strong> recomendo abrir o &quot;Registrar manualmente&quot; já com 720 min, para o aluno corrigir. Hoje aparece um erro e o tempo fica preso no aparelho.</li>
+<li><strong>Um texto só para prazo?</strong> Recomendo <code>dueLabel</code> (&quot;venceu há 2 dias&quot;) para trabalhos pendentes e <code>relativeDay</code> (&quot;há 2 dias&quot;) só para o que não é prazo.</li>
+<li><strong>Regras compartilhadas em <code>contracts</code> ou num pacote novo?</strong> Recomendo <code>contracts/src/&lt;regra&gt;.ts</code> agora e um pacote novo só com 3 ou 4 arquivos de regra.</li>
+</ol>
+<h2>Recomendação</h2>
+<p>Fazer agora, sozinho e pequeno, sem esperar o candidato 1. O que vale a pena: a janela e o rótulo de prazo (spike pronto, corrige um defeito real do Tutor e do painel) e os limites de <code>Progress.tsx</code> (duas divergências provadas). O que não vale: mover &quot;progresso&quot; e porcentagens, porque o servidor não tem cópia delas, e mandar a urgência pronta do servidor para o front, porque piora o uso sem conexão. O candidato 1 deve chamar estas funções puras, não substituí-las.</p>
+<p class="top"><a href="#topo">↑ voltar ao topo</a></p></section>
+<section id="candidato-7"><h1>Candidato 7 · Custo para ligar um módulo novo</h1>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Veredito</td>
+<td>Não fazer agora (o &quot;módulo que se descreve&quot;). Aplicar já as três proteções de migração do spike.</td>
+</tr>
+<tr>
+<td>Viabilidade técnica</td>
+<td>Alta</td>
+</tr>
+<tr>
+<td>Esforço estimado</td>
+<td>P. O spike já é a mudança inteira (6 arquivos, +158 −16). Estimativa: meio dia para revisar e fazer o merge, supondo que o grupo aceite a cópia automática do banco no volume.</td>
+</tr>
+<tr>
+<td>Risco</td>
+<td>Baixo: só muda o caminho que abre o banco, coberto por 6 testes novos; o que sobra é o volume acumular cópias.</td>
+</tr>
+<tr>
+<td>Depende de</td>
+<td>nenhum</td>
+</tr>
+<tr>
+<td>Spike</td>
+<td>proteções de migração em <code>db.ts</code> + <code>test/migrations.test.ts</code> · API 319 passaram, 1 pulado · web 259 passaram · typecheck ok</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Resumo</h2>
+<p>O relatório diz que cada módulo novo mexe em 8 arquivos, que o <code>Ctx</code> entrega tudo a todos e que a ordem das migrações gera conflito entre branches. Medi no histórico do git. Os 8 arquivos só aparecem nos módulos que trouxeram um serviço externo (Google, fila dos materiais). O módulo mais recente (plano, <code>d275458</code>) precisou de 5, e 2 deles eram só um número fixo nos testes. Em nenhum dos 15 merges os dois lados tinham migração, e quando simulei duas branches com a migração 008 o git acusou conflito na hora. Um framework de módulos não se paga agora. O risco real que encontrei é outro: uma migração que refaz uma tabela apaga em cascata os dados filhos, sem dar erro. O spike corrige isso, confere a lista de migrações num teste e grava uma cópia do banco antes de migrar.</p>
+<h2>O que existe hoje</h2>
+<p><strong>Como um módulo se liga ao app</strong> (tudo no commit <code>d275458</code>):</p>
+<ul>
+<li>Rotas: cada módulo exporta <code>xRoutes(ctx)</code>. <code>app.ts</code> importa (<code>app.ts:13-31</code>) e liga com <code>api.use(...)</code> (<code>app.ts:98-115</code>). São 16 fábricas de rota.</li>
+<li><code>Ctx</code> (o objeto de dependências entregue a cada rota): montado em <code>app.ts:45-72</code>, tipo em <code>context.ts:36-55</code>, 13 campos. <code>AppDeps</code> (o que os testes podem trocar) em <code>context.ts:25-33</code>.</li>
+<li>Migração = arquivo <code>.sql</code> que muda o esquema do banco. A lista fica em <code>db/db.ts:8</code>. <code>migrate()</code> (<code>db.ts:11-20</code>) aplica a partir de <code>user_version</code>, um número que o SQLite guarda no próprio arquivo e que aqui quer dizer &quot;quantas migrações já rodaram&quot;. Cada migração roda numa transação (se der erro, nada é gravado).</li>
+<li>Tipos de linha e conversores centrais: <code>db/rows.ts</code> (13 interfaces) e <code>lib/mappers.ts</code> (13 funções).</li>
+<li>Testes: <code>makeApp</code> em <code>test/helpers.ts:51-63</code>; a versão do banco está fixa em <code>test/db.test.ts:24</code> e <code>test/grades.test.ts:241</code> (<code>toBe(7)</code>).</li>
+</ul>
+<p>As linhas citadas pelo relatório conferem: <code>context.ts:25-55</code>, <code>db.ts:8</code>, <code>helpers.ts:51-63</code>. <code>app.ts:44-116</code> está quase certo (o <code>Ctx</code> vai de 45 a 72 e o <code>use()</code> de 98 a 115).</p>
+<p><strong>Arquivos tocados só para ligar cada módulo.</strong> Comando: <code>git show --numstat &lt;sha&gt; -- &lt;arquivos de ligação&gt;</code>. Conta só a API e o <code>packages/contracts</code>.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Módulo (commit)</th>
+<th>app.ts</th>
+<th>db.ts</th>
+<th>contracts/index</th>
+<th>context.ts</th>
+<th>config.ts</th>
+<th>helpers.ts</th>
+<th>rows + mappers</th>
+<th>versão fixa nos testes</th>
+<th>Arquivos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>notas, novidades, calendário (<code>1dbe62f</code>, 3 módulos)</td>
+<td>+6</td>
+<td>1 linha</td>
+<td>+2</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+<td>2</td>
+<td>–</td>
+<td>5 para os 3</td>
+</tr>
+<tr>
+<td>sessão do LEX (<code>7abe951</code> + <code>941ef2c</code>)</td>
+<td>+34 −2 (*)</td>
+<td>1 linha</td>
+<td>+1</td>
+<td>+5</td>
+<td>+16</td>
+<td>–</td>
+<td>–</td>
+<td>1</td>
+<td>6</td>
+</tr>
+<tr>
+<td>login Google (<code>02300e9</code>)</td>
+<td>+14 −1</td>
+<td>1 linha</td>
+<td>–</td>
+<td>+5</td>
+<td>+37</td>
+<td>+3 −2</td>
+<td>2</td>
+<td>1</td>
+<td>8</td>
+</tr>
+<tr>
+<td>materiais (<code>9c51ef6</code>)</td>
+<td>+7</td>
+<td>1 linha</td>
+<td>+1</td>
+<td>+3</td>
+<td>+14 −2</td>
+<td>–</td>
+<td>2</td>
+<td>2</td>
+<td>9</td>
+</tr>
+<tr>
+<td>plano (<code>d275458</code>)</td>
+<td>+2</td>
+<td>1 linha</td>
+<td>+1</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+<td>2</td>
+<td>5</td>
+</tr>
+</tbody>
+</table></div>
+<p>(*) inclui a função <code>serveWeb</code>, que não é ligação do módulo.</p>
+<p>O que a tabela mostra:</p>
+<ul>
+<li>&quot;8 lugares&quot; vale para Google e materiais. Os dois trouxeram um serviço novo com variável de ambiente (cliente do Google, fila de extração de texto). <code>context.ts</code>, <code>config.ts</code> e <code>helpers.ts</code> são o seam desse serviço (seam = o ponto onde o teste troca o serviço real por um falso). Qualquer framework continuaria precisando desse ponto.</li>
+<li>O plano, que é o tipo de módulo que a IA vai trazer, ligou-se com 4 linhas de código (<code>app.ts</code> +2, <code>db.ts</code> 1, <code>contracts</code> 1) mais o número fixo em 2 testes.</li>
+<li>O plano não usou <code>rows.ts</code> nem <code>mappers.ts</code>: o tipo da linha fica no próprio módulo (<code>plan/repo.ts:16</code>). A localidade (o que quem mantém ganha) já melhora sem framework.</li>
+<li>No front (fora do relatório), uma página nova toca <code>App.tsx</code>, <code>AppShell.tsx</code>, <code>help.ts</code> e <code>test/utils.tsx</code> (plano: 5 arquivos; materiais: 1).</li>
+</ul>
+<p><strong>Ctx: quem usa o quê.</strong> Contagem de <code>ctx.campo</code> e de desestruturação nos 16 arquivos de rota:</p>
+<ul>
+<li><code>db</code> 16 · <code>now</code> 14 · <code>config</code> 7 · <code>clock</code> 4 · <code>limiters</code> 4 · <code>access</code> 3 (+ <code>middleware/auth.ts</code>) · <code>secrets</code> 2.</li>
+<li><code>llm</code>, <code>scrape</code>, <code>google</code>, <code>materials</code>, <code>activeStreams</code>, <code>pendingSyncs</code>: 1 módulo cada.</li>
+</ul>
+<p>&quot;Entrega tudo a todos&quot; é verdade, mas não achei problema causado por isso:</p>
+<ul>
+<li>Nenhum teste monta um <code>Ctx</code> à mão (<code>grep -rn &quot;\bCtx\b&quot; apps/api/test</code> → 0 linhas). Os 16 arquivos de teste que sobem o app passam por <code>makeApp</code>.</li>
+<li>A suíte da API roda 319 testes com o app inteiro em SQLite <code>:memory:</code> em cerca de 13 s.</li>
+<li>Lógica pura já é testada sem <code>Ctx</code> (<code>plan/engine.ts</code> em <code>test/plan-engine.test.ts</code>).</li>
+<li>O custo que existe: <code>context.ts</code> importa tipos de 4 módulos (<code>context.ts:5-8</code>) e mudou em 5 dos 48 commits.</li>
+</ul>
+<p><strong>Migrações e branches.</strong></p>
+<ul>
+<li>São 7 arquivos. Cada um foi criado num commit e nunca mais editado (<code>git log -- &lt;arquivo&gt;</code>: 1 commit cada).</li>
+<li>Nos 15 merges da história, nenhum teve mudança em <code>db/</code> dos dois lados (<code>git merge-base</code> + <code>git diff --name-only</code> em cada merge). Conflito de numeração nunca aconteceu.</li>
+<li>Simulação em branches descartáveis no meu worktree. A e B partem de <code>d275458</code> e cada uma cria uma migração 008:
+<ol>
+<li><code>git merge</code>: conflito em <code>db.ts:8</code>, porque a lista é uma linha só. A troca de 7 para 8 nos testes entra sem conflito (a mudança é igual dos dois lados).</li>
+<li>Resolvido mantendo as duas: <code>db.test</code> e <code>grades.test</code> falham com <code>expected 9 to be 8</code>. O número fixo serve de alarme, por acaso.</li>
+<li>Banco local de quem rodou a branch B, aberto com o código resolvido: <code>table coach_feedback already exists</code>. A 008 de A nunca roda. A saída é apagar o banco local.</li>
+<li>Produção na versão 8 com A, e o merge chega com a ordem trocada (B antes de A): o app não sobe (<code>table tutor_turns already exists</code>). A transação é desfeita, <code>user_version</code> continua 8 e os dados ficam. O app fica fora do ar até alguém corrigir.</li>
+<li>Resolvido com &quot;fico com a minha&quot; (só A na lista, arquivo de B na pasta): os testes antigos passariam, porque a lista tem 8 itens e o número fixo é 8. A 008 de B nunca rodaria.</li>
+</ol>
+</li>
+<li>Nenhuma migração usa <code>if not exists</code> (<code>grep -i</code> → 0). Por isso, aplicar duas vezes dá erro alto em vez de pular calado.</li>
+</ul>
+<p><strong>O risco que o relatório não viu: migração que refaz tabela.</strong></p>
+<ul>
+<li><code>openDb</code> liga as chaves estrangeiras (<code>db.ts:39</code>) antes de migrar (<code>db.ts:42</code>). Chave estrangeira (FK) é a coluna que aponta para uma linha de outra tabela; com <code>on delete cascade</code>, apagar a linha &quot;pai&quot; apaga as &quot;filhas&quot;.</li>
+<li>No SQLite, mudar um CHECK (a regra que limita os valores de uma coluna, como <code>role in ('user','assistant')</code> em <code>schema.sql:115</code>) exige refazer a tabela: criar outra, copiar, <code>drop table</code> na velha, renomear.</li>
+<li>Com as FKs ligadas, o <code>drop table</code> apaga as linhas antes e dispara as cascatas. Simulei refazer <code>subjects</code> num banco com 1 disciplina, 1 tópico e 1 trabalho. A migração &quot;deu certo&quot; (<code>user_version</code> 8) e sobraram 1 disciplina, 0 tópicos e 0 trabalhos. Nenhum erro.</li>
+<li>Pais com cascata hoje: <code>users</code> (12 FKs), <code>subjects</code> (8), <code>chat_threads</code> (1); <code>sessions</code> e <code>sync_runs</code> têm FKs com <code>set null</code>. Refazer <code>users</code> (para mudar <code>role</code> ou <code>level</code>, <code>schema.sql:10-11</code>) apagaria os dados de todos os alunos. Refazer <code>chat_messages</code>, <code>assignments</code> ou <code>change_events</code> é seguro hoje, porque nenhuma tabela aponta para elas.</li>
+</ul>
+<p><strong>Produção (<code>docs/deploy.md</code>).</strong></p>
+<ul>
+<li>Uma instância, SQLite em <code>/data</code> num volume (<code>deploy.md:30</code>, <code>deploy.md:70</code>). O Railway faz deploy a cada push na <code>main</code> (<code>deploy.md:76</code>) e a API migra ao subir (<code>server.ts:18</code> → <code>openDb</code>).</li>
+<li>Migração com erro: a transação é desfeita, o app não sobe e o healthcheck falha. Com volume, o Railway não mantém a versão velha no ar (<code>deploy.md:118</code>), então fica fora do ar até a correção. Os dados ficam intactos.</li>
+<li>Migração que &quot;dá certo&quot; mas estraga dados (o caso da cascata): não há volta. Não existe migração para trás, e o backup de <code>deploy.md:155-163</code> é manual e escrito para <code>docker compose</code>, não para o Railway.</li>
+<li>Voltar ao deploy anterior no Railway funciona enquanto as migrações só acrescentarem coisas: o código velho vê um <code>user_version</code> maior e não faz nada (<code>db.ts:13</code>).</li>
+</ul>
+<h2>Proposta</h2>
+<p><strong>O que o relatório propõe, e eu não faria agora:</strong></p>
+<pre><code class="language-ts">// modules/module.ts
+export interface ApiModule {
+  name: string;
+  routes(ctx: Ctx): Router;
+  migrations?: readonly string[];   // .sql na pasta do módulo
+  needs?: readonly (keyof Ctx)[];   // dependências declaradas
+}
+// app.ts
+const MODULES: readonly ApiModule[] = [auth, google, admin, subjects /* … */, plan];
+api.use(...MODULES.map((m) =&gt; m.routes(ctx)));
+</code></pre>
+<p>Teste da deleção: se eu apagar <code>ApiModule</code>, a complexidade não reaparece em vários lugares; volta a ser 2 linhas por módulo em <code>app.ts</code>. É um módulo raso (a interface é quase do tamanho da implementação). A alavancagem para quem chama é perto de zero. A localidade melhora pouco, porque a ligação que dá trabalho (o serviço novo no <code>Ctx</code> e o falso nos testes) continua fora do módulo. Migrações por módulo piorariam: <code>materials</code> aponta para <code>users</code> e <code>subjects</code> (<code>006-materials.sql:5-6</code>), então a ordem entre módulos importa e pediria um grafo de dependências.</p>
+<p><strong>O que proponho: três proteções no módulo de migrações.</strong> O seam é <code>migrate()</code>/<code>openDb()</code> em <code>db.ts</code>: todo banco (testes, seed, produção) passa por ali. A interface por fora quase não muda:</p>
+<pre><code class="language-ts">export const MIGRATIONS: readonly string[];                          // agora exportada
+export function migrate(db: Db, files?: readonly string[]): void;   // `files` só para testes
+export function openDb(path: string): Db;                           // igual
+</code></pre>
+<p>O que quem mexe precisa saber (fica no comentário de <code>db.ts</code>):</p>
+<ul>
+<li>Só se acrescenta no fim; o número do arquivo é a posição; arquivo que chegou na <code>main</code> não muda de nome, conteúdo nem lugar.</li>
+<li>Cada migração roda numa transação com as FKs desligadas. No fim, <code>PRAGMA foreign_key_check</code> (lista as referências quebradas) tem de voltar vazio; senão a migração é desfeita e o erro diz o arquivo.</li>
+<li>Banco em arquivo com migração pendente ganha antes uma cópia <code>&lt;arquivo&gt;.antes-da-vN</code>, feita com <code>VACUUM INTO</code> (comando do SQLite que grava uma cópia consistente num arquivo novo).</li>
+</ul>
+<p>Desligar as FKs e checar no fim é o procedimento que a documentação do SQLite indica para refazer tabela.</p>
+<p><strong>Alternativas consideradas:</strong></p>
+<ul>
+<li>Ler a pasta (<code>readdirSync</code>) em vez de manter a lista: tira 1 linha por migração, mas some o conflito do git em <code>db.ts:8</code>, que hoje é o alarme mais barato. Não.</li>
+<li>Tabela com o nome de cada migração aplicada (como fazem knex e umzug): pegaria ordem trocada em produção na hora de subir. Custa uma tabela nova em produção e preencher os nomes das 7 antigas. Só vale se o grupo passar a ter várias branches com migração ao mesmo tempo.</li>
+<li><code>Ctx</code> enxuto sem framework: <code>subjectRoutes(ctx: Pick&lt;Ctx, 'db' | 'now' | 'config'&gt;)</code>. <code>app.ts</code> não muda (o <code>Ctx</code> inteiro satisfaz o <code>Pick</code>) e cada rota documenta o que usa. Barato e gradual, mas hoje nenhum teste precisa disso.</li>
+</ul>
+<h2>O que o spike provou</h2>
+<p>Arquivos (<code>spikes/candidato-7.patch</code>, commit local <code>702dba4</code> em <code>spike/candidato-7</code>):</p>
+<ul>
+<li><code>apps/api/src/db/db.ts</code>: <code>MIGRATIONS</code> exportada (<code>db.ts:12</code>); <code>migrate</code> com FKs desligadas e <code>foreign_key_check</code> (<code>db.ts:20-38</code>); <code>backupBeforeMigrating</code> (<code>db.ts:44-49</code>), chamada em <code>openDb</code> (<code>db.ts:72</code>).</li>
+<li><code>apps/api/test/migrations.test.ts</code>: 6 testes novos (lista × pasta, número = posição, banco novo e idempotência, refazer tabela sem cascata, migração com referência quebrada desfeita, cópia antes de migrar).</li>
+<li><code>test/db.test.ts:24</code> e <code>test/grades.test.ts:241</code>: <code>MIGRATIONS.length</code> no lugar de 7.</li>
+<li><code>docs/deploy.md</code> (seção Backup): como voltar a cópia. <code>.gitignore</code>: ignora as cópias.</li>
+</ul>
+<p>Comandos e resultados:</p>
+<ul>
+<li><code>cd apps/api &amp;&amp; npx vitest run</code>: 23 arquivos, <strong>319 passaram, 1 pulado</strong> (base: 313 e 1; os 6 a mais são os novos).</li>
+<li><code>cd apps/web &amp;&amp; npx vitest run</code>: 35 arquivos, <strong>259 passaram</strong>.</li>
+<li><code>npm run typecheck</code>: <strong>exit 0</strong>.</li>
+<li>O teste pega o defeito: com a linha <code>foreign_keys = OFF</code> comentada, o teste de refazer tabela falha com <code>expected [ 1, +0, +0 ] to deeply equal [ 1, 1, 1 ]</code>.</li>
+<li>Merge com dois 008 na lista: <code>posição 9: expected '008-coach.sql' to match /^009-[a-z0-9-]+\.sql$/</code>.</li>
+<li>Merge que deixou um arquivo fora da lista: o teste da lista falha (8 itens na lista contra 9 arquivos na pasta).</li>
+</ul>
+<p>O que o spike NÃO provou:</p>
+<ul>
+<li>Não pega a ordem trocada se a pessoa renomear um arquivo que já está em produção para &quot;fechar a conta&quot;: o teste não vê o histórico. Para isso serve a revisão do PR ou um passo de CI que recuse editar ou renomear <code>.sql</code> que já está na <code>main</code> (<code>git diff --diff-filter=DMR origin/main... -- 'apps/api/src/db/*.sql'</code> vazio; exige <code>fetch-depth: 0</code> no checkout).</li>
+<li>Não testei a cópia nem a restauração no Railway de verdade.</li>
+<li>Não sei o tamanho do banco de produção, então não medi o tempo do <code>VACUUM INTO</code> com dados reais.</li>
+</ul>
+<h2>Custos e riscos</h2>
+<ul>
+<li>Produção: cada deploy que traz migração deixa <code>/data/edumind.db.antes-da-vN</code> no volume, do tamanho do banco (os arquivos dos materiais ficam fora, em <code>/data/materials</code>). Alguém precisa apagar as cópias velhas.</li>
+<li>Se o app cair na migração e reiniciar em loop, a cópia não é refeita: fica a primeira, que é a de antes de tudo (testado).</li>
+<li>Restaurar perde o que os alunos gravaram depois da migração.</li>
+<li><code>foreign_key_check</code> olha o banco inteiro. Se já houver referência quebrada em produção, a próxima migração para com erro. Como <code>openDb</code> sempre ligou as FKs (<code>db.ts:39</code>), isso não deveria existir.</li>
+<li>Migração de dados: nenhuma; o esquema não muda.</li>
+<li>Testes que mudam: 2 linhas. Curva de aprendizado: três regras no comentário de <code>db.ts</code>.</li>
+<li>O commit <code>d275458</code> (migração 007) ainda não está na <code>main</code> (<code>git merge-base --is-ancestor</code> → não). Se o spike entrar antes dele, o deploy da 007 já deixa uma cópia.</li>
+</ul>
+<h2>Como isso ajuda a IA no app</h2>
+<ul>
+<li>A IA vai trazer 3 ou 4 módulos. Pelo histórico do plano, ligar cada um custa umas 4 linhas; o número fixo dos testes deixa de entrar na conta.</li>
+<li>Tutor com ferramentas e cartões de proposta, e coach de trabalhos, devem pedir tabelas novas (propostas, comentários) e talvez um valor novo num CHECK (<code>chat_messages.role</code>, <code>schema.sql:115</code>; tipos de novidade, <code>002-change-events.sql:6-8</code>). Com o spike, refazer tabela fica seguro e cada deploy com migração deixa um ponto de volta.</li>
+<li>O seam do modelo já existe: <code>llm: LlmClient</code> em <code>AppDeps</code> (<code>context.ts:29</code>), com dois adapters (<code>DemoLlm</code> e <code>OpenRouterLlm</code>). O adapter do Claude entra por ali sem mexer no <code>Ctx</code> dos outros módulos.</li>
+</ul>
+<h2>Plano em passos pequenos</h2>
+<ol>
+<li><code>MIGRATIONS</code> exportada, <code>MIGRATIONS.length</code> nos 2 testes e teste da lista. Não muda nada em produção.</li>
+<li>FKs desligadas durante a migração, <code>foreign_key_check</code> e os 2 testes de dados. Só age quando houver migração nova.</li>
+<li>Cópia antes de migrar, o teste dela, as linhas do <code>deploy.md</code> e do <code>.gitignore</code>.</li>
+<li>Ensaiar uma restauração no Railway com um banco de teste (sem código).</li>
+<li>Opcional: passo na CI contra editar ou renomear migração que já está na <code>main</code>.</li>
+<li>Reabrir este candidato se: <code>app.ts</code> passar de uns 25 módulos, dois merges seguidos tiverem conflito de migração, ou algum teste precisar montar só parte do <code>Ctx</code>.</li>
+</ol>
+<h2>Decisões para o grupo</h2>
+<ol>
+<li>Aceitar a cópia automática no volume? Recomendo sim, apagando à mão as que tiverem mais de duas versões.</li>
+<li>Adotar a regra &quot;migração só acrescenta&quot; (não apagar coluna ou tabela no mesmo deploy em que o código deixa de usá-la)? Recomendo sim: mantém seguro voltar ao deploy anterior no Railway.</li>
+<li>Para a IA, tabela nova ou mudar o CHECK de uma tabela que já existe? Recomendo tabela nova sempre que a tabela tiver filhas (<code>users</code>, <code>subjects</code>, <code>chat_threads</code>).</li>
+<li>Passo de CI contra editar migração antiga? Recomendo só quando duas pessoas estiverem fazendo migrações ao mesmo tempo.</li>
+<li>Framework de módulos? Recomendo não agora; reabrir com os gatilhos do passo 6.</li>
+</ol>
+<h2>Recomendação</h2>
+<p>Não construir o &quot;módulo que se descreve&quot;. O custo medido de ligar um módulo do tipo que a IA vai trazer é de umas 4 linhas, e o conflito de migração entre branches nunca aconteceu e, quando simulado, o git avisa. Aplicar agora as três proteções do spike (tamanho P): elas tiram o número fixo dos testes, pegam merge mal resolvido e, principalmente, impedem que uma migração que refaz tabela apague em silêncio os dados dos alunos em produção.</p>
+<p class="top"><a href="#topo">↑ voltar ao topo</a></p></section>
+</main>
+</body>
+</html>

@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Revisão de arquitetura — EduMind (IA e plano de estudos)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script type="module">
+      import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+      mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose", flowchart: { curve: "basis" } });
+    </script>
+    <style>
+      .seam { border-style: dashed !important; }
+      .leak { color: #dc2626; }
+      .deep { background: linear-gradient(135deg, #0f172a, #1e293b); color: #f8fafc; }
+      .schem { font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; }
+      .mermaid { display: flex; justify-content: center; }
+      .mermaid svg { max-height: 330px; }
+      details > summary { cursor: pointer; }
+    </style>
+  </head>
+  <body class="bg-stone-50 text-slate-900 font-sans">
+    <main class="max-w-5xl mx-auto px-6 py-12 space-y-14">
+      <!-- Cabeçalho -->
+      <header class="space-y-4">
+        <p class="schem text-slate-500">trabalho_des_web · branch claude/elegant-einstein-mx68vg · 08/12/2026</p>
+        <h1 class="font-serif text-4xl">EduMind: onde aprofundar antes de a IA entrar</h1>
+        <p class="text-slate-600 max-w-3xl">Foco pedido: a IA dentro do app (aprendizado, trabalhos e plano de estudos personalizado). A varredura cobriu <code>apps/api</code> (módulos de dados e do Tutor) e <code>apps/web</code> (consultas, Tutor, painel). Não há <code>CONTEXT.md</code> nem ADRs; os nomes de domínio vêm do próprio app (Disciplina, Tópico, Trabalho, Meta do dia, Projeção de notas, Professor Tutor).</p>
+        <div class="flex flex-wrap gap-4 text-xs text-slate-600 items-center">
+          <span class="flex items-center gap-2"><span class="inline-block w-6 h-4 border border-slate-400 bg-white"></span> módulo</span>
+          <span class="flex items-center gap-2"><span class="inline-block w-6 h-4 border-2 border-dashed border-slate-500"></span> seam (onde fica a interface)</span>
+          <span class="flex items-center gap-2"><span class="inline-block w-6 h-0.5 bg-red-600"></span> vazamento</span>
+          <span class="flex items-center gap-2"><span class="inline-block w-6 h-4 deep"></span> módulo profundo</span>
+          <span class="flex items-center gap-2"><span class="inline-block w-6 h-4 bg-amber-100 border border-amber-300"></span> lógica duplicada</span>
+        </div>
+        <p class="text-xs text-slate-500">Vocabulário: <b>módulo</b>, <b>interface</b> (tudo o que quem chama precisa saber), <b>implementação</b>, <b>profundo</b>/<b>raso</b>, <b>seam</b> (o lugar onde a interface mora), <b>adapter</b> (o que encaixa no seam), <b>alavancagem</b> (o que quem chama ganha) e <b>localidade</b> (o que quem mantém ganha).</p>
+      </header>
+
+      <section id="candidates" class="space-y-12">
+        <!-- 1 -->
+        <article id="c1" class="rounded-2xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-serif text-2xl flex-1">1 · Um módulo só para a Situação do aluno</h2>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Strong</span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">local-substitutable (SQLite :memory:)</span>
+          </div>
+          <ul class="font-mono text-sm text-slate-600 grid sm:grid-cols-2 gap-x-6">
+            <li>api/modules/chat/study-context.ts</li>
+            <li>api/modules/study/routes.ts:36-89</li>
+            <li>api/modules/grades/routes.ts · calc.ts</li>
+            <li>api/modules/lessons/routes.ts · calendar/routes.ts</li>
+            <li>api/modules/subjects/repo.ts</li>
+            <li>web/pages/Dashboard.tsx:73 · lib/reminders.ts</li>
+          </ul>
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-xl border border-slate-200 p-4">
+              <p class="schem text-slate-500 mb-2">Antes · cada leitor escreve o próprio SQL</p>
+              <div class="relative h-[300px]">
+                <div class="absolute left-0 top-0 w-[46%] space-y-2">
+                  <div class="border rounded p-2 text-xs bg-amber-50 border-amber-300"><b>Tutor</b> · study-context<br/><span class="leak">pendente = status 'pendente'</span></div>
+                  <div class="border rounded p-2 text-xs bg-amber-50 border-amber-300"><b>Projeção</b> · grades<br/><span class="leak">pendente = sem nota</span></div>
+                  <div class="border rounded p-2 text-xs bg-amber-50 border-amber-300"><b>Semana</b> · study/routes<br/><span class="leak">hoje = UTC</span></div>
+                  <div class="border rounded p-2 text-xs bg-amber-50 border-amber-300"><b>Painel</b> · front<br/>prazos e urgência de novo</div>
+                  <div class="border rounded p-2 text-xs bg-amber-50 border-amber-300 border-dashed"><b>Plano</b> (novo)<br/>seria a 7ª cópia</div>
+                </div>
+                <svg class="absolute inset-0 w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                  <g stroke="#dc2626" stroke-width=".5" fill="none">
+                    <path d="M46 8 C 60 8, 62 30, 72 40"/><path d="M46 27 C 60 27, 62 40, 72 45"/>
+                    <path d="M46 46 C 60 46, 62 50, 72 50"/><path d="M46 64 C 60 64, 62 58, 72 55"/>
+                    <path d="M46 84 C 60 84, 62 66, 72 60" stroke-dasharray="2 2"/>
+                  </g>
+                </svg>
+                <div class="absolute right-0 top-[33%] w-[28%] border rounded p-2 text-xs text-center bg-slate-50">subjects · topics<br/>assignments · lessons<br/>study_sessions · goals</div>
+              </div>
+            </div>
+            <div class="rounded-xl border border-slate-200 p-4">
+              <p class="schem text-slate-500 mb-2">Depois · uma leitura, várias alavancas</p>
+              <div class="relative h-[300px] flex flex-col justify-between">
+                <div class="grid grid-cols-4 gap-2 text-xs text-center">
+                  <div class="border rounded p-2">Tutor</div><div class="border rounded p-2">Plano</div><div class="border rounded p-2">Semana</div><div class="border rounded p-2">Painel</div>
+                </div>
+                <div class="border-2 border-dashed border-slate-500 rounded-lg p-1">
+                  <div class="deep rounded-md p-4 space-y-2">
+                    <p class="schem text-slate-300">Situação do aluno</p>
+                    <p class="text-sm">disciplinas + projeção · tópicos abertos · prazos com urgência · minutos da semana · metas · aulas · pastas dos materiais</p>
+                    <p class="text-[11px] text-slate-400">por dentro: uma definição de “pendente”, um “hoje” (fuso do aluno), consultas em lote</p>
+                  </div>
+                </div>
+                <div class="border rounded p-2 text-xs text-center bg-slate-50">SQLite (testes: :memory:)</div>
+              </div>
+            </div>
+          </div>
+          <p><b>Problema.</b> Os mesmos fatos são consultados em 5 ou 6 lugares, e as definições já se separaram: “pendente” e “hoje” não significam a mesma coisa no Tutor, na Projeção de notas e na semana.</p>
+          <p><b>Solução.</b> Um módulo profundo carrega, para um aluno e uma data, tudo o que o Tutor, o Plano de estudos e o painel precisam. Quem lê deixa de conhecer tabelas e joins.</p>
+          <ul class="grid sm:grid-cols-2 gap-x-6 text-sm list-disc pl-5">
+            <li>Localidade: uma definição de “pendente”</li>
+            <li>Alavancagem: uma interface, quatro leitores</li>
+            <li>Tutor passa a enxergar projeção e minutos</li>
+            <li>Teste do plano sem HTTP</li>
+            <li>Some a 7ª cópia de SQL</li>
+          </ul>
+        </article>
+
+        <!-- 2 -->
+        <article id="c2" class="rounded-2xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-serif text-2xl flex-1">2 · Plano de estudos como módulo profundo e puro (a IA ajusta, não inventa)</h2>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Strong</span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">in-process</span>
+          </div>
+          <ul class="font-mono text-sm text-slate-600 grid sm:grid-cols-2 gap-x-6">
+            <li>(novo) api/modules/plan/*</li>
+            <li>api/modules/grades/calc.ts (reuso)</li>
+            <li>api/modules/chat/prompt.ts (regras hoje em texto)</li>
+            <li>packages/contracts (catálogo de técnicas)</li>
+          </ul>
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-xl border border-slate-200 p-4">
+              <p class="schem text-slate-500 mb-2">Antes · o “plano” só existe no texto do prompt</p>
+              <div class="space-y-1.5 text-xs">
+                <div class="h-10 border-l-4 border-amber-400 bg-amber-50 px-3 flex items-center">regra 8 do prompt: “sugira por onde começar”</div>
+                <div class="h-10 border-l-4 border-amber-400 bg-amber-50 px-3 flex items-center">LLM decide prioridade em texto livre</div>
+                <div class="h-10 border-l-4 border-amber-400 bg-amber-50 px-3 flex items-center">metas criadas à mão pelo aluno</div>
+                <div class="h-10 border-l-4 border-red-400 bg-red-50 px-3 flex items-center leak">resposta não testável · pode inventar prazos</div>
+                <div class="h-10 border-l-4 border-slate-300 bg-slate-50 px-3 flex items-center">modo demonstração não planeja nada</div>
+              </div>
+            </div>
+            <div class="rounded-xl border border-slate-200 p-4">
+              <p class="schem text-slate-500 mb-2">Depois · regras com evidência num lugar só</p>
+              <div class="space-y-2">
+                <div class="grid grid-cols-2 gap-2 text-xs text-center">
+                  <div class="border rounded p-2">Situação do aluno</div>
+                  <div class="border rounded p-2">Diagnóstico (perfil)</div>
+                </div>
+                <div class="border-2 border-dashed border-slate-500 rounded-lg p-1">
+                  <div class="deep rounded-md p-4 text-sm space-y-1">
+                    <p class="schem text-slate-300">Plano de estudos</p>
+                    <p>prioridade por risco de nota · prazos · tópicos</p>
+                    <p>revisões espaçadas · intercalação · etapas de trabalho com folga</p>
+                    <p class="text-[11px] text-slate-400">IA → “ajuste” estruturado (schema zod) → o motor aplica</p>
+                  </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-xs text-center">
+                  <div class="border rounded p-2">Tela Plano</div><div class="border rounded p-2">Metas do dia</div><div class="border rounded p-2">Tutor</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p><b>Problema.</b> Planejar exige regras (espaçamento, folga antes do prazo, peso do trabalho na média) que hoje não existem em código, só como sugestão no prompt.</p>
+          <p><b>Solução.</b> Um módulo puro recebe a Situação do aluno e o perfil do Diagnóstico e devolve a semana. A IA personaliza propondo ajustes estruturados que o módulo valida e aplica.</p>
+          <ul class="grid sm:grid-cols-2 gap-x-6 text-sm list-disc pl-5">
+            <li>Testes com dados em memória</li>
+            <li>Funciona no modo demonstração</li>
+            <li>IA não inventa prazos nem notas</li>
+            <li>Cada tarefa cita a técnica e a fonte</li>
+          </ul>
+        </article>
+
+        <!-- 3 -->
+        <article id="c3" class="rounded-2xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-serif text-2xl flex-1">3 · Ações de estudo: um caminho de escrita para rotas, seed e IA</h2>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Strong</span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">local-substitutable</span>
+          </div>
+          <ul class="font-mono text-sm text-slate-600 grid sm:grid-cols-2 gap-x-6">
+            <li>api/modules/goals/routes.ts:21,58</li>
+            <li>api/modules/topics/routes.ts:18-42,58</li>
+            <li>api/seed/demo.ts (repete as regras)</li>
+            <li>api/lib/errors.ts (HttpError em repo)</li>
+          </ul>
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-lg border border-slate-200 p-4 bg-white">
+              <p class="schem text-slate-500 mb-2">Antes</p>
+              <pre class="mermaid">
+flowchart LR
+  R1[POST /goals] --> G[[closure ownedGoal<br/>done_at · assertRealDate]]
+  R2[PATCH /topics] --> T[[closure ownedTopic<br/>position · done_at]]
+  S[seed/demo.ts] -. "repete regras" .-> DB[(SQLite)]
+  AI[Tool da IA?] -. "HTTP de volta<br/>ou SQL copiado" .-> DB
+  G --> DB
+  T --> DB
+  classDef leak stroke:#dc2626,stroke-width:2px,color:#991b1b;
+  class S,AI leak
+              </pre>
+            </div>
+            <div class="rounded-lg border border-slate-200 p-4 bg-white">
+              <p class="schem text-slate-500 mb-2">Depois</p>
+              <pre class="mermaid">
+flowchart LR
+  R[Rotas HTTP] --> A
+  P[Plano: levar para o dia] --> A
+  SD[Seed] --> A
+  AI[IA: proposta confirmada] --> A
+  A["Ações de estudo<br/>(validação · dono · transação)<br/>→ domínios alterados"] --> DB[(SQLite)]
+  classDef deep fill:#0f172a,color:#f8fafc,stroke:#0f172a,stroke-width:3px;
+  class A deep
+              </pre>
+            </div>
+          </div>
+          <p><b>Problema.</b> As regras de escrita (dono, data válida, <code>done_at</code>, posição) moram dentro das rotas Express. Uma ferramenta da IA teria de voltar por HTTP ou copiar o SQL, como o seed já faz.</p>
+          <p><b>Solução.</b> Um módulo recebe uma ação de estudo (criar meta, mudar status de tópico, agendar revisão, ajustar o plano) ou um lote delas, aplica numa transação e diz quais domínios mudaram. A mesma lista de ações vira o schema das ferramentas da IA e o registro de “proposta → confirmação → aplicação”.</p>
+          <ul class="grid sm:grid-cols-2 gap-x-6 text-sm list-disc pl-5">
+            <li>Uma interface, quatro chamadores</li>
+            <li>Lote atômico ao aplicar o plano</li>
+            <li>Erro de domínio, não HttpError</li>
+            <li>“Domínios alterados” alimenta o front</li>
+          </ul>
+        </article>
+
+        <!-- 4 -->
+        <article id="c4" class="rounded-2xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-serif text-2xl flex-1">4 · Turno do Professor Tutor como módulo, com o seam do modelo embaixo</h2>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Strong</span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">ports &amp; adapters · mock (LLM externo)</span>
+          </div>
+          <ul class="font-mono text-sm text-slate-600 grid sm:grid-cols-2 gap-x-6">
+            <li>api/modules/chat/routes.ts:89-185</li>
+            <li>api/modules/chat/llm.ts (LlmRequest)</li>
+            <li>api/modules/chat/demo.ts · openrouter.ts</li>
+            <li>api/modules/chat/prompt.ts · *-context.ts</li>
+          </ul>
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-xl border border-slate-200 p-4">
+              <p class="schem text-slate-500 mb-2">Antes · a rota faz tudo e monta o pedido duas vezes</p>
+              <div class="space-y-1 text-xs">
+                <div class="h-8 border-l-4 border-slate-400 bg-slate-50 px-3 flex items-center">limites · stream ocupado</div>
+                <div class="h-8 border-l-4 border-slate-400 bg-slate-50 px-3 flex items-center">grava mensagem · título · histórico</div>
+                <div class="h-8 border-l-4 border-slate-400 bg-slate-50 px-3 flex items-center">contexto: estudo + busca nos materiais</div>
+                <div class="h-8 border-l-4 border-red-400 bg-red-50 px-3 flex items-center leak">monta <code class="mx-1">system</code> (IA real) E <code class="mx-1">context</code> (demo)</div>
+                <div class="h-8 border-l-4 border-slate-400 bg-slate-50 px-3 flex items-center">SSE · abort · erros · grava resposta</div>
+                <div class="h-8 border-l-4 border-slate-400 bg-slate-50 px-3 flex items-center">teste = supertest + parser de SSE</div>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-2">O que cada adapter precisa vaza para quem chama.</p>
+            </div>
+            <div class="rounded-xl border border-slate-200 p-4">
+              <p class="schem text-slate-500 mb-2">Depois</p>
+              <div class="space-y-2 text-xs">
+                <div class="border rounded p-2 text-center">Rota: só emoldura eventos em SSE</div>
+                <div class="deep rounded-md p-3 border-4 border-slate-900">
+                  <p class="schem text-slate-300">Professor Tutor (turno)</p>
+                  <p class="text-sm">contexto · prompt · histórico · eventos tipados: texto, proposta de ação, fim, erro</p>
+                </div>
+                <div class="border-2 border-dashed border-slate-500 rounded-lg p-2 text-center">seam do modelo</div>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                  <div class="border rounded p-2">Demo<br/><span class="text-slate-500">testes e sem chave</span></div>
+                  <div class="border rounded p-2">Claude<br/><span class="text-slate-500">SDK oficial</span></div>
+                  <div class="border rounded p-2 border-dashed">OpenRouter<br/><span class="text-slate-500">opcional</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p><b>Problema.</b> O handler de 100 linhas mistura HTTP, gravação, contexto e streaming. O pedido ao modelo carrega texto para a IA real e uma estrutura paralela para a demo, então trocar de adapter mexe na rota.</p>
+          <p><b>Solução.</b> O turno do Tutor vira um módulo que recebe a pergunta e devolve eventos tipados. O seam do modelo recebe um pedido só, e cada adapter (Demo, Claude, OpenRouter) o traduz para si.</p>
+          <ul class="grid sm:grid-cols-2 gap-x-6 text-sm list-disc pl-5">
+            <li>Testes iteram eventos, sem HTTP</li>
+            <li>Dois adapters reais: o seam se paga</li>
+            <li>Evento novo muda um módulo</li>
+            <li>Demo e IA veem o mesmo contexto</li>
+          </ul>
+        </article>
+
+        <!-- 5 -->
+        <article id="c5" class="rounded-2xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-serif text-2xl flex-1">5 · Eventos do chat em contrato e atualização da tela por domínio</h2>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Worth exploring</span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">in-process (front)</span>
+          </div>
+          <ul class="font-mono text-sm text-slate-600 grid sm:grid-cols-2 gap-x-6">
+            <li>web/lib/sse.ts:79-98 (dispatch fechado)</li>
+            <li>contracts/src/chat.ts:45-53 (só comentário)</li>
+            <li>web/pages/Tutor.tsx:79-344</li>
+            <li>web/lib/queries.ts (~20 invalidações)</li>
+          </ul>
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-xl border border-slate-200 p-4">
+              <p class="schem text-slate-500 mb-2">Antes · mass diagram</p>
+              <div class="flex gap-6 items-end h-[230px]">
+                <div class="text-center text-xs">
+                  <div class="w-24 bg-red-100 border border-red-300" style="height:150px"></div>
+                  <div class="w-24 bg-slate-200 border border-slate-300" style="height:60px"></div>
+                  <p class="mt-1">invalidação<br/>interface larga: 20 sites</p>
+                </div>
+                <div class="text-center text-xs">
+                  <div class="w-24 bg-red-100 border border-red-300" style="height:110px"></div>
+                  <div class="w-24 bg-slate-200 border border-slate-300" style="height:90px"></div>
+                  <p class="mt-1">TutorPage<br/>265 linhas, 6 papéis</p>
+                </div>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-2">Depois de um stream o Tutor atualiza só a conversa (Tutor.tsx:155). Meta criada pela IA não aparece no Início.</p>
+            </div>
+            <div class="rounded-xl border border-slate-200 p-4">
+              <p class="schem text-slate-500 mb-2">Depois</p>
+              <div class="flex gap-6 items-end h-[230px]">
+                <div class="text-center text-xs">
+                  <div class="w-24 bg-emerald-100 border border-emerald-300" style="height:30px"></div>
+                  <div class="w-24 deep" style="height:170px"></div>
+                  <p class="mt-1">mapa domínio → consultas<br/>uma entrada</p>
+                </div>
+                <div class="text-center text-xs">
+                  <div class="w-24 bg-emerald-100 border border-emerald-300" style="height:40px"></div>
+                  <div class="w-24 deep" style="height:160px"></div>
+                  <p class="mt-1">stream do chat<br/>eventos do contrato</p>
+                </div>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-2">O servidor manda “domínios alterados”; o front invalida por um mapa só.</p>
+            </div>
+          </div>
+          <p><b>Problema.</b> O protocolo do chat aceita só quatro eventos de texto e o saber “o que esta mudança afeta” está espalhado em cerca de 20 lugares. Ações da IA deixariam o Início e o Progresso desatualizados.</p>
+          <p><b>Solução.</b> Os eventos do chat (incluindo proposta e ação aplicada) entram no contrato como uma união discriminada. Uma lista de domínios alterados guia uma invalidação central, e o stream sai da página do Tutor.</p>
+          <ul class="grid sm:grid-cols-2 gap-x-6 text-sm list-disc pl-5">
+            <li>Localidade: um mapa de invalidação</li>
+            <li>Proposta de ação sobrevive ao recarregar</li>
+            <li>Stream reutilizável fora do Tutor</li>
+            <li>Teste cobre o “ficou desatualizado”</li>
+          </ul>
+        </article>
+
+        <!-- 6 -->
+        <article id="c6" class="rounded-2xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-serif text-2xl flex-1">6 · Regras de domínio recalculadas no front</h2>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Worth exploring</span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">in-process</span>
+          </div>
+          <ul class="font-mono text-sm text-slate-600 grid sm:grid-cols-2 gap-x-6">
+            <li>web/lib/reminders.ts:30-44 ↔ study-context.ts:65-71</li>
+            <li>web/pages/Dashboard.tsx:21-26,73,158</li>
+            <li>web/pages/Progress.tsx:145,202,256</li>
+            <li>web/components/GradesPanel.tsx:15,73</li>
+          </ul>
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="rounded-lg border border-slate-200 p-4 bg-white">
+              <pre class="mermaid">
+flowchart TB
+  subgraph Front
+    R[reminders.ts<br/>urgência]:::dup
+    D[Dashboard<br/>dueSoon · % · razão semanal]:::dup
+    P[Progress<br/>limites 720 · 0,5–100 h]:::dup
+  end
+  subgraph API
+    C[study-context<br/>dueLabel]:::dup
+    L[LIMITS nos contratos]
+  end
+  classDef dup fill:#fffbeb,stroke:#f59e0b;
+              </pre>
+            </div>
+            <div class="rounded-lg border border-slate-200 p-4 bg-white">
+              <pre class="mermaid">
+flowchart TB
+  S["Situação do aluno<br/>urgência e rótulos prontos"]:::deep --> F[Front só exibe]
+  L[LIMITS nos contratos] --> F
+  S --> T[Tutor]
+  classDef deep fill:#0f172a,color:#f8fafc,stroke-width:3px;
+              </pre>
+            </div>
+          </div>
+          <p><b>Problema.</b> Urgência de prazo, progresso e limites de formulário são calculados no front e de novo no servidor. O plano e a tela podem discordar.</p>
+          <p><b>Solução.</b> A Situação do aluno entrega a urgência pronta e os formulários leem os limites dos contratos.</p>
+          <ul class="grid sm:grid-cols-2 gap-x-6 text-sm list-disc pl-5">
+            <li>Tutor e tela falam igual</li>
+            <li>Some a cópia de dueLabel</li>
+          </ul>
+        </article>
+
+        <!-- 7 -->
+        <article id="c7" class="rounded-2xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-serif text-2xl flex-1">7 · Custo para ligar um módulo novo</h2>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-700">Speculative</span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">in-process</span>
+          </div>
+          <ul class="font-mono text-sm text-slate-600 grid sm:grid-cols-2 gap-x-6">
+            <li>api/app.ts:44-116 · context.ts:25-55</li>
+            <li>api/db/db.ts:8 (migrações por posição)</li>
+            <li>api/db/rows.ts · lib/mappers.ts</li>
+            <li>api/test/helpers.ts:51-63</li>
+          </ul>
+          <div class="grid md:grid-cols-2 gap-4 text-xs">
+            <div class="rounded-xl border border-slate-200 p-4">
+              <p class="schem text-slate-500 mb-2">Antes · 8 lugares por módulo</p>
+              <div class="grid grid-cols-4 gap-1.5">
+                <div class="border rounded p-2">routes.ts</div><div class="border rounded p-2">app.ts use()</div><div class="border rounded p-2">Ctx</div><div class="border rounded p-2">AppDeps</div>
+                <div class="border rounded p-2">helpers.ts</div><div class="border rounded p-2">MIGRATIONS[]</div><div class="border rounded p-2">rows.ts</div><div class="border rounded p-2">mappers.ts</div>
+              </div>
+            </div>
+            <div class="rounded-xl border border-slate-200 p-4">
+              <p class="schem text-slate-500 mb-2">Depois · o módulo se descreve</p>
+              <div class="deep rounded-md p-3">rotas · migrações · dependências declaradas pelo próprio módulo</div>
+            </div>
+          </div>
+          <p><b>Problema.</b> A IA vai trazer 3 ou 4 módulos novos, e cada um mexe em 8 arquivos. O <code>Ctx</code> entrega tudo a todos e a ordem das migrações gera conflito entre branches.</p>
+          <p><b>Solução.</b> Só se doer: cada módulo declara as próprias rotas, migrações e dependências.</p>
+          <ul class="grid sm:grid-cols-2 gap-x-6 text-sm list-disc pl-5">
+            <li>Localidade: o módulo inteiro numa pasta</li>
+          </ul>
+        </article>
+      </section>
+
+      <!-- Arquitetura da IA -->
+      <section id="ia" class="space-y-6">
+        <h2 class="font-serif text-3xl">Arquitetura proposta para a IA</h2>
+        <div class="rounded-2xl border border-slate-200 bg-white p-6">
+          <pre class="mermaid">
+flowchart LR
+  subgraph WEB[apps/web]
+    DG[Diagnóstico]
+    PL[Plano de estudos]
+    TU[Tutor: chat + cartões de proposta]
+  end
+  subgraph API[apps/api]
+    SA[Situação do aluno]:::deep
+    PE[Plano de estudos · motor puro]:::deep
+    AC[Ações de estudo]:::deep
+    TT[Professor Tutor · turno]:::deep
+    MS{{seam do modelo}}
+  end
+  DG -->|perfil| PE
+  PL --> PE
+  SA --> PE
+  SA --> TT
+  PE -->|plano do dia| TT
+  TU <-->|SSE: texto · proposta · domínios alterados| TT
+  TT -->|ferramenta: propor ação| TU
+  TU -->|aluno confirma| AC
+  PL -->|levar para o dia| AC
+  TT --> MS
+  MS --> DEMO[Demo]
+  MS --> CL[Claude · SDK oficial]
+  classDef deep fill:#0f172a,color:#f8fafc,stroke:#0f172a,stroke-width:3px;
+          </pre>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-4">
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 space-y-2">
+            <h3 class="font-bold">Modos da IA (mesmo turno, prompts e ferramentas diferentes)</h3>
+            <table class="w-full text-sm">
+              <thead class="text-left text-xs uppercase text-slate-500"><tr><th class="py-1">Modo</th><th>Saída</th></tr></thead>
+              <tbody class="divide-y">
+                <tr><td class="py-1.5"><b>Tutor socrático</b>: explica, pergunta, corrige</td><td>texto em stream</td></tr>
+                <tr><td class="py-1.5"><b>Prática com os materiais</b>: perguntas de recuperação a partir dos PDFs do LEX</td><td>saída estruturada (questões, gabarito oculto, fonte)</td></tr>
+                <tr><td class="py-1.5"><b>Coach de trabalhos</b>: etapas, critérios, feedback do rascunho sem reescrever</td><td>saída estruturada (critério → comentário)</td></tr>
+                <tr><td class="py-1.5"><b>Coach do plano</b>: “tenho prova sexta”, “essa semana trabalho”</td><td>ferramenta: proposta de ajuste → aluno confirma</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 space-y-2 text-sm">
+            <h3 class="font-bold">Decisões para o grupo</h3>
+            <ul class="list-disc pl-5 space-y-1.5">
+              <li><b>Provedor.</b> Hoje: OpenRouter, rota compatível com OpenAI, modelo <code>anthropic/claude-haiku-4.5</code>. Para ferramentas, saída estruturada e cache de prompt, o caminho indicado é o SDK oficial (<code>@anthropic-ai/sdk</code>) como novo adapter do seam do modelo.</li>
+              <li><b>Modelo.</b> Padrão sugerido: <code>claude-opus-5-5</code>, com <code>effort</code> por modo (<code>low</code> no chat, <code>medium</code>/<code>high</code> no plano e nos trabalhos). Trocar por um modelo mais barato em algum modo é decisão de custo do grupo; o modelo continua em variável de ambiente.</li>
+              <li><b>Loop.</b> Recomendo a Messages API com o loop no próprio servidor: toda escrita passa pela confirmação do aluno, os dados ficam no SQLite do app e a demo funciona sem chave. A alternativa é Managed Agents: a Anthropic hospeda o loop e um contêiner (beta, cobra tempo de sessão e guarda o histórico da sessão).</li>
+              <li><b>Cache.</b> Na ordem: regras e ferramentas fixas, depois a Situação do aluno, por último data e pergunta. Hoje “Hoje é …” abre o bloco de dados e quebraria o cache.</li>
+              <li><b>Segurança e LGPD.</b> Mandar só o necessário (sem e-mail). Materiais e textos do LEX continuam como dado, nunca instrução (já é assim). Tratar recusa do modelo (<code>stop_reason</code>).</li>
+              <li><b>Integridade acadêmica.</b> No coach de trabalhos a IA comenta e pergunta, não escreve o trabalho (a regra 4 do prompt atual já aponta nessa direção).</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 text-sm space-y-2">
+          <h3 class="font-bold">Ordem de entrada</h3>
+          <ol class="list-decimal pl-5 space-y-1">
+            <li><b>Agora (proposta aprovada):</b> Diagnóstico, Situação do aluno inicial, motor do Plano, “levar para as metas do dia” por uma função de escrita compartilhada. O Tutor passa a enxergar perfil e plano, e um botão abre o Tutor já com um pedido de prática de recuperação.</li>
+            <li><b>Depois:</b> turno do Tutor como módulo e adapter Claude com saída estruturada (questões a partir dos materiais, feedback de trabalho).</li>
+            <li><b>Por fim:</b> ações propostas pela IA via ferramentas, com evento no SSE, confirmação na tela e invalidação por domínio (candidatos 3 e 5).</li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- Top -->
+      <section id="top-recommendation">
+        <div class="rounded-2xl deep p-8 space-y-3">
+          <p class="schem text-slate-300">Recomendação principal</p>
+          <h2 class="font-serif text-3xl"><a href="#c1" class="underline decoration-slate-500 underline-offset-4">1 · Um módulo só para a Situação do aluno</a></h2>
+          <p class="text-slate-200 max-w-3xl">Tudo o que a IA faz (Plano, Tutor, coach de trabalhos) começa lendo a situação do aluno, e hoje essa leitura já tem duas definições de “pendente” e duas de “hoje”. Aprofundar aqui primeiro faz o Plano (candidato 2) nascer testável e dá ao Tutor a projeção de notas que ele ainda não vê.</p>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

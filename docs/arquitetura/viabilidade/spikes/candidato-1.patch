@@ -1,0 +1,868 @@
+diff --git a/apps/api/src/lib/dates.ts b/apps/api/src/lib/dates.ts
+index 0ec4c53..eb76b85 100644
+--- a/apps/api/src/lib/dates.ts
++++ b/apps/api/src/lib/dates.ts
+@@ -33,9 +33,17 @@ export function daysBetween(from: string, to: string): string[] {
+ /** Fuso padrão do app (briefing D7), usado quando o cliente não informa a data local. */
+ export const APP_TIMEZONE = 'America/Sao_Paulo';
+ 
++// Criar um Intl.DateTimeFormat custa ~80 µs; a Situação do aluno chama isto uma vez por tópico concluído.
++const zoneFormats = new Map<string, Intl.DateTimeFormat>();
++
+ /** Data de calendário (AAAA-MM-DD) de um instante num fuso IANA. */
+ export function dateInZone(d: Date, timeZone: string = APP_TIMEZONE): string {
+-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
++  let fmt = zoneFormats.get(timeZone);
++  if (!fmt) {
++    fmt = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
++    zoneFormats.set(timeZone, fmt);
++  }
++  return fmt.format(d);
+ }
+ 
+ /** Dias de `from` até `to` (negativo se `to` for anterior). */
+diff --git a/apps/api/src/modules/chat/routes.ts b/apps/api/src/modules/chat/routes.ts
+index 9121b3b..d4aa85f 100644
+--- a/apps/api/src/modules/chat/routes.ts
++++ b/apps/api/src/modules/chat/routes.ts
+@@ -4,7 +4,6 @@ import type { Ctx } from '../../context';
+ import { all, insert, one, run } from '../../db/db';
+ import type { MessageRow, ThreadRow } from '../../db/rows';
+ import { HttpError, notFound, tooMany } from '../../lib/errors';
+-import { dateInZone } from '../../lib/dates';
+ import { intParam, parseBody, qsInt } from '../../lib/http';
+ import { toMessage, toThread } from '../../lib/mappers';
+ import { requireAuth } from '../../middleware/auth';
+@@ -13,8 +12,9 @@ import { requireSubject } from '../subjects/repo';
+ import { LlmError } from './llm';
+ import { renderMaterialsContext, sourceLabel } from './materials-context';
+ import { buildSystemPrompt } from './prompt';
+-import { loadStudyData, renderStudyContext, summarizeStudy } from './study-context';
++import { renderStudyContext, studyDataFrom, summarizeStudy } from './study-context';
+ import { studyPlanContext } from '../plan/repo';
++import { loadStudentSituation, studentToday } from '../situation';
+ 
+ const THREAD_SQL = `
+   select c.*, s.name as subject_name, s.color as subject_color
+@@ -132,9 +132,10 @@ export function chatRoutes(ctx: Ctx): Router {
+     try {
+       send('user', toMessage(userMessage));
+       const firstName = user.name.split(/\s+/)[0] ?? user.name;
+-      const today = input.today ?? dateInZone(ctx.clock());
+-      const study = loadStudyData(db, user.id, thread.subject_id, today);
+-      const plan = studyPlanContext(db, user.id, thread.subject_id, today);
++      // Uma leitura da Situação do aluno por turno, para o contexto e para o plano de hoje.
++      const situation = loadStudentSituation(db, user.id, studentToday(input.today, ctx.clock()));
++      const study = studyDataFrom(situation, thread.subject_id);
++      const plan = studyPlanContext(db, user.id, thread.subject_id, situation);
+       if (plan) study.plan = plan;
+       // Trechos dos materiais do aluno; falha na busca não derruba o chat (segue sem materiais).
+       let hits: MaterialHit[] = [];
+diff --git a/apps/api/src/modules/chat/study-context.ts b/apps/api/src/modules/chat/study-context.ts
+index aebe12a..87fd04f 100644
+--- a/apps/api/src/modules/chat/study-context.ts
++++ b/apps/api/src/modules/chat/study-context.ts
+@@ -1,10 +1,13 @@
+-import { all, one, type Db } from '../../db/db';
++import type { ProjectionStatus } from '@edumind/contracts';
++import type { Db } from '../../db/db';
+ import { dueLabel, weekdayName } from '../../lib/dates';
++import { actionableAssignments, isOpenTopic, loadStudentSituation, type StudentSituation } from '../situation';
+ 
+ /**
+- * Contexto de estudo que o Professor Tutor recebe junto do prompt: tópicos pendentes, próximas aulas
+- * e prazos. Os títulos podem vir do portal da faculdade (conteúdo de terceiros), então tudo passa por
+- * `clean` e vai dentro de um bloco delimitado que o prompt manda tratar como DADO, nunca como instrução.
++ * Contexto de estudo que o Professor Tutor recebe junto do prompt: um recorte da Situação do aluno (tópicos em
++ * aberto, próximas aulas, trabalhos a fazer e a projeção de notas da disciplina em foco). Os títulos podem vir do
++ * portal da faculdade (conteúdo de terceiros), então tudo passa por `clean` e vai dentro de um bloco delimitado que
++ * o prompt manda tratar como DADO, nunca como instrução.
+  */
+ 
+ export interface StudyTopic {
+@@ -40,6 +43,17 @@ export interface StudyData {
+   openTopicsBySubject: { name: string; open: number }[];
+   /** Diagnóstico e plano de hoje; ausente quando o aluno ainda não fez o diagnóstico. */
+   plan?: StudyPlanContext;
++  /** Projeção de notas da disciplina em foco; ausente na visão geral e sem trabalhos. */
++  grades?: StudyGrades;
++}
++
++export interface StudyGrades {
++  target: number;
++  average: number | null;
++  needed: number | null;
++  status: Exclude<ProjectionStatus, 'no_data'>;
++  gradedCount: number;
++  remainingCount: number;
+ }
+ 
+ export interface StudyPlanContext {
+@@ -76,75 +90,64 @@ export function clean(s: string | null | undefined, max = 100): string {
+ const fmtGrade = (g: number): string => String(Math.round(g * 100) / 100).replace('.', ',');
+ 
+ // ---------------------------------------------------------------------------
+-// Consulta
++// Recorte da Situação do aluno (puro)
+ // ---------------------------------------------------------------------------
+ 
++/** Atalho: lê a Situação do aluno e faz o recorte do Tutor. O turno do chat usa `studyDataFrom` com a situação já lida. */
+ export function loadStudyData(db: Db, userId: number, subjectId: number | null, today: string): StudyData {
+-  const sub = subjectId === null ? undefined : one<{ name: string }>(db, 'select name from subjects where id = ? and user_id = ?', subjectId, userId);
+-  // Com `subjectId` o escopo é SEMPRE essa disciplina: se ela não for do usuário, não volta nada (e nada vaza).
+-  const scoped = subjectId !== null;
+-  const subjectFilter = scoped ? 'and x.subject_id = ?' : '';
+-  const params = (...base: unknown[]) => (scoped ? [...base, subjectId] : base);
+-
+-  const topics = all<{ subject_name: string; title: string; status: 'pendente' | 'estudando'; due_date: string | null }>(
+-    db,
+-    `select s.name as subject_name, x.title, x.status, x.due_date
+-     from topics x join subjects s on s.id = x.subject_id
+-     where s.user_id = ? and x.status != 'concluido' ${subjectFilter}
+-     order by (x.due_date is null), x.due_date, x.position, x.id limit ?`,
+-    ...params(userId), MAX_TOPICS,
+-  );
+-  const lessons = all<{ subject_name: string; date: string; start_time: string; end_time: string; topic: string | null; room: string | null }>(
+-    db,
+-    `select s.name as subject_name, x.date, x.start_time, x.end_time, x.topic, x.room
+-     from lessons x join subjects s on s.id = x.subject_id
+-     where x.user_id = ? and x.date >= ? ${subjectFilter}
+-     order by x.date, x.start_time, x.id limit ?`,
+-    ...params(userId, today), MAX_LESSONS,
+-  );
+-  const pending = all<{ subject_name: string; title: string; due_date: string; status: 'pendente'; grade: number | null }>(
+-    db,
+-    `select s.name as subject_name, x.title, x.due_date, x.status, x.grade
+-     from assignments x join subjects s on s.id = x.subject_id
+-     where x.user_id = ? and x.status = 'pendente' ${subjectFilter}
+-     order by x.due_date, x.id limit ?`,
+-    ...params(userId), MAX_PENDING_ASSIGNMENTS,
+-  );
++  return studyDataFrom(loadStudentSituation(db, userId, today), subjectId);
++}
++
++/** Prazo nulo vai para o fim. */
++const byDue = (a: string | null, b: string | null): number => (a === null ? 1 : 0) - (b === null ? 1 : 0) || (a ?? '').localeCompare(b ?? '');
++
++/**
++ * O que o Tutor vê da Situação do aluno. Com `subjectId` o escopo é SEMPRE essa disciplina: se ela não estiver na
++ * situação (é de outro usuário ou não existe), não volta nada (e nada vaza).
++ */
++export function studyDataFrom(s: StudentSituation, subjectId: number | null): StudyData {
++  const focus = subjectId === null ? null : s.subjects.find((x) => x.id === subjectId);
++  if (focus === undefined) return { today: s.today, subject: null, topics: [], lessons: [], assignments: [], openTopicsBySubject: [] };
++  const scoped = focus !== null;
++  const subjects = focus ? [focus] : s.subjects;
++  const nameOf = new Map(subjects.map((x) => [x.id, x.name]));
++  const withName = (id: number) => (scoped ? {} : { subject: nameOf.get(id)! });
++
++  // Em aberto, prazo mais próximo primeiro; sem prazo, na ordem do plano de ensino (alternando as disciplinas).
++  const topics = subjects
++    .flatMap((sub) => sub.topics.map((t, rank) => ({ subjectId: sub.id, t, rank })))
++    .filter((x) => isOpenTopic(x.t))
++    .sort((x, y) => byDue(x.t.dueDate, y.t.dueDate) || x.rank - y.rank)
++    .slice(0, MAX_TOPICS)
++    .map(({ subjectId: id, t }) => ({ ...withName(id), title: t.title, status: t.status as StudyTopic['status'], dueDate: t.dueDate }));
++  const lessons = s.lessons
++    .filter((l) => nameOf.has(l.subjectId) && l.date >= s.today)
++    .slice(0, MAX_LESSONS)
++    .map((l) => ({ ...withName(l.subjectId), date: l.date, start: l.start, end: l.end, topic: l.topic, room: l.room }));
++  const pending = actionableAssignments(s)
++    .filter((a) => nameOf.has(a.subjectId))
++    .slice(0, MAX_PENDING_ASSIGNMENTS);
+   const graded = scoped
+-    ? all<{ subject_name: string; title: string; due_date: string; status: 'corrigido'; grade: number | null }>(
+-        db,
+-        `select s.name as subject_name, x.title, x.due_date, x.status, x.grade
+-         from assignments x join subjects s on s.id = x.subject_id
+-         where x.user_id = ? and x.status = 'corrigido' and x.grade is not null ${subjectFilter}
+-         order by x.due_date desc, x.id desc limit ?`,
+-        userId, subjectId, MAX_GRADED,
+-      )
++    ? s.assignments.filter((a) => a.subjectId === focus.id && a.status === 'corrigido' && a.grade !== null).reverse().slice(0, MAX_GRADED)
+     : [];
++  const p = focus?.projection;
+ 
+-  const counts = scoped
+-    ? one<{ total: number; done: number }>(
+-        db,
+-        "select count(*) as total, coalesce(sum(status = 'concluido'), 0) as done from topics where subject_id = ?",
+-        subjectId,
+-      )!
+-    : null;
+-  const bySubject = scoped
+-    ? []
+-    : all<{ name: string; open: number }>(
+-        db,
+-        `select s.name, count(*) as open from topics x join subjects s on s.id = x.subject_id
+-         where s.user_id = ? and x.status != 'concluido' group by s.id order by open desc, s.name limit 8`,
+-        userId,
+-      );
+-
+-  const withName = <T extends { subject_name: string }>(r: T) => (scoped ? {} : { subject: r.subject_name });
+   return {
+-    today,
+-    subject: sub && counts ? { name: sub.name, topicTotal: counts.total, topicDone: counts.done } : null,
+-    topics: topics.map((r) => ({ ...withName(r), title: r.title, status: r.status, dueDate: r.due_date })),
+-    lessons: lessons.map((r) => ({ ...withName(r), date: r.date, start: r.start_time, end: r.end_time, topic: r.topic, room: r.room })),
+-    assignments: [...pending, ...graded].map((r) => ({ ...withName(r), title: r.title, dueDate: r.due_date, status: r.status, grade: r.grade })),
+-    openTopicsBySubject: bySubject,
++    today: s.today,
++    subject: focus ? { name: focus.name, topicTotal: focus.topics.length, topicDone: focus.topics.filter((t) => !isOpenTopic(t)).length } : null,
++    topics,
++    lessons,
++    assignments: [...pending, ...graded].map((a) => ({ ...withName(a.subjectId), title: a.title, dueDate: a.dueDate, status: a.status, grade: a.grade })),
++    openTopicsBySubject: scoped
++      ? []
++      : s.subjects
++          .map((x) => ({ name: x.name, open: x.topics.filter(isOpenTopic).length }))
++          .filter((x) => x.open > 0)
++          .sort((a, b) => b.open - a.open)
++          .slice(0, 8),
++    ...(p && p.status !== 'no_data'
++      ? { grades: { target: p.target, average: p.average, needed: p.needed, status: p.status, gradedCount: p.gradedCount, remainingCount: p.remainingCount } }
++      : {}),
+   };
+ }
+ 
+@@ -154,7 +157,7 @@ export function loadStudyData(db: Db, userId: number, subjectId: number | null,
+ 
+ /** Bloco para o prompt de sistema; `null` se não há nada a contar. */
+ export function renderStudyContext(d: StudyData): string | null {
+-  const empty = !d.topics.length && !d.lessons.length && !d.assignments.length && !d.openTopicsBySubject.length && !d.plan;
++  const empty = !d.topics.length && !d.lessons.length && !d.assignments.length && !d.openTopicsBySubject.length && !d.plan && !d.grades;
+   if (empty) return null;
+ 
+   const tag = (s?: string) => (s ? `[${clean(s, 40)}] ` : '');
+@@ -166,6 +169,8 @@ export function renderStudyContext(d: StudyData): string | null {
+     lines.push('Tópicos em aberto por disciplina: ' + d.openTopicsBySubject.map((s) => `${clean(s.name, 40)} (${s.open})`).join('; ') + '.');
+   }
+ 
++  if (d.grades) lines.push(gradesLine(d.grades));
++
+   if (d.topics.length) {
+     lines.push('Tópicos para estudar (os de prazo mais próximo primeiro):');
+     for (const t of d.topics) {
+@@ -199,6 +204,25 @@ export function renderStudyContext(d: StudyData): string | null {
+   return [OPEN_TAG, ...lines, CLOSE_TAG].join('\n');
+ }
+ 
++/** Uma linha com a Projeção de notas (mesmas contas da tela de notas, `grades/calc.ts`). */
++export function gradesLine(g: StudyGrades): string {
++  const now = g.average === null ? 'ainda sem nota lançada' : `média atual ${fmtGrade(g.average)} (${g.gradedCount} trabalho(s) com nota)`;
++  const target = fmtGrade(g.target);
++  const needed = fmtGrade(g.needed ?? 0);
++  switch (g.status) {
++    case 'achieved':
++      return `Notas: ${now}; a meta ${target} já está garantida.`;
++    case 'on_track':
++    case 'possible':
++      return `Notas: ${now}; para fechar com ${target}, precisa de média ${needed} nos ${g.remainingCount} trabalho(s) sem nota.`;
++    case 'impossible':
++      return `Notas: ${now}; a meta ${target} não fecha mais (precisaria de ${needed} nos ${g.remainingCount} trabalho(s) sem nota).`;
++    case 'final_ok':
++    case 'final_fail':
++      return `Notas: média final ${fmtGrade(g.average ?? 0)} (meta ${target}).`;
++  }
++}
++
+ /** Resumo curto para o tutor de demonstração. */
+ export function summarizeStudy(d: StudyData): StudyHint {
+   const next = d.assignments.find((a) => a.status === 'pendente' && a.dueDate >= d.today);
+diff --git a/apps/api/src/modules/plan/engine.ts b/apps/api/src/modules/plan/engine.ts
+index f40f210..5b2d42f 100644
+--- a/apps/api/src/modules/plan/engine.ts
++++ b/apps/api/src/modules/plan/engine.ts
+@@ -10,7 +10,15 @@ import {
+   type TechniqueId,
+ } from '@edumind/contracts';
+ import { addDays, dayMonth, diffDays, dueLabel, weekdayOf } from '../../lib/dates';
+-import type { SituationAssignment, SituationSubject, SituationTopic, StudentSituation } from './snapshot';
++import {
++  isActionable,
++  isOpenTopic,
++  isToDo,
++  type SituationAssignment,
++  type SituationSubject,
++  type SituationTopic,
++  type StudentSituation,
++} from '../situation';
+ 
+ /**
+  * Motor do plano de estudos (puro): Situação do aluno + perfil → plano dos próximos 7 dias.
+@@ -32,7 +40,6 @@ const REVIEW_OFFSETS = [1, 3, 7, 14, 30];
+ const DEADLINE_WINDOW = 14;
+ const STAGE_WINDOW = 10;
+ const ASSIGNMENT_LOOKAHEAD = 30;
+-const OVERDUE_LOOKBACK = 7;
+ const KIND_ORDER: Record<PlanItemKind, number> = { revisao: 0, trabalho: 1, estudo: 2, pratica: 3 };
+ 
+ const clip = (s: string, max = MAX_TITLE): string => {
+@@ -68,7 +75,7 @@ export function subjectPriorities(s: StudentSituation, profile: StudyProfile): S
+     }
+ 
+     const pending = s.assignments.filter(
+-      (a) => a.subjectId === sub.id && a.status === 'pendente' && a.dueDate >= s.today && a.dueDate <= deadlineEnd,
++      (a) => a.subjectId === sub.id && isToDo(a) && a.dueDate >= s.today && a.dueDate <= deadlineEnd,
+     );
+     for (const a of pending) {
+       const days = diffDays(s.today, a.dueDate);
+@@ -80,7 +87,7 @@ export function subjectPriorities(s: StudentSituation, profile: StudyProfile): S
+       reasons.push(`Trabalho ${quote(a.title)} vence ${dueLabel(a.dueDate, s.today)}${a.share > 0 ? ` (${fmtShare(a.share)} da média)` : ''}`);
+     }
+ 
+-    const open = sub.topics.filter((t) => t.status !== 'concluido').length;
++    const open = sub.topics.filter(isOpenTopic).length;
+     if (open > 0) {
+       score += Math.min(2, 0.25 * open);
+       reasons.push(open === 1 ? '1 tópico em aberto' : `${open} tópicos em aberto`);
+@@ -153,16 +160,16 @@ export function buildPlan(
+   // 2. Tarefas com data certa.
+   for (const a of s.assignments) {
+     const sub = subjectById.get(a.subjectId);
+-    if (!sub || a.status !== 'pendente') continue;
++    if (!sub || !isActionable(a, s.today)) continue;
+     if (a.dueDate < s.today) {
+-      if (diffDays(a.dueDate, s.today) <= OVERDUE_LOOKBACK) addOverdue(b, sub, a, block);
++      addOverdue(b, sub, a, block);
+     } else if (diffDays(s.today, a.dueDate) <= ASSIGNMENT_LOOKAHEAD) {
+       addAssignmentStages(b, sub, a, profile, capacity);
+     }
+   }
+   for (const sub of s.subjects) {
+     for (const t of sub.topics) {
+-      if (t.status !== 'concluido' && t.dueDate && t.dueDate >= s.today && t.dueDate <= b.end) addTopicDeadline(b, sub, t, block);
++      if (isOpenTopic(t) && t.dueDate && t.dueDate >= s.today && t.dueDate <= b.end) addTopicDeadline(b, sub, t, block);
+       if (t.status === 'concluido' && t.doneDate) addSpacedReviews(b, sub, t, block);
+     }
+   }
+diff --git a/apps/api/src/modules/plan/repo.ts b/apps/api/src/modules/plan/repo.ts
+index 9186c89..5154d79 100644
+--- a/apps/api/src/modules/plan/repo.ts
++++ b/apps/api/src/modules/plan/repo.ts
+@@ -3,7 +3,7 @@ import { one, run, type Db } from '../../db/db';
+ import type { StudyPlanContext } from '../chat/study-context';
+ import { buildPlan } from './engine';
+ import { defaultProfile, deriveProfile } from './profile';
+-import { loadStudentSituation } from './snapshot';
++import { loadStudentSituation, type StudentSituation } from '../situation';
+ 
+ export interface StoredProfile {
+   answers: StudyAnswers;
+@@ -51,11 +51,12 @@ export function planFor(db: Db, userId: number, today: string): StudyPlan {
+ /**
+  * O que o Tutor IA recebe do plano: o modelo de estudo e as tarefas de hoje (só da disciplina da conversa, quando
+  * há uma). `null` enquanto o aluno não fizer o diagnóstico: o tutor segue como antes.
++ * Recebe a Situação já carregada: o turno do chat lê o banco uma vez só para o contexto e para o plano.
+  */
+-export function studyPlanContext(db: Db, userId: number, subjectId: number | null, today: string): StudyPlanContext | null {
++export function studyPlanContext(db: Db, userId: number, subjectId: number | null, situation: StudentSituation): StudyPlanContext | null {
+   const stored = loadStudyProfile(db, userId);
+   if (!stored) return null;
+-  const plan = buildPlan(loadStudentSituation(db, userId, today), stored.profile, true);
++  const plan = buildPlan(situation, stored.profile, true);
+   const items = (plan.days[0]?.items ?? []).filter((i) => subjectId === null || i.subjectId === subjectId);
+   return {
+     headline: stored.profile.headline,
+diff --git a/apps/api/src/modules/plan/routes.ts b/apps/api/src/modules/plan/routes.ts
+index 4ca2615..17d0ce4 100644
+--- a/apps/api/src/modules/plan/routes.ts
++++ b/apps/api/src/modules/plan/routes.ts
+@@ -9,10 +9,11 @@ import {
+ import type { Ctx } from '../../context';
+ import { all, one } from '../../db/db';
+ import { HttpError } from '../../lib/errors';
+-import { addDays, dateInZone } from '../../lib/dates';
++import { addDays } from '../../lib/dates';
+ import { assertRealDate, parseBody, qsDate } from '../../lib/http';
+ import { requireAuth } from '../../middleware/auth';
+ import { insertGoal } from '../goals/repo';
++import { studentToday } from '../situation';
+ import { loadStudyProfile, planFor, saveStudyProfile } from './repo';
+ 
+ /** Diagnóstico de estudo (perfil) e Plano de estudos dos próximos 7 dias. */
+@@ -43,7 +44,7 @@ export function planRoutes(ctx: Ctx): Router {
+   });
+ 
+   r.get('/study-plan', (req, res) => {
+-    const today = qsDate(req, 'today') ?? dateInZone(ctx.clock());
++    const today = studentToday(qsDate(req, 'today'), ctx.clock());
+     assertRealDate(today);
+     res.json(planFor(db, req.auth!.user.id, today));
+   });
+diff --git a/apps/api/src/modules/situation/index.ts b/apps/api/src/modules/situation/index.ts
+new file mode 100644
+index 0000000..ea30e7a
+--- /dev/null
++++ b/apps/api/src/modules/situation/index.ts
+@@ -0,0 +1,14 @@
++/**
++ * Situação do aluno: interface do módulo (o seam). Quem lê importa daqui, não de `load.ts` nem de `rules.ts`.
++ *  - `loadStudentSituation`: a única leitura no banco (7 consultas fixas);
++ *  - regras puras: o que é "a fazer", "em aberto", "acionável" e "hoje".
++ */
++export {
++  loadStudentSituation,
++  type SituationAssignment,
++  type SituationLesson,
++  type SituationSubject,
++  type SituationTopic,
++  type StudentSituation,
++} from './load';
++export { OVERDUE_WINDOW_DAYS, actionableAssignments, isActionable, isOpenTopic, isToDo, studentToday } from './rules';
+diff --git a/apps/api/src/modules/plan/snapshot.ts b/apps/api/src/modules/situation/load.ts
+similarity index 81%
+rename from apps/api/src/modules/plan/snapshot.ts
+rename to apps/api/src/modules/situation/load.ts
+index ba955de..3e0c798 100644
+--- a/apps/api/src/modules/plan/snapshot.ts
++++ b/apps/api/src/modules/situation/load.ts
+@@ -4,9 +4,12 @@ import { addDays, dateInZone } from '../../lib/dates';
+ import { computeProjection, type GradeInput } from '../grades/calc';
+ 
+ /**
+- * Situação do aluno: tudo o que o plano precisa saber, lido de uma vez (disciplinas com a projeção de nota,
+- * tópicos, trabalhos, aulas próximas, tempo estudado recente e pastas de materiais). Só leitura; o motor do plano
+- * (`engine.ts`) é puro e recebe este objeto, então os testes do motor não precisam de banco.
++ * Situação do aluno: o que o aluno tem para estudar numa data, lido de uma vez (disciplinas com a projeção de nota,
++ * tópicos, trabalhos, aulas próximas, tempo estudado recente e pastas de materiais). Só leitura e só do próprio aluno.
++ * Quem lê (motor do Plano, contexto do Tutor) recebe este objeto e não conhece tabelas nem joins; as definições
++ * ("a fazer", "em aberto", "hoje") ficam em `rules.ts`, puras, sobre estes tipos.
++ *
++ * Custo: 7 consultas, sempre as mesmas, qualquer que seja o leitor (medido no seed: ~0,2 ms de SQL).
+  */
+ 
+ export interface SituationTopic {
+@@ -32,7 +35,10 @@ export interface SituationAssignment {
+ export interface SituationLesson {
+   subjectId: number;
+   date: string;
++  start: string;
++  end: string;
+   topic: string | null;
++  room: string | null;
+ }
+ 
+ export interface SituationSubject {
+@@ -54,11 +60,13 @@ export interface StudentSituation {
+   subjects: SituationSubject[];
+   /** Todos os trabalhos (pendentes e entregues), por prazo. */
+   assignments: SituationAssignment[];
+-  /** Aulas de `today − 3` a `today + 14`. */
++  /** Aulas de `today − 3` a `today + 14`, por data e horário. */
+   lessons: SituationLesson[];
+ }
+ 
+ const RECENT_DAYS = 14;
++export const LESSONS_BACK_DAYS = 3;
++export const LESSONS_AHEAD_DAYS = 14;
+ const MAX_FOLDERS = 4;
+ 
+ export function loadStudentSituation(db: Db, userId: number, today: string): StudentSituation {
+@@ -80,10 +88,11 @@ export function loadStudentSituation(db: Db, userId: number, today: string): Stu
+     'select id, subject_id, title, due_date, status, grade, weight from assignments where user_id = ? order by due_date, id',
+     userId,
+   );
+-  const lessons = all<{ subject_id: number; date: string; topic: string | null }>(
++  const lessons = all<{ subject_id: number; date: string; start_time: string; end_time: string; topic: string | null; room: string | null }>(
+     db,
+-    'select subject_id, date, topic from lessons where user_id = ? and date between ? and ? order by date, start_time, id',
+-    userId, addDays(today, -3), addDays(today, 14),
++    `select subject_id, date, start_time, end_time, topic, room from lessons
++     where user_id = ? and date between ? and ? order by date, start_time, id`,
++    userId, addDays(today, -LESSONS_BACK_DAYS), addDays(today, LESSONS_AHEAD_DAYS),
+   );
+   const minutes = all<{ subject_id: number; minutes: number }>(
+     db,
+@@ -140,6 +149,6 @@ export function loadStudentSituation(db: Db, userId: number, today: string): Stu
+       grade: a.grade,
+       share: shareOf.get(a.id) ?? 0,
+     })),
+-    lessons: lessons.map((l) => ({ subjectId: l.subject_id, date: l.date, topic: l.topic })),
++    lessons: lessons.map((l) => ({ subjectId: l.subject_id, date: l.date, start: l.start_time, end: l.end_time, topic: l.topic, room: l.room })),
+   };
+ }
+diff --git a/apps/api/src/modules/situation/rules.ts b/apps/api/src/modules/situation/rules.ts
+new file mode 100644
+index 0000000..5fe07f1
+--- /dev/null
++++ b/apps/api/src/modules/situation/rules.ts
+@@ -0,0 +1,39 @@
++import { dateInZone, diffDays } from '../../lib/dates';
++import type { SituationAssignment, SituationTopic, StudentSituation } from './load';
++
++/**
++ * As definições da Situação do aluno, num lugar só. Puras: recebem os tipos de `load.ts` e uma data.
++ *
++ * O app usa "pendente" para duas coisas diferentes; aqui cada uma tem nome próprio:
++ *  - trabalho A FAZER (`isToDo`): o LEX ainda não recebeu a entrega (status 'pendente');
++ *  - trabalho SEM NOTA (`grade === null`): a fazer, ou entregue esperando correção. É o "restante" da Projeção de
++ *    notas (`grades/calc.ts`), não uma tarefa do aluno;
++ *  - tópico EM ABERTO (`isOpenTopic`): pendente ou estudando.
++ */
++
++/** Por quantos dias depois do prazo um trabalho a fazer ainda aparece (lembretes do front, Plano e Tutor). */
++export const OVERDUE_WINDOW_DAYS = 7;
++
++export const isOpenTopic = (t: Pick<SituationTopic, 'status'>): boolean => t.status !== 'concluido';
++
++export const isToDo = (a: Pick<SituationAssignment, 'status'>): boolean => a.status === 'pendente';
++
++/**
++ * A fazer e ainda acionável em `today`: vence de hoje em diante ou venceu há até `OVERDUE_WINDOW_DAYS` dias.
++ * Mais antigo que isso o LEX mantém como "pendente" para sempre (o aluno não entregou e não vai entregar).
++ */
++export function isActionable(a: Pick<SituationAssignment, 'status' | 'dueDate'>, today: string): boolean {
++  return isToDo(a) && diffDays(a.dueDate, today) <= OVERDUE_WINDOW_DAYS;
++}
++
++/** Trabalhos acionáveis da situação, por prazo (os vencidos primeiro). */
++export const actionableAssignments = (s: StudentSituation): SituationAssignment[] =>
++  s.assignments.filter((a) => isActionable(a, s.today));
++
++/**
++ * "Hoje" do aluno: a data local que o cliente mandou (o navegador sabe o fuso) ou, sem ela, a data no fuso do app.
++ * Nunca a data UTC do servidor: às 22h30 de domingo em São Paulo já é segunda em UTC.
++ */
++export function studentToday(clientDate: string | undefined, now: Date): string {
++  return clientDate ?? dateInZone(now);
++}
+diff --git a/apps/api/src/modules/study/routes.ts b/apps/api/src/modules/study/routes.ts
+index 592ac06..3bc3208 100644
+--- a/apps/api/src/modules/study/routes.ts
++++ b/apps/api/src/modules/study/routes.ts
+@@ -5,6 +5,7 @@ import { all, insert, one } from '../../db/db';
+ import { addDays, daysBetween, mondayOf } from '../../lib/dates';
+ import { assertRealDate, parseBody, qsDate } from '../../lib/http';
+ import { requireAuth } from '../../middleware/auth';
++import { studentToday } from '../situation';
+ import { requireSubject } from '../subjects/repo';
+ 
+ export function studyRoutes(ctx: Ctx): Router {
+@@ -32,10 +33,10 @@ export function studyRoutes(ctx: Ctx): Router {
+     res.status(201).json(body);
+   });
+ 
+-  // Semana de segunda a domingo. `today` = data local do aluno (padrão: hoje em UTC).
++  // Semana de segunda a domingo. `today` = data local do aluno (padrão: o mesmo "hoje" do Plano e do Tutor).
+   r.get('/stats/week', (req, res) => {
+     const { user } = req.auth!;
+-    const today = qsDate(req, 'today') ?? ctx.now().slice(0, 10);
++    const today = studentToday(qsDate(req, 'today'), ctx.clock());
+     const weekStart = mondayOf(qsDate(req, 'weekStart') ?? today);
+     const weekEnd = addDays(weekStart, 6);
+ 
+diff --git a/apps/api/test/plan-engine.test.ts b/apps/api/test/plan-engine.test.ts
+index d6c7614..f291a3b 100644
+--- a/apps/api/test/plan-engine.test.ts
++++ b/apps/api/test/plan-engine.test.ts
+@@ -3,7 +3,7 @@ import { studyAnswersSchema, studyPlanSchema, type StudyAnswersInput, type Study
+ import { computeProjection } from '../src/modules/grades/calc';
+ import { assignmentBuffer, buildPlan, subjectPriorities } from '../src/modules/plan/engine';
+ import { defaultProfile, deriveProfile } from '../src/modules/plan/profile';
+-import type { SituationSubject, SituationTopic, StudentSituation } from '../src/modules/plan/snapshot';
++import type { SituationSubject, SituationTopic, StudentSituation } from '../src/modules/situation';
+ 
+ // 2026-10-23 é sexta-feira.
+ const TODAY = '2026-10-23';
+@@ -208,8 +208,8 @@ describe('buildPlan', () => {
+     const plan = buildPlan(
+       situation({
+         lessons: [
+-          { subjectId: 2, date: '2026-10-22', topic: 'Revolução Francesa' },
+-          { subjectId: 2, date: '2026-10-23', topic: null },
++          { subjectId: 2, date: '2026-10-22', start: '19:00', end: '20:30', topic: 'Revolução Francesa', room: null },
++          { subjectId: 2, date: '2026-10-23', start: '19:00', end: '20:30', topic: null, room: null },
+         ],
+       }),
+       profile(),
+diff --git a/apps/api/test/situation-drift.test.ts b/apps/api/test/situation-drift.test.ts
+new file mode 100644
+index 0000000..0719e51
+--- /dev/null
++++ b/apps/api/test/situation-drift.test.ts
+@@ -0,0 +1,57 @@
++import { describe, expect, it } from 'vitest';
++import type { LlmClient, LlmRequest } from '../src/modules/chat/llm';
++import { makeApp, sseParser, signup } from './helpers';
++
++/**
++ * Leitores da Situação do aluno que discordavam entre si (antes do módulo `situation/`).
++ * Cada teste monta UMA entrada e confere que dois leitores dão a mesma resposta.
++ */
++
++class Recorder implements LlmClient {
++  readonly mode = 'demo' as const;
++  requests: LlmRequest[] = [];
++  async *stream(req: LlmRequest) {
++    this.requests.push(req);
++    yield 'ok';
++  }
++}
++
++describe('"pendente": Tutor e Plano olham os mesmos trabalhos', () => {
++  it('8 trabalhos esquecidos de meses atrás não escondem do Tutor o que vence amanhã', async () => {
++    const llm = new Recorder();
++    const t = makeApp({ llm });
++    const { agent, user } = await signup(t.app);
++    const subject = (await agent.post('/api/subjects').send({ name: 'Cálculo', color: '#2563EB' })).body;
++    // O LEX deixa como "pendente" para sempre o trabalho que o aluno não entregou.
++    const ins = t.db.prepare(
++      `insert into assignments (user_id, subject_id, external_id, title, due_date, status, grade, updated_at)
++       values (?, ?, ?, ?, ?, 'pendente', null, 'x')`,
++    );
++    for (let i = 1; i <= 8; i++) ins.run(user.id, subject.id, `old${i}`, `Lista antiga ${i}`, `2026-09-0${i}`);
++    ins.run(user.id, subject.id, 'next', 'Relatório final', '2026-11-07');
++
++    const thread = (await agent.post('/api/chats').send({ subjectId: subject.id })).body;
++    await agent.post(`/api/chats/${thread.id}/messages`).send({ content: 'o que faço?', today: '2026-11-06' }).buffer(true).parse(sseParser);
++    const req = llm.requests.at(-1)!;
++
++    // O Plano de estudos (mesmo aluno, mesmo dia) coloca o relatório na semana...
++    const plan = (await agent.get('/api/study-plan?today=2026-11-06')).body;
++    const planned = plan.days.flatMap((d: any) => d.items).filter((i: any) => i.kind === 'trabalho').map((i: any) => i.title);
++    expect(planned.some((x: string) => x.includes('Relatório final'))).toBe(true);
++    // ...e o Tutor precisa enxergar o mesmo trabalho (texto da IA real e resumo da demonstração).
++    expect(req.system).toContain('Relatório final — prazo 2026-11-07 (amanhã), pendente');
++    expect(req.context.study?.nextDue).toEqual({ title: 'Relatório final', dueDate: '2026-11-07' });
++  });
++});
++
++describe('"hoje": semana e plano usam o mesmo dia quando o cliente não manda a data', () => {
++  it('domingo 22:30 em São Paulo (segunda 01:30 em UTC)', async () => {
++    const t = makeApp();
++    t.clock.set('2026-11-09T01:30:00.000Z');
++    const { agent } = await signup(t.app);
++    const plan = (await agent.get('/api/study-plan')).body;
++    const week = (await agent.get('/api/stats/week')).body;
++    expect(plan.today).toBe('2026-11-08'); // domingo
++    expect(week.weekStart).toBe('2026-11-02'); // a semana desse domingo começa na segunda 02/11
++  });
++});
+diff --git a/apps/api/test/situation.test.ts b/apps/api/test/situation.test.ts
+new file mode 100644
+index 0000000..8e92c31
+--- /dev/null
++++ b/apps/api/test/situation.test.ts
+@@ -0,0 +1,221 @@
++import { describe, expect, it } from 'vitest';
++import type { StudyAnswersInput } from '@edumind/contracts';
++import { computeProjection } from '../src/modules/grades/calc';
++import { renderStudyContext, studyDataFrom } from '../src/modules/chat/study-context';
++import type { LlmClient, LlmRequest } from '../src/modules/chat/llm';
++import {
++  OVERDUE_WINDOW_DAYS,
++  actionableAssignments,
++  isActionable,
++  isToDo,
++  loadStudentSituation,
++  studentToday,
++  type SituationSubject,
++  type StudentSituation,
++} from '../src/modules/situation';
++import { makeApp, signup, sseParser, type TestApp } from './helpers';
++
++const TODAY = '2026-11-06'; // sexta-feira
++
++// ---------------------------------------------------------------------------
++// Leitura (banco em memória)
++// ---------------------------------------------------------------------------
++
++async function student(t: TestApp) {
++  const { agent, user } = await signup(t.app);
++  const subject = (await agent.post('/api/subjects').send({ name: 'Banco de Dados', color: '#2563EB' })).body;
++  const lesson = t.db.prepare(
++    `insert into lessons (user_id, subject_id, external_id, date, start_time, end_time, topic, room, updated_at)
++     values (?, ?, ?, ?, '19:00', '20:30', ?, 'Lab 2', 'x')`,
++  );
++  for (const [ext, date] of [['l0', '2026-11-02'], ['l1', '2026-11-03'], ['l2', '2026-11-09'], ['l3', '2026-11-20'], ['l4', '2026-11-21']]) {
++    lesson.run(user.id, subject.id, ext, date, `Aula ${date}`);
++  }
++  const assignment = t.db.prepare(
++    `insert into assignments (user_id, subject_id, external_id, title, due_date, status, grade, weight, updated_at)
++     values (?, ?, ?, ?, ?, ?, ?, ?, 'x')`,
++  );
++  assignment.run(user.id, subject.id, 'a1', 'Prova 1', '2026-10-01', 'corrigido', 5, 1);
++  assignment.run(user.id, subject.id, 'a2', 'Lista entregue', '2026-11-01', 'entregue', null, 1);
++  assignment.run(user.id, subject.id, 'a3', 'Projeto', '2026-11-12', 'pendente', null, 2);
++  return { agent, user, subject };
++}
++
++describe('loadStudentSituation', () => {
++  it('lê só o próprio aluno, com a projeção, as aulas da janela e o horário de cada aula', async () => {
++    const t = makeApp();
++    const a = await student(t);
++    const b = await student(t);
++    t.db.prepare("insert into topics (subject_id, title, position) values (?, 'SEGREDO DO OUTRO', 0)").run(b.subject.id);
++
++    const s = loadStudentSituation(t.db, a.user.id, TODAY);
++    expect(JSON.stringify(s)).not.toContain('SEGREDO');
++    expect(s.subjects.map((x) => x.id)).toEqual([a.subject.id]);
++    // Janela das aulas: de hoje − 3 a hoje + 14.
++    expect(s.lessons.map((l) => l.date)).toEqual(['2026-11-03', '2026-11-09', '2026-11-20']);
++    expect(s.lessons[1]).toEqual({ subjectId: a.subject.id, date: '2026-11-09', start: '19:00', end: '20:30', topic: 'Aula 2026-11-09', room: 'Lab 2' });
++    // "Sem nota" (entregue esperando correção) entra na projeção como restante...
++    expect(s.subjects[0]!.projection).toMatchObject({ gradedCount: 1, remainingCount: 2 });
++    // ...mas não é trabalho a fazer.
++    expect(s.assignments.filter(isToDo).map((x) => x.title)).toEqual(['Projeto']);
++  });
++
++  it('a data de conclusão de um tópico é a de São Paulo, não a de UTC', async () => {
++    const t = makeApp();
++    const { agent, user, subject } = await student(t);
++    const topic = (await agent.post(`/api/subjects/${subject.id}/topics`).send({ title: 'Normalização' })).body;
++    // Concluído às 22:30 de 05/11 em São Paulo (já 06/11 em UTC).
++    t.db.prepare("update topics set status = 'concluido', done_at = '2026-11-06T01:30:00.000Z' where id = ?").run(topic.id);
++    const s = loadStudentSituation(t.db, user.id, TODAY);
++    expect(s.subjects[0]!.topics[0]).toMatchObject({ status: 'concluido', doneDate: '2026-11-05' });
++  });
++
++  it('custa sempre 7 consultas, qualquer que seja o volume de dados', async () => {
++    const t = makeApp();
++    const { user, subject } = await student(t);
++    const count = () => {
++      let n = 0;
++      const prepare = t.db.prepare.bind(t.db);
++      t.db.prepare = ((sql: string) => (n++, prepare(sql))) as typeof t.db.prepare;
++      loadStudentSituation(t.db, user.id, TODAY);
++      t.db.prepare = prepare;
++      return n;
++    };
++    expect(count()).toBe(7);
++    for (let i = 0; i < 200; i++) {
++      t.db.prepare('insert into topics (subject_id, title, position) values (?, ?, ?)').run(subject.id, `T${i}`, i + 1);
++      t.db.prepare("insert into assignments (user_id, subject_id, external_id, title, due_date, status, updated_at) values (?, ?, ?, 'x', '2026-11-20', 'pendente', 'x')").run(user.id, subject.id, `x${i}`);
++      t.db.prepare("insert into study_sessions (user_id, subject_id, started_at, day, minutes) values (?, ?, 'x', '2026-11-05', 30)").run(user.id, subject.id);
++    }
++    expect(count()).toBe(7);
++  });
++});
++
++// ---------------------------------------------------------------------------
++// Regras (puras)
++// ---------------------------------------------------------------------------
++
++describe('regras da Situação do aluno', () => {
++  it('acionável = a fazer e vencido há no máximo 7 dias (o mesmo limite dos lembretes do front)', () => {
++    expect(OVERDUE_WINDOW_DAYS).toBe(7);
++    const a = (dueDate: string, status: 'pendente' | 'entregue' = 'pendente') => ({ dueDate, status });
++    expect(isActionable(a('2026-10-30'), TODAY)).toBe(true); // venceu há 7 dias
++    expect(isActionable(a('2026-10-29'), TODAY)).toBe(false); // venceu há 8 dias: esquecido no LEX
++    expect(isActionable(a('2026-12-20'), TODAY)).toBe(true);
++    expect(isActionable(a('2026-11-07', 'entregue'), TODAY)).toBe(false);
++  });
++
++  it('"hoje": a data do cliente vence; sem ela, a data de São Paulo (nunca a de UTC)', () => {
++    const sundayNightSp = new Date('2026-11-09T01:30:00.000Z');
++    expect(studentToday('2026-11-09', sundayNightSp)).toBe('2026-11-09');
++    expect(studentToday(undefined, sundayNightSp)).toBe('2026-11-08');
++  });
++});
++
++// ---------------------------------------------------------------------------
++// Recorte do Tutor (puro: situação escrita à mão, sem banco)
++// ---------------------------------------------------------------------------
++
++const subject = (id: number, name: string, topics: SituationSubject['topics'], grades: Parameters<typeof computeProjection>[2] = []): SituationSubject => ({
++  id,
++  name,
++  color: '#2563EB',
++  projection: computeProjection(id, 7, grades),
++  topics,
++  materialFolders: [],
++  recentMinutes: 0,
++});
++const topic = (id: number, title: string, status: 'pendente' | 'estudando' | 'concluido' = 'pendente', dueDate: string | null = null) => ({
++  id,
++  title,
++  status,
++  dueDate,
++  doneDate: null,
++});
++
++function situation(): StudentSituation {
++  return {
++    today: TODAY,
++    weeklyGoalMinutes: 600,
++    subjects: [
++      subject(1, 'Banco de Dados', [topic(11, 'BD 1', 'concluido'), topic(12, 'BD 2'), topic(13, 'BD 3')], [
++        { id: 101, title: 'Prova 1', dueDate: '2026-10-01', status: 'corrigido', grade: 5, weight: 1 },
++        { id: 102, title: 'Projeto', dueDate: '2026-11-12', status: 'pendente', grade: null, weight: 1 },
++      ]),
++      subject(2, 'Redes', [topic(21, 'Redes 1'), topic(22, 'Redes 2', 'estudando', '2026-11-10')]),
++    ],
++    assignments: [
++      { id: 100, subjectId: 2, title: 'Lista esquecida', dueDate: '2026-09-01', status: 'pendente', grade: null, share: 0 },
++      { id: 101, subjectId: 1, title: 'Prova 1', dueDate: '2026-10-01', status: 'corrigido', grade: 5, share: 50 },
++      { id: 102, subjectId: 1, title: 'Projeto', dueDate: '2026-11-12', status: 'pendente', grade: null, share: 50 },
++    ],
++    lessons: [],
++  };
++}
++
++describe('studyDataFrom (o que o Tutor vê)', () => {
++  it('visão geral: prazo primeiro, depois a ordem do plano alternando disciplinas; sem trabalhos esquecidos', () => {
++    const d = studyDataFrom(situation(), null);
++    expect(d.topics.map((x) => [x.subject, x.title])).toEqual([
++      ['Redes', 'Redes 2'],
++      ['Redes', 'Redes 1'],
++      ['Banco de Dados', 'BD 2'],
++      ['Banco de Dados', 'BD 3'],
++    ]);
++    expect(d.openTopicsBySubject).toEqual([{ name: 'Banco de Dados', open: 2 }, { name: 'Redes', open: 2 }]);
++    expect(d.assignments.map((a) => a.title)).toEqual(actionableAssignments(situation()).map((a) => a.title));
++    expect(d.assignments.map((a) => a.title)).toEqual(['Projeto']);
++    expect(d.grades).toBeUndefined();
++  });
++
++  it('uma disciplina: o Tutor passa a ver a Projeção de notas, sem consulta nova', () => {
++    const d = studyDataFrom(situation(), 1);
++    expect(d.subject).toEqual({ name: 'Banco de Dados', topicTotal: 3, topicDone: 1 });
++    expect(d.grades).toMatchObject({ status: 'possible', average: 5, needed: 9 });
++    expect(renderStudyContext(d)).toContain('Notas: média atual 5 (1 trabalho(s) com nota); para fechar com 7, precisa de média 9 nos 1 trabalho(s) sem nota.');
++  });
++
++  it('disciplina fora da situação (de outro aluno) não devolve nada', () => {
++    expect(studyDataFrom(situation(), 999)).toEqual({ today: TODAY, subject: null, topics: [], lessons: [], assignments: [], openTopicsBySubject: [] });
++  });
++});
++
++// ---------------------------------------------------------------------------
++// Turno do chat: uma leitura por turno
++// ---------------------------------------------------------------------------
++
++class Recorder implements LlmClient {
++  readonly mode = 'demo' as const;
++  requests: LlmRequest[] = [];
++  async *stream(req: LlmRequest) {
++    this.requests.push(req);
++    yield 'ok';
++  }
++}
++
++const answers: StudyAnswersInput = {
++  weeklyHours: 8, days: [1, 2, 3, 4, 5], period: 'noite', focus: 'medio', strategies: ['reler'], examPrep: 'vespera',
++  assignmentStart: 'perto_do_prazo', selfCheck: 'familiar', hardSubjects: [], anxiety: 'nervoso', distraction: 'celular',
++  practice: 'questoes', goal: 'passar',
++};
++
++describe('turno do Tutor com diagnóstico', () => {
++  it('lê os trabalhos do banco uma vez só (contexto e plano de hoje usam a mesma Situação)', async () => {
++    const llm = new Recorder();
++    const t = makeApp({ llm });
++    const { agent, subject } = await student(t);
++    expect((await agent.put('/api/study-profile').send(answers)).status).toBe(200);
++    const thread = (await agent.post('/api/chats').send({ subjectId: subject.id })).body;
++
++    const sqls: string[] = [];
++    const prepare = t.db.prepare.bind(t.db);
++    t.db.prepare = ((sql: string) => (sqls.push(sql), prepare(sql))) as typeof t.db.prepare;
++    await agent.post(`/api/chats/${thread.id}/messages`).send({ content: 'oi', today: TODAY }).buffer(true).parse(sseParser);
++    t.db.prepare = prepare;
++
++    expect(sqls.filter((q) => /from assignments/.test(q))).toHaveLength(1);
++    const system = llm.requests.at(-1)!.system;
++    expect(system).toContain('Plano de hoje:');
++    expect(system).toContain('Notas: média atual 5');
++  });
++});

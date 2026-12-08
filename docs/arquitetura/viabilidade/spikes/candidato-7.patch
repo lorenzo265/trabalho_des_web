@@ -1,0 +1,263 @@
+diff --git a/.gitignore b/.gitignore
+index d67cd81..32e86a7 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -38,6 +38,7 @@ data/
+ *.db
+ *.db-shm
+ *.db-wal
++*.db.antes-da-v*
+ .env
+ .env.*
+ !.env.example
+diff --git a/apps/api/src/db/db.ts b/apps/api/src/db/db.ts
+index ac62102..b832198 100644
+--- a/apps/api/src/db/db.ts
++++ b/apps/api/src/db/db.ts
+@@ -1,24 +1,53 @@
+ import Database from 'better-sqlite3';
+-import { accessSync, constants, mkdirSync, readFileSync } from 'node:fs';
++import { accessSync, constants, existsSync, mkdirSync, readFileSync } from 'node:fs';
+ import { dirname, resolve } from 'node:path';
+ 
+ export type Db = Database.Database;
+ 
+-/** Migrações em ordem: a posição (1, 2, …) é o `user_version` depois de aplicada. */
+-const MIGRATIONS = ['schema.sql', '002-change-events.sql', '003-grades.sql', '004-lex-sessions.sql', '005-google.sql', '006-materials.sql', '007-study-profile.sql'];
++/**
++ * Migrações em ordem: a posição (1, 2, …) é o `user_version` depois de aplicada. Só se ACRESCENTA no fim, o número do
++ * arquivo é a posição, e arquivo que já chegou na main não muda de nome, conteúdo nem lugar (test/migrations.test.ts confere
++ * o que dá para conferir sem o histórico).
++ */
++export const MIGRATIONS: readonly string[] = ['schema.sql', '002-change-events.sql', '003-grades.sql', '004-lex-sessions.sql', '005-google.sql', '006-materials.sql', '007-study-profile.sql'];
+ 
+-/** Aplica as migrações pendentes. Idempotente. */
+-export function migrate(db: Db): void {
++/**
++ * Aplica as migrações pendentes, cada uma na sua transação. Idempotente.
++ * As chaves estrangeiras ficam DESLIGADAS durante a migração: mudar um CHECK no SQLite exige refazer a tabela, e o
++ * `drop table` da tabela velha apagaria em cascata as linhas filhas. No fim de cada migração, `foreign_key_check` tem de
++ * voltar vazio, ou ela é desfeita. `files` existe para os testes (caminho relativo = esta pasta).
++ */
++export function migrate(db: Db, files: readonly string[] = MIGRATIONS): void {
+   const current = db.pragma('user_version', { simple: true }) as number;
+-  for (let v = current; v < MIGRATIONS.length; v++) {
+-    const sql = readFileSync(new URL(MIGRATIONS[v]!, import.meta.url), 'utf8');
+-    db.transaction(() => {
+-      db.exec(sql);
+-      db.pragma(`user_version = ${v + 1}`);
+-    })();
++  if (current >= files.length) return;
++  const foreignKeys = db.pragma('foreign_keys', { simple: true }) as number;
++  db.pragma('foreign_keys = OFF'); // dentro de uma transação este pragma não faz nada: tem de vir antes
++  try {
++    for (let v = current; v < files.length; v++) {
++      const sql = readFileSync(new URL(files[v]!, import.meta.url), 'utf8');
++      db.transaction(() => {
++        db.exec(sql);
++        const broken = db.pragma('foreign_key_check') as unknown[];
++        if (broken.length) throw new Error(`A migração ${files[v]} deixou ${broken.length} referência(s) quebrada(s); nada foi gravado.`);
++        db.pragma(`user_version = ${v + 1}`);
++      })();
++    }
++  } finally {
++    db.pragma(`foreign_keys = ${foreignKeys ? 'ON' : 'OFF'}`);
+   }
+ }
+ 
++/**
++ * Antes de migrar um banco em arquivo que já tem dados, grava uma cópia ao lado: `<arquivo>.antes-da-v<N>` (N = primeira
++ * migração pendente). Se a cópia já existe (o app caiu na migração e subiu de novo), fica a primeira, a de antes de tudo.
++ */
++function backupBeforeMigrating(db: Db, path: string): void {
++  const current = db.pragma('user_version', { simple: true }) as number;
++  if (current === 0 || current >= MIGRATIONS.length) return;
++  const copy = `${path}.antes-da-v${current + 1}`;
++  if (!existsSync(copy)) db.prepare('vacuum into ?').run(copy);
++}
++
+ /** Abre (criando a pasta, se preciso) e migra o banco. `:memory:` serve para testes. */
+ export function openDb(path: string): Db {
+   const inMemory = path === ':memory:';
+@@ -38,7 +67,10 @@ export function openDb(path: string): Db {
+   const db = new Database(path);
+   db.pragma('foreign_keys = ON');
+   db.pragma('busy_timeout = 5000');
+-  if (!inMemory) db.pragma('journal_mode = WAL');
++  if (!inMemory) {
++    db.pragma('journal_mode = WAL');
++    backupBeforeMigrating(db, path);
++  }
+   migrate(db);
+   return db;
+ }
+diff --git a/apps/api/test/db.test.ts b/apps/api/test/db.test.ts
+index c137d6e..8d8f487 100644
+--- a/apps/api/test/db.test.ts
++++ b/apps/api/test/db.test.ts
+@@ -2,7 +2,7 @@ import { chmodSync, mkdtempSync, rmSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+ import { describe, expect, it } from 'vitest';
+-import { openDb } from '../src/db/db';
++import { MIGRATIONS, openDb } from '../src/db/db';
+ 
+ describe('abrir o banco', () => {
+   // Como root o sistema ignora a permissão da pasta; a CI roda como usuário comum e cobre este caso.
+@@ -21,7 +21,7 @@ describe('abrir o banco', () => {
+     const dir = mkdtempSync(join(tmpdir(), 'edumind-db-'));
+     try {
+       const db = openDb(join(dir, 'sub', 'edumind.db'));
+-      expect(db.pragma('user_version', { simple: true })).toBe(7);
++      expect(db.pragma('user_version', { simple: true })).toBe(MIGRATIONS.length);
+       db.close();
+     } finally {
+       rmSync(dir, { recursive: true, force: true });
+diff --git a/apps/api/test/grades.test.ts b/apps/api/test/grades.test.ts
+index e995da1..34c5f11 100644
+--- a/apps/api/test/grades.test.ts
++++ b/apps/api/test/grades.test.ts
+@@ -226,7 +226,7 @@ describe('PATCH /subjects/:id (meta)', () => {
+ 
+ describe('migração 003 em banco já existente', () => {
+   it('adiciona as colunas com os padrões sem perder dados', async () => {
+-    const { openDb, migrate } = await import('../src/db/db');
++    const { openDb, migrate, MIGRATIONS } = await import('../src/db/db');
+     const Database = (await import('better-sqlite3')).default;
+     const { readFileSync } = await import('node:fs');
+     const db = new Database(':memory:');
+@@ -238,7 +238,7 @@ describe('migração 003 em banco já existente', () => {
+       insert into subjects (user_id, name, color, created_at) values (1, 'Velha', '#2563EB', '2026-01-01T00:00:00Z');
+       insert into assignments (user_id, subject_id, external_id, title, due_date, updated_at) values (1, 1, 'e1', 'Antigo', '2026-02-02', 'x');`);
+     migrate(db);
+-    expect(db.pragma('user_version', { simple: true })).toBe(7); // 003 + 004 (sessões do LEX) + 005 (Google) + 006 (materiais) + 007 (diagnóstico)
++    expect(db.pragma('user_version', { simple: true })).toBe(MIGRATIONS.length); // todas as seguintes também
+     expect(db.prepare('select target_average t from subjects').get()).toEqual({ t: 7 });
+     expect(db.prepare('select weight w, title from assignments').get()).toEqual({ w: 1, title: 'Antigo' });
+     expect(() => db.exec("update assignments set weight = 0")).toThrow(); // check constraint
+diff --git a/apps/api/test/migrations.test.ts b/apps/api/test/migrations.test.ts
+new file mode 100644
+index 0000000..55f41d2
+--- /dev/null
++++ b/apps/api/test/migrations.test.ts
+@@ -0,0 +1,104 @@
++import Database from 'better-sqlite3';
++import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import { fileURLToPath, pathToFileURL } from 'node:url';
++import { afterEach, describe, expect, it } from 'vitest';
++import { MIGRATIONS, migrate, openDb, type Db } from '../src/db/db';
++
++const dbDir = fileURLToPath(new URL('../src/db/', import.meta.url));
++const version = (db: Db) => db.pragma('user_version', { simple: true }) as number;
++const count = (db: Db, table: string) => (db.prepare(`select count(*) n from ${table}`).get() as { n: number }).n;
++
++let tmp: string | null = null;
++const tmpDir = () => (tmp ??= mkdtempSync(join(tmpdir(), 'edumind-mig-')));
++/** Escreve uma migração extra numa pasta temporária e devolve o caminho que `migrate` aceita. */
++const extra = (name: string, sql: string) => {
++  const file = join(tmpDir(), name);
++  writeFileSync(file, sql);
++  return pathToFileURL(file).href;
++};
++afterEach(() => {
++  if (tmp) rmSync(tmp, { recursive: true, force: true });
++  tmp = null;
++});
++
++describe('lista de migrações (protege contra merge de duas branches com migração nova)', () => {
++  it('cada .sql da pasta está na lista uma vez, e cada item da lista existe', () => {
++    const files = readdirSync(dbDir).filter((f) => f.endsWith('.sql')).sort();
++    expect(new Set(MIGRATIONS).size).toBe(MIGRATIONS.length);
++    expect([...MIGRATIONS].sort()).toEqual(files);
++  });
++
++  it('o número no nome do arquivo é a posição na lista (dois 008 ou ordem trocada falham aqui)', () => {
++    expect(MIGRATIONS[0]).toBe('schema.sql');
++    MIGRATIONS.slice(1).forEach((file, i) => {
++      expect(file, `posição ${i + 2}`).toMatch(new RegExp(`^${String(i + 2).padStart(3, '0')}-[a-z0-9-]+\\.sql$`));
++    });
++  });
++
++  it('banco novo termina na última versão, e migrar de novo não faz nada', () => {
++    const db = openDb(':memory:');
++    expect(version(db)).toBe(MIGRATIONS.length);
++    migrate(db);
++    expect(version(db)).toBe(MIGRATIONS.length);
++  });
++});
++
++describe('migrar sem perder dados', () => {
++  const withData = () => {
++    const db = openDb(':memory:');
++    db.exec(`insert into users (email, name, password_hash, created_at) values ('a@b.c', 'A', 'x', '2026-01-01');
++      insert into subjects (user_id, name, color, created_at) values (1, 'Física', '#2563EB', '2026-01-01');
++      insert into topics (subject_id, title) values (1, 'Cinemática');
++      insert into assignments (user_id, subject_id, external_id, title, due_date, updated_at) values (1, 1, 'e1', 'Lista 1', '2026-12-10', 'x');`);
++    return db;
++  };
++
++  it('refazer uma tabela (único jeito de mudar um CHECK no SQLite) não apaga as linhas filhas em cascata', () => {
++    const db = withData();
++    const rebuild = extra(
++      'rebuild-subjects.sql',
++      `create table subjects_new (
++         id integer primary key autoincrement, user_id integer not null references users(id) on delete cascade,
++         name text not null collate nocase, professor text, room text, color text not null,
++         source text not null default 'manual' check (source in ('manual','scraper','lex')),
++         external_id text, created_at text not null, target_average real not null default 7, unique (user_id, name));
++       insert into subjects_new select id, user_id, name, professor, room, color, source, external_id, created_at, target_average from subjects;
++       drop table subjects;
++       alter table subjects_new rename to subjects;`,
++    );
++    migrate(db, [...MIGRATIONS, rebuild]);
++    expect(version(db)).toBe(MIGRATIONS.length + 1);
++    expect([count(db, 'subjects'), count(db, 'topics'), count(db, 'assignments')]).toEqual([1, 1, 1]);
++    expect(db.pragma('foreign_keys', { simple: true })).toBe(1); // volta a ligar
++  });
++
++  it('migração que deixa referência quebrada é desfeita inteira e o banco fica na versão anterior', () => {
++    const db = withData();
++    const bad = extra('orphan.sql', `insert into topics (subject_id, title) values (999, 'órfão');`);
++    expect(() => migrate(db, [...MIGRATIONS, bad])).toThrow(/orphan\.sql deixou 1 referência/);
++    expect(version(db)).toBe(MIGRATIONS.length);
++    expect(count(db, 'topics')).toBe(1);
++    expect(db.pragma('foreign_keys', { simple: true })).toBe(1);
++  });
++
++  it('banco em arquivo com migração pendente ganha uma cópia antes; banco novo ou em dia, não', () => {
++    const path = join(tmpDir(), 'edumind.db');
++    const old = new Database(path);
++    migrate(old, MIGRATIONS.slice(0, -1)); // produção uma versão atrás
++    old.prepare("insert into users (email, name, password_hash, created_at) values ('a@b.c', 'A', 'x', '2026-01-01')").run();
++    old.close();
++
++    openDb(path).close();
++    const copy = `${path}.antes-da-v${MIGRATIONS.length}`;
++    expect(existsSync(copy)).toBe(true);
++    const saved = new Database(copy, { readonly: true });
++    expect([version(saved), count(saved, 'users')]).toEqual([MIGRATIONS.length - 1, 1]);
++    saved.close();
++
++    openDb(path).close(); // em dia: nenhuma cópia nova
++    openDb(join(tmpDir(), 'novo.db')).close(); // banco novo: nada a guardar
++    expect(readdirSync(tmpDir()).filter((f) => f.includes('.antes-da-v'))).toEqual([`edumind.db.antes-da-v${MIGRATIONS.length}`]);
++  });
++});
+diff --git a/docs/deploy.md b/docs/deploy.md
+index d2c49ea..1ee649e 100644
+--- a/docs/deploy.md
++++ b/docs/deploy.md
+@@ -164,6 +164,11 @@ docker compose cp app:/data/backup.db ./backup-$(date +%F).db
+ 
+ Guarde também a `LEX_SESSION_KEY` (sem ela as sessões gravadas não são lidas; os alunos só precisam reconectar).
+ 
++**Cópia automática antes de migrar.** Quando um deploy traz migração nova, a API grava `/data/edumind.db.antes-da-vN` (N = primeira
++migração nova) antes de mexer no banco. Para voltar: pare o app, troque `edumind.db` por essa cópia, apague `edumind.db-wal` e
++`edumind.db-shm` e suba a versão anterior do app. O que foi gravado depois da migração se perde. Apague as cópias antigas quando
++o volume encher.
++
+ ## Antes de abrir para os alunos
+ 
+ - **Cadastro aberto:** qualquer pessoa com o endereço pode criar conta, e o tutor de IA gasta a sua chave do OpenRouter. Se o

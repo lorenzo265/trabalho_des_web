@@ -1,5 +1,8 @@
-import type { LlmClient, LlmRequest } from './llm';
+import type { LlmClient, LlmItem, ProposalRequest, TutorRequest } from './llm';
+import { sourceLabel } from './materials-context';
+import { addDays, dayMonth, isRealDate, weekdayName, weekdayOf } from '../../lib/dates';
 import { levelLabel } from './prompt';
+import { summarizeStudy } from './study-context';
 
 const sleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve) => {
@@ -20,19 +23,22 @@ const TOM = {
 } as const;
 
 /** Mostra que o tutor enxerga a situação de estudos do aluno (mesmo sem IA real). */
-function demoStudyLine(req: LlmRequest): string[] {
-  const s = req.context.study;
-  if (!s) return [];
+function demoStudyLine(req: TutorRequest): string[] {
+  const s = summarizeStudy(req.study);
   const parts: string[] = [];
   if (s.openTopics > 0) parts.push(`você tem **${s.openTopics}** tópico(s) em aberto`);
   if (s.nextDue) parts.push(`o próximo prazo é **${excerpt(s.nextDue.title, 60)}** (${s.nextDue.dueDate})`);
-  return parts.length ? [`📚 Pelo que vejo no seu painel: ${parts.join(' e ')}.`, ''] : [];
+  const lines = parts.length ? [`📚 Pelo que vejo no seu painel: ${parts.join(' e ')}.`, ''] : [];
+  if (s.planToday?.length) {
+    lines.push(`🗓️ No seu plano de hoje: ${s.planToday.map((i) => `**${excerpt(i.title, 60)}** (${i.minutes} min)`).join(', ')}.`, '');
+  }
+  return lines;
 }
 
 /** Mostra os trechos dos materiais do aluno que a busca encontrou. */
-function demoMaterialsLines(req: LlmRequest): string[] {
-  const m = req.context.materials;
-  if (!m?.length) return [];
+function demoMaterialsLines(req: TutorRequest): string[] {
+  const m = req.materials.slice(0, 2).map((h) => ({ source: sourceLabel(h), excerpt: h.text }));
+  if (!m.length) return [];
   return [
     '📎 **Nos seus materiais** encontrei:',
     '',
@@ -41,13 +47,13 @@ function demoMaterialsLines(req: LlmRequest): string[] {
 }
 
 /** Resposta didática determinística, claramente identificada como demonstração. */
-export function demoAnswer(req: LlmRequest): string {
+export function demoAnswer(req: TutorRequest): string {
   const question = excerpt(req.history.filter((t) => t.role === 'user').at(-1)?.content ?? '');
-  const tema = req.context.subjectName ?? 'o assunto';
+  const tema = req.subjectName ?? 'o assunto';
   return [
-    '> 🧪 **Modo demonstração** — esta resposta é simulada, não vem de uma IA. Configure `OPENROUTER_API_KEY` para conversar com o Professor Tutor de verdade.',
+    '> 🧪 **Modo demonstração** — esta resposta é simulada, não vem de uma IA. Configure `TUTOR_ANTHROPIC_API_KEY` (ou `OPENROUTER_API_KEY`) para conversar com o Professor Tutor de verdade.',
     '',
-    `Olá, ${req.context.firstName}! Vamos pensar juntos sobre **${tema}** (${levelLabel(req.context.level)}). ${TOM[req.context.level]}`,
+    `Olá, ${req.student.firstName}! Vamos pensar juntos sobre **${tema}** (${levelLabel(req.student.level)}). ${TOM[req.student.level]}`,
     '',
     ...demoStudyLine(req),
     ...demoMaterialsLines(req),
@@ -61,17 +67,98 @@ export function demoAnswer(req: LlmRequest): string {
   ].join('\n');
 }
 
+// ---------------------------------------------------------------------------
+// Propostas de demonstração (sem chave): frases fixas que o demo reconhece, para testar o fluxo sem pagar IA.
+//   "terminei <tópico>" / "concluí <tópico>" (um tópico em aberto do aluno) → marcar o tópico como concluído
+//   "tenho prova de <disciplina> <dia>" (sexta, quarta-feira… ou 30/10)      → ajuste do plano: prova
+// ---------------------------------------------------------------------------
+
+/** Minúsculas e sem acentos, para comparar o que o aluno digitou com os nomes dos dados dele. */
+const plain = (s: string): string => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+const DONE_RE = /\b(?:terminei|conclui|concluimos|finalizei|acabei(?: de estudar)?)\s+(.+)$/;
+const EXAM_RE = /\btenho (?:uma )?prova (?:de |do |da |em )?(.+)$/;
+const WEEKDAYS = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
+const DATE_TOKEN = new RegExp(`\\b(?:(${WEEKDAYS.join('|')})(?:-feira)?|(\\d{1,2})/(\\d{1,2}))\\b`);
+
+const lastQuestion = (req: TutorRequest): string => req.history.filter((t) => t.role === 'user').at(-1)?.content ?? '';
+
+function topicDoneProposal(req: TutorRequest, text: string): ProposalRequest | null {
+  const said = DONE_RE.exec(text)?.[1]?.replace(/[.!?]+$/, '').replace(/^(?:o |a |os |as )?(?:topico |tema |assunto )?(?:de |do |da )?/, '').trim();
+  if (!said || said.length < 3) return null;
+  const hits = (req.refs?.topics ?? [])
+    .map((t) => ({ t, name: plain(t.title) }))
+    .filter((x) => said.includes(x.name) || (said.length >= 4 && x.name.includes(said)))
+    .sort((a, b) => b.name.length - a.name.length);
+  const topic = hits[0]?.t;
+  if (!topic) return null;
+  return {
+    kind: 'study_actions',
+    input: {
+      summary: `Marcar o tópico "${excerpt(topic.title, 80)}" como concluído.`,
+      actions: [{ type: 'topic.update', topicId: topic.id, status: 'concluido' }],
+    },
+  };
+}
+
+function examProposal(req: TutorRequest, text: string): ProposalRequest | null {
+  const rest = EXAM_RE.exec(text)?.[1];
+  const today = req.refs?.today ?? req.study.today;
+  const token = rest ? DATE_TOKEN.exec(rest) : null;
+  if (!rest || !token) return null;
+  let date: string | null = null;
+  if (token[1]) {
+    // "na sexta": a próxima sexta depois de hoje (de 1 a 7 dias).
+    const ahead = (WEEKDAYS.indexOf(token[1]) - weekdayOf(today) + 7) % 7 || 7;
+    date = addDays(today, ahead);
+  } else {
+    const [day, month] = [Number(token[2]), Number(token[3])];
+    const year = Number(today.slice(0, 4));
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const thisYear = `${year}-${pad(month)}-${pad(day)}`;
+    const candidate = isRealDate(thisYear) && thisYear >= today ? thisYear : `${year + 1}-${pad(month)}-${pad(day)}`;
+    date = isRealDate(candidate) ? candidate : null;
+  }
+  if (!date) return null;
+  const said = rest.slice(0, token.index).trim().replace(/\s+(?:na|no|em|dia|para|a|de)$/, '');
+  if (said.length < 3) return null;
+  const subject = (req.refs?.subjects ?? [])
+    .map((s) => ({ s, name: plain(s.name) }))
+    .filter((x) => said.includes(x.name) || x.name.includes(said))
+    .sort((a, b) => b.name.length - a.name.length)[0]?.s;
+  if (!subject) return null;
+  const title = `Prova de ${subject.name}`.slice(0, 80);
+  return {
+    kind: 'plan_adjustment',
+    input: {
+      summary: `Avisar o plano da prova de ${excerpt(subject.name, 60)} em ${weekdayName(date).split('-')[0]}, ${dayMonth(date)}.`,
+      adjustment: { kind: 'prova', subjectId: subject.id, date, title },
+    },
+  };
+}
+
+/** A proposta que a frase do aluno pede, ou `null` (e aí o demo responde como sempre). */
+export function demoProposal(req: TutorRequest): ProposalRequest | null {
+  const text = plain(lastQuestion(req));
+  return topicDoneProposal(req, text) ?? examProposal(req, text);
+}
+
+const DEMO_PROPOSAL_ANSWER = (req: TutorRequest): string =>
+  `> 🧪 **Modo demonstração** — esta resposta é simulada, não vem de uma IA.\n\nCerto, ${req.student.firstName}! Entendi a mudança que você quer.`;
+
 export class DemoLlm implements LlmClient {
   readonly mode = 'demo' as const;
   /** Atraso entre palavras (use 0 nos testes). */
   constructor(private readonly opts: { delayMs?: number } = {}) {}
 
-  async *stream(req: LlmRequest): AsyncGenerator<string> {
+  async *stream(req: TutorRequest, signal?: AbortSignal): AsyncGenerator<LlmItem> {
+    const proposal = demoProposal(req);
     // Palavras com o espaço/quebra de linha que vem depois, para preservar o Markdown.
-    for (const piece of demoAnswer(req).match(/\S+\s*/g) ?? []) {
-      if (req.signal?.aborted) return;
+    for (const piece of (proposal ? DEMO_PROPOSAL_ANSWER(req) : demoAnswer(req)).match(/\S+\s*/g) ?? []) {
+      if (signal?.aborted) return;
       yield piece;
-      await sleep(this.opts.delayMs ?? 25, req.signal);
+      await sleep(this.opts.delayMs ?? 25, signal);
     }
+    if (proposal && !signal?.aborted) yield { proposal };
   }
 }

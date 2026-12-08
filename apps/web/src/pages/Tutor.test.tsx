@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { fakeMessage, fakeSubject, fakeThread, jsonError, renderWithProviders, sseResponse, stubApi } from '../test/utils';
+import { useGoals, useLessons, useStudyPlan, useWeekStats } from '../lib/queries';
+import { fakeGoal, fakeLesson, fakeMessage, fakePlan, fakeProposal, fakeSubject, fakeThread, fakeWeekStats, jsonError, renderWithProviders, sseResponse, stubApi } from '../test/utils';
 import { TutorPage } from './Tutor';
 
 const CONFIG = { appName: 'EduMind', aiMode: 'demo', googleEnabled: false, scraperSource: 'mock' };
@@ -18,9 +19,22 @@ describe('TutorPage — conversa nova', () => {
     stubApi(base());
     open();
     expect(await screen.findByText('Olá! Sou o seu Professor Tutor')).toBeInTheDocument();
-    expect(await screen.findByText(/Modo demonstração/)).toBeInTheDocument();
+    const banner = await screen.findByText(/Modo demonstração/);
+    expect(banner).toBeInTheDocument();
+    // o aviso cita as variáveis certas (a chave do Claude tem nome próprio) e, em demonstração, nada sai do servidor
+    expect(banner.closest('.demo-banner')).toHaveTextContent('TUTOR_ANTHROPIC_API_KEY');
+    expect(banner.closest('.demo-banner')).toHaveTextContent('OPENROUTER_API_KEY');
+    expect(banner.closest('.demo-banner')).not.toHaveTextContent(/(^|[^_])ANTHROPIC_API_KEY/);
+    expect(screen.queryByText('O que o Tutor envia ao serviço de IA')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Explique com um exemplo simples' }));
     expect(composer()).toHaveValue('Explique com um exemplo simples');
+  });
+
+  it('vindo do Plano de estudos (?q=), o pedido já aparece escrito para o aluno revisar e enviar', async () => {
+    stubApi(base());
+    open(`/tutor?subject=2&q=${encodeURIComponent('Me faça 3 perguntas sobre "TCP", uma de cada vez.')}`);
+    expect(composer()).toHaveValue('Me faça 3 perguntas sobre "TCP", uma de cada vez.');
+    await waitFor(() => expect(screen.getByLabelText('Disciplina da conversa')).toHaveValue('2'));
   });
 
   it('sem texto, o botão de enviar fica desabilitado', async () => {
@@ -126,6 +140,47 @@ describe('TutorPage — falhas e interrupção', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('recusa no meio da resposta: o texto parcial sai da tela e fica só o aviso (nada que pareça resposta completa)', async () => {
+    const api = stubApi(
+      failing([
+        { event: 'user', data: fakeMessage({ id: 40, threadId: 3, role: 'user', content: 'Oi' }) },
+        { event: 'token', data: { t: 'Começo da explicação que será descartada' } },
+        { event: 'error', data: { code: 'ai_refused', message: 'O Professor Tutor não pode ajudar com esse pedido.' } },
+      ]),
+    );
+    open('/tutor/3');
+    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'Oi{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('O Professor Tutor não pode ajudar com esse pedido.');
+    expect(screen.queryByText(/Começo da explicação/)).not.toBeInTheDocument();
+    // sem resposta em andamento: o campo volta a aceitar uma nova pergunta
+    expect(screen.getByRole('button', { name: 'Enviar pergunta' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Parar resposta' })).not.toBeInTheDocument();
+    expect(api.called('POST /api/chats/3/messages')).toHaveLength(1);
+  });
+
+  it('o texto parcial também não volta se o aluno tenta de novo e a resposta falha de novo', async () => {
+    stubApi(
+      failing([
+        { event: 'token', data: { t: 'Parte da resposta' } },
+        { event: 'error', data: { code: 'ai_truncated', message: 'A resposta ficou longa demais e foi cortada.' } },
+      ]),
+    );
+    open('/tutor/3');
+    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'Oi{Enter}');
+    await screen.findByRole('alert');
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('A resposta ficou longa demais e foi cortada.');
+    expect(screen.queryByText('Parte da resposta')).not.toBeInTheDocument();
+  });
+
+  it('conexão que acaba no meio da resposta, sem "done" nem "error", também vira aviso (não deixa texto pela metade)', async () => {
+    stubApi(failing([{ event: 'token', data: { t: 'Metade de uma resposta' } }]));
+    open('/tutor/3');
+    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'Oi{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('A resposta foi interrompida antes do fim.');
+    expect(screen.queryByText('Metade de uma resposta')).not.toBeInTheDocument();
+  });
+
   it('limite do servidor (429) antes de abrir o stream também vira mensagem amigável', async () => {
     stubApi(
       base({
@@ -152,6 +207,18 @@ describe('TutorPage — falhas e interrupção', () => {
     await userEvent.click(stop);
     expect(await screen.findByRole('button', { name: 'Enviar pergunta' }, { timeout: 2000 })).toBeInTheDocument();
     expect(api.called('POST /api/chats/3/messages')).toHaveLength(1);
+  });
+});
+
+describe('TutorPage — aviso do que vai ao serviço de IA', () => {
+  it.each(['anthropic', 'openrouter'])('com a IA real (%s) o aviso lista o que é enviado: notas e trechos dos materiais incluídos', async (aiMode) => {
+    stubApi(base({ 'GET /api/config': { ...CONFIG, aiMode } }));
+    open();
+    const summary = await screen.findByText('O que o Tutor envia ao serviço de IA');
+    expect(summary.closest('details')).toHaveTextContent(/seus trabalhos com as notas \(e a média/);
+    expect(summary.closest('details')).toHaveTextContent(/trechos dos materiais/);
+    expect(summary.closest('details')).toHaveTextContent(/e-mail, seu sobrenome e sua senha não são enviados/);
+    expect(screen.queryByText(/Modo demonstração/)).not.toBeInTheDocument();
   });
 });
 
@@ -219,5 +286,341 @@ describe('TutorPage — conversa existente e histórico', () => {
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir' }));
     await waitFor(() => expect(api.called('DELETE /api/chats/3')).toHaveLength(1));
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/tutor$/));
+  });
+});
+
+describe('TutorPage — o turno alterou dados do aluno (evento "changed")', () => {
+  /** O que o Início mostra (metas do dia, progresso da semana, aulas), montado junto com o Tutor. */
+  function InicioProbe() {
+    useGoals('2026-11-06');
+    useWeekStats('2026-11-02', '2026-11-06');
+    useLessons('2026-11-06', '2026-11-12');
+    return null;
+  }
+
+  it('changed ["goals"] recarrega as metas e o progresso da semana do Início, e não as aulas', async () => {
+    const api = stubApi(
+      base({
+        'GET /api/goals': { items: [fakeGoal()] },
+        'GET /api/stats/week': fakeWeekStats(),
+        'GET /api/lessons': { items: [fakeLesson()] },
+        'GET /api/chats/3/messages': { thread: fakeThread({ id: 3 }), items: [] },
+        'POST /api/chats/3/messages': () =>
+          sseResponse([
+            { event: 'token', data: { t: 'Criei a meta "Revisar joins" para hoje.' } },
+            { event: 'changed', data: { domains: ['goals'] } },
+            { event: 'done', data: fakeMessage({ id: 2, threadId: 3, role: 'assistant', content: 'Criei a meta "Revisar joins" para hoje.' }) },
+          ]),
+      }),
+    );
+    renderWithProviders(
+      <>
+        <TutorPage />
+        <InicioProbe />
+      </>,
+      { route: '/tutor/3', path: '/tutor/:threadId?' },
+    );
+    await waitFor(() => expect(api.called('GET /api/goals')).toHaveLength(1));
+    await waitFor(() => expect(api.called('GET /api/stats/week')).toHaveLength(1));
+
+    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'Cria uma meta de revisar joins hoje{Enter}');
+    await waitFor(() => expect(api.called('GET /api/goals')).toHaveLength(2));
+    await waitFor(() => expect(api.called('GET /api/stats/week')).toHaveLength(2));
+    expect(api.called('GET /api/lessons')).toHaveLength(1);
+  });
+});
+
+describe('TutorPage — streaming, interrupção e troca de conversa (rede de proteção para extrair o stream da página)', () => {
+  /** O `AbortSignal` que a página passou ao `fetch` do POST da pergunta. */
+  const postSignal = (api: ReturnType<typeof stubApi>, threadId: number) => {
+    const call = api.fn.mock.calls.find(([url, init]) => String(url) === `/api/chats/${threadId}/messages` && init?.method === 'POST');
+    return call?.[1]?.signal as AbortSignal | undefined;
+  };
+
+  it('"Parar" cancela a requisição do stream (o servidor grava a parte que já saiu)', async () => {
+    const api = stubApi(
+      base({
+        'GET /api/chats/3/messages': { thread: fakeThread({ id: 3 }), items: [] },
+        'POST /api/chats/3/messages': () => sseResponse([{ event: 'token', data: { t: 'Vou explicar…' } }], { hang: true }),
+      }),
+    );
+    open('/tutor/3');
+    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'Explique{Enter}');
+    await screen.findByText('Vou explicar…');
+    expect(postSignal(api, 3)?.aborted).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Parar resposta' }));
+    expect(postSignal(api, 3)?.aborted).toBe(true);
+  });
+
+  it('trocar de conversa no meio da resposta cancela o stream e não leva a resposta para a outra conversa', async () => {
+    const api = stubApi(
+      base({
+        'GET /api/chats': { items: [fakeThread({ id: 3, title: 'Normalização' }), fakeThread({ id: 4, title: 'Dúvida geral' })] },
+        'GET /api/chats/3/messages': { thread: fakeThread({ id: 3 }), items: [] },
+        'GET /api/chats/4/messages': { thread: fakeThread({ id: 4 }), items: [] },
+        'POST /api/chats/3/messages': () => sseResponse([{ event: 'token', data: { t: 'Vou explicar…' } }], { hang: true }),
+      }),
+    );
+    open('/tutor/3');
+    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'Explique{Enter}');
+    await screen.findByText('Vou explicar…');
+    const aside = within(screen.getByRole('complementary', { name: 'Histórico de conversas' }));
+    await userEvent.click(aside.getByRole('button', { name: /^Dúvida geral/ }));
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/tutor/4'));
+    expect(postSignal(api, 3)?.aborted).toBe(true);
+    expect(screen.queryByText('Vou explicar…')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enviar pergunta' })).toBeInTheDocument();
+  });
+
+  it('conversa nova: a resposta aparece em pedaços mesmo depois de navegar para /tutor/:id', async () => {
+    stubApi(
+      base({
+        'POST /api/chats': fakeThread({ id: 8, title: null }),
+        'GET /api/chats/8/messages': { thread: fakeThread({ id: 8 }), items: [] },
+        'POST /api/chats/8/messages': () => sseResponse([{ event: 'token', data: { t: 'Primeiro pedaço…' } }], { hang: true }),
+      }),
+    );
+    open('/tutor');
+    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'Oi{Enter}');
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/tutor/8'));
+    expect(await screen.findByText('Primeiro pedaço…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Parar resposta' })).toBeInTheDocument();
+  });
+
+  it('ao terminar, a conversa é recarregada do servidor e a resposta gravada continua na tela', async () => {
+    let sent = false;
+    const api = stubApi(
+      base({
+        'GET /api/chats/3/messages': () => ({
+          thread: fakeThread({ id: 3 }),
+          items: sent
+            ? [fakeMessage({ id: 20, threadId: 3, role: 'user', content: 'Explique' }), fakeMessage({ id: 21, threadId: 3, role: 'assistant', content: 'Resposta gravada.' })]
+            : [],
+        }),
+        'POST /api/chats/3/messages': () => {
+          sent = true;
+          return sseResponse([
+            { event: 'user', data: fakeMessage({ id: 20, threadId: 3, role: 'user', content: 'Explique' }) },
+            { event: 'token', data: { t: 'Resposta gravada.' } },
+            { event: 'done', data: fakeMessage({ id: 21, threadId: 3, role: 'assistant', content: 'Resposta gravada.' }) },
+          ]);
+        },
+      }),
+    );
+    open('/tutor/3');
+    await screen.findByText('Olá! Sou o seu Professor Tutor');
+    await userEvent.type(screen.getByLabelText('Sua dúvida'), 'Explique{Enter}');
+    await waitFor(() => expect(api.called('GET /api/chats/3/messages')).toHaveLength(2));
+    await screen.findByRole('button', { name: 'Enviar pergunta' }); // stream terminou
+    const chat = within(screen.getByRole('region', { name: 'Conversa com o Professor Tutor' }));
+    expect(chat.getAllByText('Resposta gravada.')).toHaveLength(1);
+    expect(chat.getAllByText('Explique')).toHaveLength(1);
+    expect(api.called('GET /api/chats').length).toBeGreaterThanOrEqual(2); // título novo no histórico
+  });
+});
+
+describe('TutorPage — propostas do Tutor (cartão de confirmação)', () => {
+  const messages = {
+    thread: fakeThread({ id: 3, subjectId: 1 }),
+    items: [
+      fakeMessage({ id: 1, role: 'user', content: 'terminei Normalização', createdAt: '2026-11-06T12:00:00.000Z' }),
+      fakeMessage({ id: 2, role: 'assistant', content: 'Certo! Preparei uma proposta.', createdAt: '2026-11-06T12:00:02.000Z' }),
+      fakeMessage({ id: 3, role: 'user', content: 'Obrigado', createdAt: '2026-11-06T12:05:00.000Z' }),
+    ],
+  };
+  const withProposals = (list: unknown[] | (() => unknown[]), extra: Record<string, unknown> = {}) =>
+    base({
+      'GET /api/chats/3/messages': messages,
+      'GET /api/chats/3/proposals': () => ({ items: typeof list === 'function' ? list() : list }),
+      ...extra,
+    });
+  const card = () => screen.getByRole('article', { name: /Normalização/ });
+
+  it('a proposta pendente aparece logo depois da resposta que a gerou, com as linhas do que muda, o prazo e os botões', async () => {
+    const api = stubApi(withProposals([fakeProposal()]));
+    open('/tutor/3');
+    const c = await screen.findByRole('article', { name: 'Marcar o tópico "Normalização" como concluído.' });
+    expect(api.called('GET /api/chats/3/proposals')[0]!.query).toMatch(/today=\d{4}-\d{2}-\d{2}/);
+    expect(within(c).getByRole('list', { name: 'O que vai mudar' })).toHaveTextContent('Marcar o tópico "Normalização" como concluído.');
+    expect(c).toHaveTextContent(/Nada muda até você confirmar\. Vale até .*, às \d{2}:\d{2}/);
+    expect(within(c).getByRole('button', { name: 'Confirmar' })).toBeEnabled();
+    expect(within(c).getByRole('button', { name: 'Agora não' })).toBeEnabled();
+    // ordem na conversa: pergunta, resposta do Tutor, cartão, mensagem seguinte do aluno
+    const order = [screen.getByText('terminei Normalização'), screen.getByText('Certo! Preparei uma proposta.'), c, screen.getByText('Obrigado')];
+    order.slice(1).forEach((el, i) => expect(order[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
+  });
+
+  it('a proposta de uma conversa nova chega pelo stream: o cartão aparece na hora, pendente, e ganha as linhas ao recarregar a lista', async () => {
+    let sent = false;
+    const api = stubApi(
+      base({
+        'GET /api/chats/3/messages': () => ({ thread: messages.thread, items: sent ? messages.items.slice(0, 2) : [] }),
+        'GET /api/chats/3/proposals': () => ({ items: sent ? [fakeProposal()] : [] }),
+        'POST /api/chats/3/messages': () => {
+          sent = true;
+          return sseResponse(
+            [
+              { event: 'user', data: messages.items[0] },
+              { event: 'token', data: { t: 'Certo! Preparei uma proposta.' } },
+              { event: 'proposal', data: { id: 7, kind: 'study_actions', summary: 'Marcar o tópico "Normalização" como concluído.', expiresAt: '2026-11-07T12:00:01.000Z' } },
+              { event: 'done', data: messages.items[1] },
+            ],
+            {},
+          );
+        },
+      }),
+    );
+    open('/tutor/3');
+    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'terminei Normalização{Enter}');
+    const c = await screen.findByRole('article', { name: /Normalização/ });
+    expect(within(c).getByRole('button', { name: 'Confirmar' })).toBeInTheDocument();
+    await waitFor(() => expect(within(c).getByRole('list', { name: 'O que vai mudar' })).toBeInTheDocument());
+    expect(api.called('GET /api/chats/3/proposals').length).toBeGreaterThan(1);
+    // um cartão só, mesmo com o stream e a lista trazendo a mesma proposta
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+  });
+
+  it('o cartão do stream aparece mesmo antes de a lista do servidor trazer a proposta (só com o resumo)', async () => {
+    stubApi(
+      base({
+        'GET /api/chats/3/messages': { thread: messages.thread, items: [] },
+        'GET /api/chats/3/proposals': { items: [] },
+        'POST /api/chats/3/messages': () =>
+          sseResponse([
+            { event: 'token', data: { t: 'Certo!' } },
+            { event: 'proposal', data: { id: 7, kind: 'plan_adjustment', summary: 'Avisar o plano da prova de Redes.', expiresAt: '2026-11-07T12:00:01.000Z' } },
+            { event: 'done', data: messages.items[1] },
+          ]),
+      }),
+    );
+    open('/tutor/3');
+    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'tenho prova de Redes sexta{Enter}');
+    const c = await screen.findByRole('article', { name: 'Avisar o plano da prova de Redes.' });
+    expect(within(c).getByRole('button', { name: 'Confirmar' })).toBeEnabled();
+    expect(within(c).queryByRole('list', { name: 'O que vai mudar' })).not.toBeInTheDocument();
+  });
+
+  it('confirmar chama a rota, recarrega o que lê os domínios alterados e mostra "Feito" com o link para a disciplina', async () => {
+    let status = 'pending';
+    const api = stubApi(
+      withProposals(() => [fakeProposal({ status, changed: status === 'applied' ? ['topics'] : [] })], {
+        'GET /api/study-plan': fakePlan(),
+        'POST /api/proposals/7/confirm': () => {
+          status = 'applied';
+          return { proposal: fakeProposal({ status: 'applied', changed: ['topics'] }), changed: ['topics'] };
+        },
+      }),
+    );
+    open('/tutor/3');
+    await userEvent.click(await within(await screen.findByRole('article')).findByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(api.called('POST /api/proposals/7/confirm')).toHaveLength(1));
+    expect(api.called('POST /api/proposals/7/confirm')[0]!.body).toEqual({ today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+
+    const c = card();
+    await waitFor(() => expect(within(c).getByText('Feito')).toBeInTheDocument());
+    expect(within(c).queryByRole('button', { name: 'Confirmar' })).not.toBeInTheDocument();
+    expect(within(c).getByRole('link', { name: 'Ver na disciplina' })).toHaveAttribute('href', '/disciplinas/1');
+    // 'topics' recarrega disciplinas (contagem de tópicos) e a lista de propostas; o foco vai para o resultado
+    await waitFor(() => expect(api.called('GET /api/subjects').length).toBeGreaterThan(1));
+    expect(api.called('GET /api/chats/3/proposals').length).toBeGreaterThan(1);
+    await waitFor(() => expect(within(c).getByRole('status')).toHaveFocus());
+  });
+
+  it('o ajuste do plano confirmado recarrega o Plano de estudos e leva até ele', async () => {
+    let status = 'pending';
+    const adjustment = () => fakeProposal({ id: 8, kind: 'plan_adjustment', summary: 'Avisar o plano da prova de Redes.', details: ['Ajuste do plano: Prova de Redes na sexta 13/11.'], status, changed: status === 'applied' ? ['plan_adjustments'] : [] });
+    const api = stubApi(
+      withProposals(() => [adjustment()], {
+        'GET /api/study-plan': fakePlan(),
+        'POST /api/proposals/8/confirm': () => {
+          status = 'applied';
+          return { proposal: adjustment(), changed: ['plan_adjustments'] };
+        },
+      }),
+    );
+    function PlanProbe() {
+      useStudyPlan('2026-11-06');
+      return null;
+    }
+    renderWithProviders(
+      <>
+        <TutorPage />
+        <PlanProbe />
+      </>,
+      { route: '/tutor/3', path: '/tutor/:threadId?' },
+    );
+    await waitFor(() => expect(api.called('GET /api/study-plan')).toHaveLength(1));
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(api.called('GET /api/study-plan')).toHaveLength(2));
+    expect(await screen.findByRole('link', { name: 'Ver no Plano de estudos' })).toHaveAttribute('href', '/plano');
+  });
+
+  it('enquanto a confirmação está a caminho, os dois botões ficam desabilitados', async () => {
+    let release: (v: unknown) => void = () => {};
+    stubApi(
+      withProposals([fakeProposal()], {
+        'POST /api/proposals/7/confirm': () => new Promise((r) => (release = r)),
+      }),
+    );
+    open('/tutor/3');
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Agora não' })).toBeDisabled();
+    release({ proposal: fakeProposal({ status: 'applied' }), changed: [] });
+  });
+
+  it('"Agora não" chama a rota de recusar e mostra que nada mudou', async () => {
+    let status = 'pending';
+    const api = stubApi(
+      withProposals(() => [fakeProposal({ status })], {
+        'POST /api/proposals/7/reject': () => {
+          status = 'rejected';
+          return { proposal: fakeProposal({ status }) };
+        },
+      }),
+    );
+    open('/tutor/3');
+    await userEvent.click(await screen.findByRole('button', { name: 'Agora não' }));
+    await waitFor(() => expect(api.called('POST /api/proposals/7/reject')).toHaveLength(1));
+    expect(await screen.findByText('Sem mudanças')).toBeInTheDocument();
+    expect(card()).toHaveTextContent('Você escolheu não fazer isso agora.');
+    expect(api.called('POST /api/proposals/7/confirm')).toHaveLength(0);
+  });
+
+  it('proposta expirada e proposta que falhou não têm botões; a que falhou mostra o motivo', async () => {
+    stubApi(
+      withProposals([
+        fakeProposal({ id: 7, status: 'expired', summary: 'Proposta velha de Normalização.' }),
+        fakeProposal({ id: 9, status: 'failed', summary: 'Proposta com falha de Normalização.', error: 'O tópico não existe mais.' }),
+      ]),
+    );
+    open('/tutor/3');
+    const expired = await screen.findByRole('article', { name: /velha/ });
+    expect(expired).toHaveTextContent('Esta proposta expirou');
+    const failed = screen.getByRole('article', { name: /com falha/ });
+    expect(failed).toHaveTextContent('Não foi possível fazer');
+    expect(failed).toHaveTextContent('O tópico não existe mais. Nada foi alterado.');
+    expect(screen.queryByRole('button', { name: 'Confirmar' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [409, 'conflict', 'Esta proposta já foi decidida.', 'rejected'],
+    [410, 'proposal_expired', 'Esta proposta expirou.', 'expired'],
+    [422, 'proposal_failed', 'O tópico não existe mais.', 'failed'],
+  ])('erro %i ao confirmar: avisa com a mensagem do servidor e recarrega a lista, que mostra o estado certo', async (status, code, message, final) => {
+    let state = 'pending';
+    const api = stubApi(
+      withProposals(() => [fakeProposal({ status: state, error: state === 'failed' ? message : null })], {
+        'POST /api/proposals/7/confirm': () => {
+          state = final;
+          return jsonError(status, code, message);
+        },
+      }),
+    );
+    open('/tutor/3');
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirmar' }));
+    expect(await screen.findAllByText(message)).not.toHaveLength(0);
+    await waitFor(() => expect(api.called('GET /api/chats/3/proposals').length).toBeGreaterThan(1));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Confirmar' })).not.toBeInTheDocument());
   });
 });

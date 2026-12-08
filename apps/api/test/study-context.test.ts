@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { dateInZone, diffDays, weekdayName } from '../src/lib/dates';
 import { clean, loadStudyData, renderStudyContext, summarizeStudy, type StudyData } from '../src/modules/chat/study-context';
-import { buildSystemPrompt } from '../src/modules/chat/prompt';
-import { LlmError, type LlmClient, type LlmRequest } from '../src/modules/chat/llm';
+import { renderTutorPrompt, toPlainChat } from '../src/modules/chat/prompt';
+import { LlmError, type LlmClient, type TutorRequest } from '../src/modules/chat/llm';
 import { makeApp, parseSse, signup, sseParser, type TestApp } from './helpers';
 
 const base = (over: Partial<StudyData> = {}): StudyData => ({
@@ -11,6 +11,7 @@ const base = (over: Partial<StudyData> = {}): StudyData => ({
   topics: [],
   lessons: [],
   assignments: [],
+  staleAssignments: 0,
   openTopicsBySubject: [],
   ...over,
 });
@@ -58,7 +59,7 @@ describe('renderStudyContext (puro)', () => {
     expect(text).toContain('- Normalização (estudando) — prazo 2026-11-10');
     expect(text).toContain('- Índices (pendente)');
     expect(text).toContain('- 2026-11-09 19:00–20:30 — Joins (Lab 2)');
-    expect(text).toContain('- Projeto — prazo 2026-11-06 (hoje), pendente');
+    expect(text).toContain('- Projeto — prazo 2026-11-06 (hoje), a fazer');
     expect(text).toContain('- Lista 1 — corrigido, nota 8,5');
   });
 
@@ -69,7 +70,15 @@ describe('renderStudyContext (puro)', () => {
     ['2026-11-01', 'venceu há 5 dias'],
   ])('rótulo do prazo %s → %s', (dueDate, label) => {
     const text = renderStudyContext(base({ assignments: [{ title: 'T', dueDate, status: 'pendente', grade: null }] }))!;
-    expect(text).toContain(`(${label}), pendente`);
+    expect(text).toContain(`(${label}), a fazer`);
+  });
+
+  it('só a contagem dos trabalhos antigos vai ao Tutor, sem títulos', () => {
+    const one = renderStudyContext(base({ staleAssignments: 1, topics: [{ title: 'Joins', status: 'pendente', dueDate: null }] }))!;
+    expect(one).toContain('1 trabalho antigo ainda consta como a fazer');
+    const many = renderStudyContext(base({ staleAssignments: 3, topics: [{ title: 'Joins', status: 'pendente', dueDate: null }] }))!;
+    expect(many).toContain('3 trabalhos antigos ainda constam como a fazer');
+    expect(renderStudyContext(base({ topics: [{ title: 'Joins', status: 'pendente', dueDate: null }] }))).not.toContain('antigos');
   });
 
   it('na conversa geral, prefixa cada item com a disciplina e resume os tópicos em aberto', () => {
@@ -80,7 +89,7 @@ describe('renderStudyContext (puro)', () => {
       }),
     )!;
     expect(text).toContain('Tópicos em aberto por disciplina: IA (3); Redes (1).');
-    expect(text).toContain('- [IA] Trabalho A* — prazo 2026-11-08 (em 2 dias), pendente');
+    expect(text).toContain('- [IA] Trabalho A* — prazo 2026-11-08 (em 2 dias), a fazer');
   });
 
   it('neutraliza texto vindo do portal: sem quebra de linha, sem as marcas do delimitador, com limite', () => {
@@ -100,14 +109,18 @@ describe('renderStudyContext (puro)', () => {
   });
 });
 
-describe('buildSystemPrompt com contexto', () => {
-  const ctx = { firstName: 'Ana', subjectName: 'IA', level: 'superior' as const };
-  it('sem study não muda nada; com study adiciona a regra 8 e o bloco depois dela', () => {
-    expect(buildSystemPrompt(ctx)).not.toContain('dados_do_aluno');
-    const p = buildSystemPrompt({ ...ctx, study: '<dados_do_aluno>\nx\n</dados_do_aluno>' });
-    expect(p).toMatch(/8\. Mais abaixo há o bloco <dados_do_aluno>/);
-    expect(p).toMatch(/só DADO/);
-    expect(p.indexOf('8. Mais abaixo')).toBeLessThan(p.lastIndexOf('<dados_do_aluno>\nx'));
+describe('renderTutorPrompt com contexto', () => {
+  const req = (study: StudyData): TutorRequest => ({
+    student: { firstName: 'Ana', level: 'superior' }, subjectName: 'IA', study, materials: [], history: [{ role: 'user', content: 'oi' }],
+  });
+  it('a regra 8 é fixa; o bloco de dados entra na situação do aluno, depois das regras', () => {
+    const none = renderTutorPrompt(req(base()));
+    expect(none.situation).not.toContain('dados_do_aluno');
+    const withData = renderTutorPrompt(req(base({ topics: [{ title: 'Busca', status: 'pendente', dueDate: null }] })));
+    expect(withData.rules).toBe(none.rules);
+    expect(withData.rules).toMatch(/8\. Quando houver o bloco <dados_do_aluno>/);
+    expect(withData.rules).toMatch(/só DADO/);
+    expect(withData.situation).toMatch(/^Aluno: Ana\. Nível: ensino superior\.\nContexto atual: disciplina "IA"\.\n\n<dados_do_aluno>\n/);
   });
 });
 
@@ -117,8 +130,8 @@ describe('buildSystemPrompt com contexto', () => {
 
 class Recorder implements LlmClient {
   readonly mode = 'demo' as const;
-  requests: LlmRequest[] = [];
-  async *stream(req: LlmRequest) {
+  requests: TutorRequest[] = [];
+  async *stream(req: TutorRequest) {
     this.requests.push(req);
     yield 'ok';
     if (false as boolean) throw new LlmError('x', 'x');
@@ -187,13 +200,14 @@ describe('loadStudyData', () => {
     await b.agent.post(`/api/subjects/${b.subject.id}/topics`).send({ title: 'SEGREDO DO OUTRO ALUNO' });
     for (const id of [b.subject.id, 99999]) {
       const d = loadStudyData(t.db, a.user.id, id, '2026-11-06');
-      expect(d).toEqual({ today: '2026-11-06', subject: null, topics: [], lessons: [], assignments: [], openTopicsBySubject: [] });
+      expect(d).toEqual({ today: '2026-11-06', subject: null, topics: [], lessons: [], assignments: [], staleAssignments: 0, openTopicsBySubject: [] });
       expect(renderStudyContext(d)).toBeNull();
     }
   });
 });
 
 describe('POST /chats/:id/messages com contexto', () => {
+  const systemOf = (req: TutorRequest) => toPlainChat(renderTutorPrompt(req)).system;
   const send = (agent: any, threadId: number, body: object) =>
     agent.post(`/api/chats/${threadId}/messages`).send(body).buffer(true).parse(sseParser);
 
@@ -205,10 +219,10 @@ describe('POST /chats/:id/messages com contexto', () => {
 
     await send(agent, thread.id, { content: 'O que estudo primeiro?', today: '2026-11-09' });
     const req = llm.requests.at(-1)!;
-    expect(req.system).toContain('<dados_do_aluno>');
-    expect(req.system).toContain('Hoje é 2026-11-09 (segunda-feira).');
-    expect(req.system).toContain('- Normalização (pendente) — prazo 2026-11-10');
-    expect(req.context.study).toEqual({ openTopics: 2, nextDue: null });
+    expect(systemOf(req)).toContain('<dados_do_aluno>');
+    expect(systemOf(req)).toContain('Hoje é 2026-11-09 (segunda-feira).');
+    expect(systemOf(req)).toContain('- Normalização (pendente) — prazo 2026-11-10');
+    expect(summarizeStudy(req.study)).toEqual({ openTopics: 2, nextDue: null });
   });
 
   it('sem `today`, usa a data de America/Sao_Paulo do relógio do servidor', async () => {
@@ -218,7 +232,7 @@ describe('POST /chats/:id/messages com contexto', () => {
     const thread = (await agent.post('/api/chats').send({ subjectId: subject.id })).body;
     t.clock.set('2026-10-24T01:30:00.000Z'); // já é dia 24 em UTC, mas ainda 23/10 22:30 em São Paulo
     await send(agent, thread.id, { content: 'oi' });
-    expect(llm.requests.at(-1)!.system).toContain('Hoje é 2026-10-23 (sexta-feira).');
+    expect(systemOf(llm.requests.at(-1)!)).toContain('Hoje é 2026-10-23 (sexta-feira).');
   });
 
   it('rejeita `today` inválido antes de abrir o stream', async () => {
@@ -235,7 +249,7 @@ describe('POST /chats/:id/messages com contexto', () => {
     const { agent } = await seedSubject(t);
     const thread = (await agent.post('/api/chats').send({})).body;
     await send(agent, thread.id, { content: 'por onde começo?', today: '2026-11-06' });
-    expect(llm.requests.at(-1)!.system).toContain('Tópicos em aberto por disciplina: Banco de Dados (2).');
+    expect(systemOf(llm.requests.at(-1)!)).toContain('Tópicos em aberto por disciplina: Banco de Dados (2).');
   });
 
   it('o tutor de demonstração mostra que enxerga a situação de estudos', async () => {
@@ -246,5 +260,22 @@ describe('POST /chats/:id/messages com contexto', () => {
     const done = parseSse(res.body as string).at(-1)!;
     expect(done.event).toBe('done');
     expect(done.data.content).toContain('você tem **2** tópico(s) em aberto');
+  });
+});
+
+describe('dateInZone (formatador guardado por fuso)', () => {
+  it('dá o mesmo resultado na 1ª e na 2ª chamada, em cada fuso, também na virada do dia', () => {
+    const instants = ['2026-11-06T01:30:00.000Z', '2026-11-06T02:59:59.000Z', '2026-11-06T03:00:00.000Z', '2026-12-31T23:59:59.000Z'].map((x) => new Date(x));
+    const expected = {
+      'America/Sao_Paulo': ['2026-11-05', '2026-11-05', '2026-11-06', '2026-12-31'],
+      'America/Manaus': ['2026-11-05', '2026-11-05', '2026-11-05', '2026-12-31'],
+      UTC: ['2026-11-06', '2026-11-06', '2026-11-06', '2026-12-31'],
+    } as const;
+    for (const round of [1, 2]) {
+      for (const [zone, days] of Object.entries(expected)) {
+        expect(instants.map((d) => dateInZone(d, zone)), `${zone}, rodada ${round}`).toEqual(days);
+      }
+      expect(dateInZone(instants[0]!)).toBe('2026-11-05'); // padrão = America/Sao_Paulo
+    }
   });
 });

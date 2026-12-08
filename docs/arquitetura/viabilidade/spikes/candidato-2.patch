@@ -1,0 +1,820 @@
+diff --git a/apps/api/src/modules/plan/engine.ts b/apps/api/src/modules/plan/engine.ts
+index f40f210..1579df2 100644
+--- a/apps/api/src/modules/plan/engine.ts
++++ b/apps/api/src/modules/plan/engine.ts
+@@ -1,5 +1,8 @@
+ import {
++  ADJUSTMENT_MAX_DAYS,
++  EXAM_MAX_DAYS_AHEAD,
+   PLAN_HORIZON_DAYS,
++  type PlanAdjustment,
+   type PlanDay,
+   type PlanItem,
+   type PlanItemKind,
+@@ -9,7 +12,7 @@ import {
+   type SubjectPriority,
+   type TechniqueId,
+ } from '@edumind/contracts';
+-import { addDays, dayMonth, diffDays, dueLabel, weekdayOf } from '../../lib/dates';
++import { addDays, dayMonth, diffDays, dueLabel, isRealDate, weekdayOf } from '../../lib/dates';
+ import type { SituationAssignment, SituationSubject, SituationTopic, StudentSituation } from './snapshot';
+ 
+ /**
+@@ -23,9 +26,14 @@ import type { SituationAssignment, SituationSubject, SituationTopic, StudentSitu
+  *    dias) e revisão no dia seguinte a cada aula.
+  * 3. O tempo livre de cada dia disponível é dividido em blocos e distribuído pela prioridade, alternando disciplinas
+  *    (prática intercalada): estudar o próximo tópico ou praticar de memória o que já foi visto.
++ *
++ * Ajustes (`PlanAdjustment`): fatos e preferências que o aluno declarou (prova, pouco tempo na semana, trabalho já
++ * pronto, foco). O motor confere cada um contra a Situação (`checkAdjustment`) e ignora os que não valem; a IA só
++ * PROPÕE ajustes desta lista fechada, então não consegue inventar prazo, nota ou peso.
+  */
+ 
+ const MAX_TITLE = 200;
++const MAX_BLOCKS_PER_DAY = 12;
+ const MAX_MINUTES = 600;
+ const MAX_REVIEWS_PER_DAY = 3;
+ const REVIEW_OFFSETS = [1, 3, 7, 14, 30];
+@@ -43,11 +51,92 @@ const quote = (s: string) => `"${clip(s, 80)}"`;
+ const fmtGrade = (g: number): string => String(Math.round(g * 10) / 10).replace('.', ',');
+ const round1 = (n: number) => Math.round(n * 10) / 10;
+ 
++// ---------------------------------------------------------------------------
++// 0. Ajustes
++// ---------------------------------------------------------------------------
++
++type Exam = Extract<PlanAdjustment, { kind: 'prova' }>;
++type TimeOverride = Extract<PlanAdjustment, { kind: 'tempo' }>;
++
++export interface PlanOptions {
++  /** Ajustes do aluno, na ordem em que foram confirmados (no `tempo`, vale o último que cobre a data). */
++  adjustments?: readonly PlanAdjustment[];
++  /** Dias do plano (padrão 7). */
++  horizon?: number;
++}
++
++export type AdjustmentCheck = { ok: true } | { ok: false; reason: string };
++
++const OK: AdjustmentCheck = { ok: true };
++const fail = (reason: string): AdjustmentCheck => ({ ok: false, reason });
++
++/**
++ * Confere um ajuste contra a Situação do aluno: só ids que existem, datas reais e dentro da janela. Serve para recusar
++ * a proposta da IA antes de mostrar ao aluno e, no `buildPlan`, para ignorar ajustes que deixaram de valer (o trabalho
++ * foi entregue no LEX, a data passou). O motivo vai para o aluno (ou de volta para a IA).
++ */
++export function checkAdjustment(s: StudentSituation, a: PlanAdjustment): AdjustmentCheck {
++  const hasSubject = (id: number) => s.subjects.some((x) => x.id === id);
++  switch (a.kind) {
++    case 'prova':
++      if (!hasSubject(a.subjectId)) return fail('Não achei essa disciplina entre as suas.');
++      if (!isRealDate(a.date)) return fail('A data da prova não existe.');
++      if (a.date < s.today) return fail('A data da prova já passou.');
++      if (a.date > addDays(s.today, EXAM_MAX_DAYS_AHEAD)) return fail(`Só dá para informar provas dos próximos ${EXAM_MAX_DAYS_AHEAD} dias.`);
++      return OK;
++    case 'tempo':
++      if (!isRealDate(a.from) || !isRealDate(a.until) || a.until < a.from) return fail('O período não é válido.');
++      if (a.until < s.today) return fail('Esse período já passou.');
++      if (diffDays(a.from, a.until) >= ADJUSTMENT_MAX_DAYS) {
++        return fail(`Um ajuste de tempo vale por até ${ADJUSTMENT_MAX_DAYS} dias. Para mudar de vez, refaça o diagnóstico.`);
++      }
++      return OK;
++    case 'trabalho_pronto': {
++      const t = s.assignments.find((x) => x.id === a.assignmentId);
++      if (!t) return fail('Não achei esse trabalho entre os seus.');
++      if (t.status !== 'pendente') return fail('Esse trabalho já consta como entregue no LEX.');
++      return OK;
++    }
++    case 'foco':
++      if (!hasSubject(a.subjectId)) return fail('Não achei essa disciplina entre as suas.');
++      if (!isRealDate(a.until) || a.until < s.today) return fail('Essa data já passou.');
++      if (diffDays(s.today, a.until) >= ADJUSTMENT_MAX_DAYS) {
++        return fail(`O foco vale por até ${ADJUSTMENT_MAX_DAYS} dias. Para sempre, marque a disciplina como difícil no diagnóstico.`);
++      }
++      return OK;
++  }
++}
++
++/** Os ajustes que valem, já no formato que as regras usam. A ordem só importa no `tempo`. */
++interface Adjusted {
++  done: Set<number>;
++  focus: Map<number, string>;
++  exams: Exam[];
++  time: TimeOverride[];
++}
++
++const NO_ADJUSTMENTS: Adjusted = { done: new Set(), focus: new Map(), exams: [], time: [] };
++
++function adjusted(s: StudentSituation, list: readonly PlanAdjustment[]): Adjusted {
++  const out: Adjusted = { done: new Set(), focus: new Map(), exams: [], time: [] };
++  for (const a of list) {
++    if (!checkAdjustment(s, a).ok) continue;
++    if (a.kind === 'trabalho_pronto') out.done.add(a.assignmentId);
++    else if (a.kind === 'foco') out.focus.set(a.subjectId, maxDate(out.focus.get(a.subjectId) ?? a.until, a.until));
++    else if (a.kind === 'tempo') out.time.push(a);
++    else out.exams.push(a);
++  }
++  // Uma prova por disciplina e data (a de menor título, para não depender da ordem).
++  out.exams.sort((x, y) => x.date.localeCompare(y.date) || x.subjectId - y.subjectId || x.title.localeCompare(y.title));
++  out.exams = out.exams.filter((e, i, all) => i === 0 || e.subjectId !== all[i - 1]!.subjectId || e.date !== all[i - 1]!.date);
++  return out;
++}
++
+ // ---------------------------------------------------------------------------
+ // 1. Prioridades
+ // ---------------------------------------------------------------------------
+ 
+-export function subjectPriorities(s: StudentSituation, profile: StudyProfile): SubjectPriority[] {
++export function subjectPriorities(s: StudentSituation, profile: StudyProfile, adj: Adjusted = NO_ADJUSTMENTS): SubjectPriority[] {
+   const gradeWeight = profile.goal === 'passar' || profile.goal === 'subir_media' ? 1.5 : 1;
+   const hard = new Set(profile.hardSubjects);
+   const deadlineEnd = addDays(s.today, DEADLINE_WINDOW);
+@@ -68,7 +157,7 @@ export function subjectPriorities(s: StudentSituation, profile: StudyProfile): S
+     }
+ 
+     const pending = s.assignments.filter(
+-      (a) => a.subjectId === sub.id && a.status === 'pendente' && a.dueDate >= s.today && a.dueDate <= deadlineEnd,
++      (a) => a.subjectId === sub.id && a.status === 'pendente' && !adj.done.has(a.id) && a.dueDate >= s.today && a.dueDate <= deadlineEnd,
+     );
+     for (const a of pending) {
+       const days = diffDays(s.today, a.dueDate);
+@@ -77,7 +166,19 @@ export function subjectPriorities(s: StudentSituation, profile: StudyProfile): S
+     }
+     if (pending[0]) {
+       const a = pending[0];
+-      reasons.push(`Trabalho ${quote(a.title)} vence ${dueLabel(a.dueDate, s.today)}${a.share > 0 ? ` (${fmtShare(a.share)} da média)` : ''}`);
++      reasons.push(`Trabalho ${quote(a.title)} vence ${dueLabel(a.dueDate, s.today)}${citeShare(a) ? ` (${fmtShare(a.share)} da média)` : ''}`);
++    }
++    // Prova informada pelo aluno: pesa como um prazo, sem peso na média (o app não sabe quanto ela vale).
++    const exams = adj.exams.filter((e) => e.subjectId === sub.id && e.date <= deadlineEnd);
++    for (const e of exams) {
++      const days = diffDays(s.today, e.date);
++      score += days <= 3 ? 2 : days <= 7 ? 1 : 0.5;
++      reasons.push(`${clip(e.title, 80)} em ${dayMonth(e.date)} (você informou)`);
++    }
++    const focusUntil = adj.focus.get(sub.id);
++    if (focusUntil) {
++      score += 2;
++      reasons.push(`Você pediu foco até ${dayMonth(focusUntil)}`);
+     }
+ 
+     const open = sub.topics.filter((t) => t.status !== 'concluido').length;
+@@ -89,13 +190,13 @@ export function subjectPriorities(s: StudentSituation, profile: StudyProfile): S
+       score += 1.5;
+       reasons.push('Você marcou como difícil');
+     }
+-    const hasWork = open > 0 || pending.length > 0;
++    const hasWork = open > 0 || pending.length > 0 || exams.length > 0;
+     if (hasWork && sub.recentMinutes < 30) {
+       score += 0.5;
+       reasons.push('Pouco estudo nas últimas duas semanas');
+     }
+     const atRisk = p.status === 'impossible' || (p.status === 'possible' && p.gradedCount > 0);
+-    if (!hasWork && !atRisk && !hard.has(sub.id)) {
++    if (!hasWork && !atRisk && !hard.has(sub.id) && !focusUntil) {
+       score = 0.5;
+       reasons.push('Em dia: só revisões e prática leve');
+     }
+@@ -116,6 +217,8 @@ export function subjectPriorities(s: StudentSituation, profile: StudyProfile): S
+ }
+ 
+ const fmtShare = (share: number) => `${String(Math.round(share)).replace('.', ',')}%`;
++/** Só cita a % da média quando o aluno informou os pesos (o padrão "todos iguais" é uma suposição do app). */
++const citeShare = (a: SituationAssignment) => a.share > 0 && !a.defaultWeight;
+ 
+ // ---------------------------------------------------------------------------
+ // 2–3. Plano
+@@ -125,41 +228,61 @@ interface Builder {
+   today: string;
+   end: string;
+   dates: string[];
++  /** Dias do diagnóstico com tempo de estudo (> 0) nesta semana. */
+   available: Set<string>;
++  /** Tempo de estudo de uma data (inclusive depois do fim do plano, para espalhar as etapas). */
++  cap: (date: string) => number;
+   items: Map<string, PlanItem[]>;
+ }
+ 
+-export function buildPlan(
+-  s: StudentSituation,
+-  profile: StudyProfile,
+-  personalized: boolean,
+-  horizon: number = PLAN_HORIZON_DAYS,
+-): StudyPlan {
++/**
++ * Minutos de cada dia da semana (0 = domingo) para `weeklyMinutes`: os blocos inteiros que cabem na semana, espalhados
++ * pelos dias de estudo a partir da segunda. A soma nunca passa de `weeklyMinutes`, e o mesmo dia da semana tem sempre
++ * o mesmo tempo, então o plano pode andar um dia por vez sem estourar a semana.
++ */
++function weekdayCapacity(weeklyMinutes: number, days: readonly number[], block: number): Map<number, number> {
++  const order = [...new Set(days)].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
++  const n = order.length;
++  const total = Math.min(n * MAX_BLOCKS_PER_DAY, Math.floor(weeklyMinutes / Math.max(1, block)));
++  return new Map(order.map((wd, i) => [wd, (Math.ceil(((i + 1) * total) / n) - Math.ceil((i * total) / n)) * block]));
++}
++
++export function buildPlan(s: StudentSituation, profile: StudyProfile, personalized: boolean, opts: PlanOptions = {}): StudyPlan {
++  const horizon = opts.horizon ?? PLAN_HORIZON_DAYS;
++  const adj = opts.adjustments?.length ? adjusted(s, opts.adjustments) : NO_ADJUSTMENTS;
+   const dates = Array.from({ length: horizon }, (_, i) => addDays(s.today, i));
+   const days = new Set(profile.days);
++  const block = profile.blockMinutes;
++  const byWeekly = new Map<number, Map<number, number>>();
++  const cap = (date: string): number => {
++    // Ajuste de tempo: vale o último que cobre a data.
++    const weekly = adj.time.reduce((w, t) => (t.from <= date && date <= t.until ? t.weeklyMinutes : w), profile.weeklyMinutes);
++    let perDay = byWeekly.get(weekly);
++    if (!perDay) byWeekly.set(weekly, (perDay = weekdayCapacity(weekly, profile.days, block)));
++    return perDay.get(weekdayOf(date)) ?? 0;
++  };
+   const b: Builder = {
+     today: s.today,
+     end: dates[dates.length - 1]!,
+     dates,
+-    available: new Set(dates.filter((d) => days.has(weekdayOf(d)))),
++    available: new Set(dates.filter((d) => days.has(weekdayOf(d)) && cap(d) > 0)),
++    cap,
+     items: new Map(dates.map((d) => [d, []])),
+   };
+-  const block = profile.blockMinutes;
+-  const blocksPerDay = Math.max(1, Math.min(12, Math.round(profile.weeklyMinutes / Math.max(1, profile.days.length) / block)));
+-  const capacity = blocksPerDay * block;
+-  const priorities = subjectPriorities(s, profile);
++  const priorities = subjectPriorities(s, profile, adj);
+   const subjectById = new Map(s.subjects.map((x) => [x.id, x]));
+ 
+   // 2. Tarefas com data certa.
+   for (const a of s.assignments) {
+     const sub = subjectById.get(a.subjectId);
+-    if (!sub || a.status !== 'pendente') continue;
++    if (!sub || a.status !== 'pendente' || adj.done.has(a.id)) continue;
+     if (a.dueDate < s.today) {
+       if (diffDays(a.dueDate, s.today) <= OVERDUE_LOOKBACK) addOverdue(b, sub, a, block);
+     } else if (diffDays(s.today, a.dueDate) <= ASSIGNMENT_LOOKAHEAD) {
+-      addAssignmentStages(b, sub, a, profile, capacity);
++      addAssignmentStages(b, sub, a, profile);
+     }
+   }
++  for (const e of adj.exams) addExamPrep(b, subjectById.get(e.subjectId)!, e, block);
+   for (const sub of s.subjects) {
+     for (const t of sub.topics) {
+       if (t.status !== 'concluido' && t.dueDate && t.dueDate >= s.today && t.dueDate <= b.end) addTopicDeadline(b, sub, t, block);
+@@ -169,14 +292,14 @@ export function buildPlan(
+   addLessonReviews(b, s, block);
+ 
+   // 3. Tempo livre: blocos distribuídos pela prioridade, alternando disciplinas.
+-  fill(b, s, priorities, profile, capacity);
++  fill(b, s, priorities, profile);
+ 
+   const planDays: PlanDay[] = dates.map((date) => {
+     const order = new Map(priorities.map((p, i) => [p.subjectId, i]));
+     const items = [...b.items.get(date)!].sort(
+       (x, y) => KIND_ORDER[x.kind] - KIND_ORDER[y.kind] || (order.get(x.subjectId) ?? 99) - (order.get(y.subjectId) ?? 99),
+     );
+-    return { date, available: b.available.has(date), minutes: items.reduce((n, i) => n + i.minutes, 0), items };
++    return { date, available: days.has(weekdayOf(date)), capacityMinutes: cap(date), minutes: items.reduce((n, i) => n + i.minutes, 0), items };
+   });
+ 
+   return {
+@@ -184,7 +307,7 @@ export function buildPlan(
+     personalized,
+     weeklyMinutes: profile.weeklyMinutes,
+     blockMinutes: block,
+-    capacityMinutes: capacity,
++    capacityMinutes: Math.max(0, ...planDays.map((d) => d.capacityMinutes)),
+     breakMinutes: profile.breakMinutes,
+     priorities,
+     days: planDays,
+@@ -205,9 +328,15 @@ function push(b: Builder, item: PlanItem): void {
+ 
+ const base = (sub: SituationSubject) => ({ subjectId: sub.id, subjectName: sub.name, subjectColor: sub.color });
+ 
+-/** Primeiro dia disponível a partir de `date` (inclusive) até o fim do plano; `null` se não houver. */
+-function nextAvailable(b: Builder, date: string): string | null {
+-  for (let d = date < b.today ? b.today : date; d <= b.end; d = addDays(d, 1)) if (b.available.has(d)) return d;
++/** Primeiro dia disponível a partir de `date` (inclusive) até `until` (padrão: fim do plano); `null` se não houver. */
++function nextAvailable(b: Builder, date: string, until: string = b.end): string | null {
++  for (let d = date < b.today ? b.today : date; d <= until && d <= b.end; d = addDays(d, 1)) if (b.available.has(d)) return d;
++  return null;
++}
++
++/** Último dia disponível de hoje até `date` (inclusive); `null` se não houver. */
++function latestAvailable(b: Builder, date: string): string | null {
++  for (let d = date; d >= b.today; d = addDays(d, -1)) if (b.available.has(d)) return d;
+   return null;
+ }
+ 
+@@ -245,7 +374,7 @@ export function assignmentBuffer(daysLeft: number, profileBuffer: number): numbe
+   return (daysLeft >= 7 ? 2 : daysLeft >= 3 ? 1 : 0) + (daysLeft >= 4 ? profileBuffer : 0);
+ }
+ 
+-function addAssignmentStages(b: Builder, sub: SituationSubject, a: SituationAssignment, profile: StudyProfile, capacity: number): void {
++function addAssignmentStages(b: Builder, sub: SituationSubject, a: SituationAssignment, profile: StudyProfile): void {
+   const daysLeft = diffDays(b.today, a.dueDate);
+   const internal = addDays(a.dueDate, -Math.min(daysLeft, assignmentBuffer(daysLeft, profile.bufferDays)));
+   const windowStart = maxDate(b.today, addDays(internal, -STAGE_WINDOW));
+@@ -258,11 +387,11 @@ function addAssignmentStages(b: Builder, sub: SituationSubject, a: SituationAssi
+   const blocks = a.share >= 30 ? [1, 2, 3, 2] : [1, 1, 2, 1];
+   const stageDay =
+     n >= STAGES.length
+-      ? spreadStages(b, workDays, blocks.map((x) => x * profile.blockMinutes), capacity, profile.blockMinutes)
++      ? spreadStages(b, workDays, blocks.map((x) => x * profile.blockMinutes), profile.blockMinutes)
+       : STAGES.map((_, k) => workDays[Math.floor((k * n) / STAGES.length)]!);
+   const reason =
+     `Prazo ${dayMonth(a.dueDate)} (${dueLabel(a.dueDate, b.today)}); prazo interno ${dayMonth(internal)}` +
+-    (a.share > 0 ? `; vale ${fmtShare(a.share)} da média.` : '.');
++    (citeShare(a) ? `; vale ${fmtShare(a.share)} da média.` : '.');
+ 
+   // Etapas no mesmo dia viram uma tarefa só.
+   const groups = new Map<string, number[]>();
+@@ -294,7 +423,7 @@ function addAssignmentStages(b: Builder, sub: SituationSubject, a: SituationAssi
+  * dia se o ideal já estiver cheio: o custo é o tempo que passaria da capacidade do dia, mais meio bloco por dia de
+  * distância do ideal (desempate). Assim os trabalhos de uma semana cheia se distribuem em vez de se acumular.
+  */
+-function spreadStages(b: Builder, workDays: string[], stageMinutes: number[], capacity: number, block: number): string[] {
++function spreadStages(b: Builder, workDays: string[], stageMinutes: number[], block: number): string[] {
+   const n = workDays.length;
+   const last = STAGES.length - 1;
+   const load = (d: string) => (b.items.get(d) ?? []).reduce((m, i) => m + i.minutes, 0);
+@@ -306,7 +435,7 @@ function spreadStages(b: Builder, workDays: string[], stageMinutes: number[], ca
+     let best = Math.max(min, Math.min(ideal, max));
+     let bestCost = Number.POSITIVE_INFINITY;
+     for (let i = min; i <= max; i++) {
+-      const over = Math.max(0, load(workDays[i]!) + stageMinutes[k]! - capacity);
++      const over = Math.max(0, load(workDays[i]!) + stageMinutes[k]! - b.cap(workDays[i]!));
+       const cost = over + (Math.abs(i - ideal) * block) / 2;
+       if (cost < bestCost) {
+         best = i;
+@@ -363,6 +492,58 @@ function addTopicDeadline(b: Builder, sub: SituationSubject, t: SituationTopic,
+   });
+ }
+ 
++// --- Provas informadas pelo aluno ---------------------------------------------------
++
++/**
++ * Sessões antes de uma prova: recuperação em dias diferentes (6, 3 e 1 dia antes), a do meio como simulado com tempo.
++ * Espaçar a prática antes da prova rende mais do que concentrar na véspera (Cepeda et al., 2008: para uma prova em
++ * cerca de uma semana, intervalos de 20–40% do tempo até ela) e treinar como na prova reduz a ansiedade (Yang et al., 2023).
++ */
++const EXAM_PREP: { before: number; blocks: number; label: string; detail: string }[] = [
++  {
++    before: 6,
++    blocks: 1,
++    label: 'Primeira rodada de questões',
++    detail: 'Responda questões da matéria da prova sem consultar. Depois confira e anote o que errou: a próxima sessão começa por aí.',
++  },
++  {
++    before: 3,
++    blocks: 2,
++    label: 'Simulado com tempo',
++    detail: 'Faça um simulado como na prova: sem consulta e com tempo marcado. Depois corrija e refaça o que errou.',
++  },
++  {
++    before: 1,
++    blocks: 1,
++    label: 'Refazer os erros',
++    detail: 'Refaça de memória as questões que errou nas sessões anteriores. Sessão curta: dormir bem hoje pesa mais do que estudar até tarde.',
++  },
++];
++
++function addExamPrep(b: Builder, sub: SituationSubject, e: Exam, block: number): void {
++  const last = addDays(e.date, -1);
++  for (const p of EXAM_PREP) {
++    const planned = addDays(e.date, -p.before);
++    if (planned < b.today || planned > b.end) continue;
++    // Dia de estudo mais perto antes do planejado; se não houver, o primeiro depois (até a véspera); senão, o planejado.
++    const date = latestAvailable(b, planned) ?? nextAvailable(b, planned, last) ?? planned;
++    push(b, {
++      ...base(sub),
++      id: `prova-s${sub.id}-${e.date}-${date}`,
++      date,
++      kind: 'pratica',
++      technique: 'recuperacao',
++      minutes: p.blocks * block,
++      title: `${p.label} — ${e.title}`,
++      detail: p.detail,
++      reason: `${clip(e.title, 80)} em ${dayMonth(e.date)} (você informou): praticar de memória em dias diferentes antes da prova.`,
++      assignmentId: null,
++      topicId: null,
++      tutorPrompt: `Tenho ${quote(e.title)} de ${sub.name} ${dueLabel(e.date, date)}. Me faça questões como na prova, uma de cada vez, e só corrija depois que eu responder.`,
++    });
++  }
++}
++
+ const reviewsOn = (b: Builder, date: string) => b.items.get(date)!.filter((i) => i.kind === 'revisao').length;
+ 
+ /** Dia disponível a partir de `date` com espaço para mais uma revisão; `null` se não couber no plano. */
+@@ -438,12 +619,17 @@ const PRACTICE_DETAIL: Record<PracticeStyle, string> = {
+ function nextActivity(
+   sub: SituationSubject,
+   state: { count: number; nextTopic: number },
+-  ctx: { profile: StudyProfile; date: string; planEnd: string; lessonTopic: string | null },
++  ctx: { profile: StudyProfile; date: string; today: string; planEnd: string; lessonTopic: string | null },
+ ): Omit<PlanItem, 'minutes'> {
+   const { profile, date } = ctx;
+-  // Tópicos com prazo dentro do plano já têm a véspera marcada (addTopicDeadline).
++  // Tópicos com prazo dentro do plano já têm a véspera marcada (addTopicDeadline). Os de prazo vencido vêm primeiro.
++  const late = (t: SituationTopic) => t.status !== 'concluido' && t.dueDate !== null && t.dueDate < ctx.today;
+   const free = (t: SituationTopic) => !t.dueDate || t.dueDate > ctx.planEnd;
+-  const open = [...sub.topics.filter((t) => t.status === 'estudando' && free(t)), ...sub.topics.filter((t) => t.status === 'pendente' && free(t))];
++  const open = [
++    ...sub.topics.filter(late),
++    ...sub.topics.filter((t) => t.status === 'estudando' && free(t)),
++    ...sub.topics.filter((t) => t.status === 'pendente' && free(t)),
++  ];
+   const done = sub.topics.filter((t) => t.status === 'concluido');
+   const studyTurn = state.count % 2 === 0 || (!done.length && state.nextTopic < open.length);
+   state.count += 1;
+@@ -461,7 +647,11 @@ function nextActivity(
+       detail:
+         'Estude com o material da disciplina. A cada parte, pare e explique com suas palavras o porquê. ' +
+         'Se houver exemplo resolvido, estude um e resolva outro parecido sem olhar. Termine escrevendo de memória o que aprendeu.',
+-      reason: topic.status === 'estudando' ? 'Tópico que você está estudando.' : 'Próximo tópico do plano de ensino.',
++      reason: late(topic)
++        ? `O prazo do tópico passou (${dayMonth(topic.dueDate!)}): ainda vale estudar, antes dos próximos.`
++        : topic.status === 'estudando'
++          ? 'Tópico que você está estudando.'
++          : 'Próximo tópico do plano de ensino.',
+       assignmentId: null,
+       topicId: topic.id,
+       tutorPrompt: `Vou estudar ${quote(topic.title)} de ${sub.name}. Me explique a ideia principal com um exemplo e depois me peça para explicar com as minhas palavras.`,
+@@ -494,12 +684,12 @@ function nextActivity(
+   };
+ }
+ 
+-function fill(b: Builder, s: StudentSituation, priorities: SubjectPriority[], profile: StudyProfile, capacity: number): void {
++function fill(b: Builder, s: StudentSituation, priorities: SubjectPriority[], profile: StudyProfile): void {
+   const block = profile.blockMinutes;
+   const available = b.dates.filter((d) => b.available.has(d));
+   if (!available.length || !priorities.length) return;
+ 
+-  const weekCapacity = capacity * available.length;
++  const weekCapacity = available.reduce((n, d) => n + b.cap(d), 0);
+   const target = new Map(priorities.map((p) => [p.subjectId, (p.share / 100) * weekCapacity]));
+   const used = new Map(priorities.map((p) => [p.subjectId, 0]));
+   for (const list of b.items.values()) for (const i of list) used.set(i.subjectId, (used.get(i.subjectId) ?? 0) + i.minutes);
+@@ -508,7 +698,7 @@ function fill(b: Builder, s: StudentSituation, priorities: SubjectPriority[], pr
+ 
+   for (const date of available) {
+     const taken = b.items.get(date)!.reduce((n, i) => n + i.minutes, 0);
+-    let free = Math.floor((capacity - taken) / block);
++    let free = Math.floor((b.cap(date) - taken) / block);
+     let last: number | null = null;
+     while (free-- > 0) {
+       const ranked = [...priorities].sort(
+@@ -517,7 +707,7 @@ function fill(b: Builder, s: StudentSituation, priorities: SubjectPriority[], pr
+       const pick = ranked.find((p) => p.subjectId !== last) ?? ranked[0]!;
+       const sub = subjects.get(pick.subjectId)!;
+       const lessonTopic = s.lessons.filter((l) => l.subjectId === sub.id && l.date < date && l.topic?.trim()).at(-1)?.topic?.trim() ?? null;
+-      push(b, { ...nextActivity(sub, state.get(sub.id)!, { profile, date, planEnd: b.end, lessonTopic }), minutes: block });
++      push(b, { ...nextActivity(sub, state.get(sub.id)!, { profile, date, today: b.today, planEnd: b.end, lessonTopic }), minutes: block });
+       used.set(sub.id, used.get(sub.id)! + block);
+       last = sub.id;
+     }
+diff --git a/apps/api/src/modules/plan/snapshot.ts b/apps/api/src/modules/plan/snapshot.ts
+index ba955de..834b2d6 100644
+--- a/apps/api/src/modules/plan/snapshot.ts
++++ b/apps/api/src/modules/plan/snapshot.ts
+@@ -27,6 +27,11 @@ export interface SituationAssignment {
+   grade: number | null;
+   /** Peso do trabalho na média da disciplina, em % (0–100). */
+   share: number;
++  /**
++   * `true` quando o aluno ainda não informou os pesos da disciplina (todos no padrão 1). O `share` continua valendo
++   * para as contas (todos iguais), mas o plano não diz ao aluno quanto o trabalho vale na média.
++   */
++  defaultWeight?: boolean;
+ }
+ 
+ export interface SituationLesson {
+@@ -110,6 +115,7 @@ export function loadStudentSituation(db: Db, userId: number, today: string): Stu
+   const shareOf = new Map<number, number>();
+   for (const p of projections.values()) for (const i of p.items) shareOf.set(i.id, i.share);
+   const minutesOf = new Map(minutes.map((m) => [m.subject_id, m.minutes]));
++  const weighted = new Set(assignments.filter((a) => a.weight !== 1).map((a) => a.subject_id));
+ 
+   return {
+     today,
+@@ -139,6 +145,7 @@ export function loadStudentSituation(db: Db, userId: number, today: string): Stu
+       status: a.status,
+       grade: a.grade,
+       share: shareOf.get(a.id) ?? 0,
++      defaultWeight: !weighted.has(a.subject_id),
+     })),
+     lessons: lessons.map((l) => ({ subjectId: l.subject_id, date: l.date, topic: l.topic })),
+   };
+diff --git a/apps/api/test/plan-engine.test.ts b/apps/api/test/plan-engine.test.ts
+index d6c7614..c3051e5 100644
+--- a/apps/api/test/plan-engine.test.ts
++++ b/apps/api/test/plan-engine.test.ts
+@@ -1,7 +1,14 @@
+ import { describe, expect, it } from 'vitest';
+-import { studyAnswersSchema, studyPlanSchema, type StudyAnswersInput, type StudyProfile } from '@edumind/contracts';
++import {
++  planAdjustmentSchema,
++  studyAnswersSchema,
++  studyPlanSchema,
++  type PlanAdjustment,
++  type StudyAnswersInput,
++  type StudyProfile,
++} from '@edumind/contracts';
+ import { computeProjection } from '../src/modules/grades/calc';
+-import { assignmentBuffer, buildPlan, subjectPriorities } from '../src/modules/plan/engine';
++import { assignmentBuffer, buildPlan, checkAdjustment, subjectPriorities } from '../src/modules/plan/engine';
+ import { defaultProfile, deriveProfile } from '../src/modules/plan/profile';
+ import type { SituationSubject, SituationTopic, StudentSituation } from '../src/modules/plan/snapshot';
+ 
+@@ -142,10 +149,11 @@ describe('buildPlan', () => {
+     const plan = buildPlan(situation(), profile(), true);
+     const weekend = plan.days.filter((d) => ['2026-10-24', '2026-10-25'].includes(d.date));
+     expect(weekend.every((d) => !d.available && d.items.length === 0)).toBe(true);
+-    // 600 min / 5 dias / blocos de 25 = 5 blocos (125 min) por dia
++    // 600 min / blocos de 25 = 24 blocos na semana: 5 de segunda a quinta e 4 na sexta
++    expect(plan.days.filter((x) => x.available).map((d) => d.capacityMinutes)).toEqual([100, 125, 125, 125, 125]);
+     for (const d of plan.days.filter((x) => x.available)) {
+-      expect(d.minutes).toBeGreaterThanOrEqual(100);
+-      expect(d.minutes).toBeLessThanOrEqual(125 + 25);
++      expect(d.minutes).toBeGreaterThan(d.capacityMinutes - 25);
++      expect(d.minutes).toBeLessThanOrEqual(d.capacityMinutes + 25);
+     }
+   });
+ 
+@@ -268,3 +276,140 @@ describe('buildPlan', () => {
+     for (const i of items(buildPlan(s, profile(), true))) expect(i.title.length).toBeLessThanOrEqual(200);
+   });
+ });
++
++const weekday = (date: string) => new Date(`${date}T00:00:00.000Z`).getUTCDay();
++const freeMinutes = (plan: ReturnType<typeof buildPlan>, subjectId?: number) =>
++  items(plan)
++    .filter((i) => (i.kind === 'estudo' || i.kind === 'pratica') && !i.id.startsWith('prova-') && (subjectId === undefined || i.subjectId === subjectId))
++    .reduce((n, i) => n + i.minutes, 0);
++
++describe('buildPlan · casos de borda', () => {
++  it('tópico aberto com prazo vencido continua no plano, antes dos outros', () => {
++    const s = situation();
++    s.subjects[0]!.topics.push(topic(106, 'estudando', { title: 'Séries', dueDate: '2026-10-20' }));
++    const study = items(buildPlan(s, profile(), true)).filter((i) => i.kind === 'estudo' && i.subjectId === 1);
++    expect(study[0]).toMatchObject({ topicId: 106 });
++    expect(study[0]!.reason).toContain('20/10');
++  });
++
++  it('o tempo livre cabe nas horas por semana informadas, mesmo quando há menos blocos que dias', () => {
++    // 3 h por semana, 7 dias, blocos de 50 min: cabem 3 blocos na semana (150 min), não 1 por dia (350 min)
++    const p = profile({ weeklyHours: 3, days: [0, 1, 2, 3, 4, 5, 6], focus: 'muito_longo' });
++    const plan = buildPlan(situation({ assignments: [] }), p, true);
++    expect(plan.days.reduce((n, d) => n + d.capacityMinutes, 0)).toBe(150);
++    expect(freeMinutes(plan)).toBeLessThanOrEqual(180);
++    // e com 10 h em 5 dias de 25 min: 24 blocos (600 min), não 5 por dia (625)
++    const ten = buildPlan(situation(), profile(), true);
++    expect(ten.days.reduce((n, d) => n + d.capacityMinutes, 0)).toBe(600);
++  });
++
++  it('a capacidade é do dia da semana: não muda quando o plano anda um dia', () => {
++    const p = profile({ weeklyHours: 3, days: [0, 1, 2, 3, 4, 5, 6], focus: 'muito_longo' });
++    const cap = (plan: ReturnType<typeof buildPlan>) => Object.fromEntries(plan.days.map((d) => [weekday(d.date), d.capacityMinutes]));
++    const a = buildPlan(situation({ assignments: [] }), p, true);
++    const b = buildPlan(situation({ today: '2026-10-24', assignments: [] }), p, true);
++    expect(cap(b)).toEqual(cap(a));
++  });
++});
++
++describe('ajustes do plano (a IA ajusta, não inventa)', () => {
++  const prova = (over: Partial<Extract<PlanAdjustment, { kind: 'prova' }>> = {}): PlanAdjustment => ({
++    kind: 'prova', subjectId: 2, date: '2026-10-29', title: 'Prova 1', ...over,
++  });
++  const reasons = (plan: ReturnType<typeof buildPlan>, subjectId: number) => plan.priorities.find((p) => p.subjectId === subjectId)!.reasons;
++
++  it('o esquema só aceita os tipos conhecidos: não há ajuste que mude nota, peso ou prazo de trabalho', () => {
++    expect(planAdjustmentSchema.safeParse(prova()).success).toBe(true);
++    expect(planAdjustmentSchema.safeParse({ kind: 'nota', assignmentId: 12, grade: 10 }).success).toBe(false);
++    expect(planAdjustmentSchema.safeParse({ kind: 'prazo', assignmentId: 12, dueDate: '2026-11-10' }).success).toBe(false);
++    expect(planAdjustmentSchema.safeParse({ ...prova(), title: '' }).success).toBe(false);
++    expect(planAdjustmentSchema.safeParse({ kind: 'tempo', weeklyMinutes: -10, from: TODAY, until: TODAY }).success).toBe(false);
++  });
++
++  it('confere o ajuste contra a Situação do aluno: só ids que existem, datas reais e dentro da janela', () => {
++    const s = situation();
++    expect(checkAdjustment(s, prova())).toEqual({ ok: true });
++    expect(checkAdjustment(s, prova({ subjectId: 999 }))).toMatchObject({ ok: false, reason: expect.stringContaining('disciplina') });
++    expect(checkAdjustment(s, prova({ date: '2026-10-22' }))).toMatchObject({ ok: false });
++    expect(checkAdjustment(s, prova({ date: '2026-02-31' }))).toMatchObject({ ok: false });
++    expect(checkAdjustment(s, prova({ date: '2027-03-01' }))).toMatchObject({ ok: false });
++    expect(checkAdjustment(s, { kind: 'trabalho_pronto', assignmentId: 11 })).toMatchObject({ ok: false }); // já corrigido
++    expect(checkAdjustment(s, { kind: 'trabalho_pronto', assignmentId: 404 })).toMatchObject({ ok: false });
++    expect(checkAdjustment(s, { kind: 'tempo', weeklyMinutes: 180, from: TODAY, until: '2026-11-20' })).toMatchObject({ ok: false });
++    expect(checkAdjustment(s, { kind: 'foco', subjectId: 2, until: '2026-10-22' })).toMatchObject({ ok: false });
++  });
++
++  it('ajuste inválido é ignorado: o plano fica igual ao sem ajustes', () => {
++    const base = buildPlan(situation(), profile(), true);
++    const withBad = buildPlan(situation(), profile(), true, {
++      adjustments: [prova({ subjectId: 999 }), { kind: 'trabalho_pronto', assignmentId: 404 }],
++    });
++    expect(withBad).toEqual(base);
++  });
++
++  it('"tenho prova de História na quinta": sessões de recuperação espaçadas antes da prova e mais prioridade', () => {
++    const base = buildPlan(situation(), profile(), true);
++    const plan = buildPlan(situation(), profile(), true, { adjustments: [prova()] });
++    expect(studyPlanSchema.parse(plan)).toEqual(plan);
++    const prep = items(plan).filter((i) => i.id.startsWith('prova-'));
++    // prova 29/10: 6, 3 e 1 dia antes = 23/10 (sex), 26/10 (seg), 28/10 (qua)
++    expect(prep.map((i) => i.date)).toEqual(['2026-10-23', '2026-10-26', '2026-10-28']);
++    expect(prep.every((i) => i.subjectId === 2 && i.technique === 'recuperacao' && i.reason.includes('Prova 1 em 29/10 (você informou)'))).toBe(true);
++    expect(prep.every((i) => i.date < '2026-10-29')).toBe(true);
++    const score = (p: ReturnType<typeof buildPlan>) => p.priorities.find((x) => x.subjectId === 2)!.score;
++    expect(score(plan)).toBeGreaterThan(score(base));
++    expect(reasons(plan, 2)).toContain('Prova 1 em 29/10 (você informou)');
++    // a prova não vira trabalho nem entra na média: nenhuma tarefa de trabalho nova, nenhum "% da média" inventado
++    expect(items(plan).filter((i) => i.kind === 'trabalho')).toEqual(items(base).filter((i) => i.kind === 'trabalho'));
++    expect(reasons(plan, 2).join(' ')).not.toMatch(/%/);
++  });
++
++  it('prova amanhã: o que já passou não é marcado, fica a véspera', () => {
++    const plan = buildPlan(situation(), profile(), true, { adjustments: [prova({ date: '2026-10-24' })] });
++    expect(items(plan).filter((i) => i.id.startsWith('prova-')).map((i) => i.date)).toEqual(['2026-10-23']);
++  });
++
++  it('"essa semana só tenho 3 horas": o tempo livre cabe em 3 h, mas os prazos continuam', () => {
++    const base = buildPlan(situation(), profile(), true);
++    const plan = buildPlan(situation(), profile(), true, {
++      adjustments: [{ kind: 'tempo', weeklyMinutes: 180, from: TODAY, until: '2026-10-29' }],
++    });
++    expect(plan.days.reduce((n, d) => n + d.capacityMinutes, 0)).toBeLessThanOrEqual(180);
++    expect(freeMinutes(plan)).toBeLessThan(freeMinutes(base));
++    expect(freeMinutes(plan)).toBeLessThanOrEqual(180);
++    expect(items(plan).filter((i) => i.assignmentId === 12).length).toBeGreaterThan(0);
++  });
++
++  it('"já terminei o Projeto final": as etapas saem do plano, sem mudar a situação no LEX', () => {
++    const s = situation();
++    const plan = buildPlan(s, profile(), true, { adjustments: [{ kind: 'trabalho_pronto', assignmentId: 12 }] });
++    expect(items(plan).some((i) => i.assignmentId === 12)).toBe(false);
++    expect(reasons(plan, 1).join(' ')).not.toContain('Projeto final');
++    expect(s.assignments.find((a) => a.id === 12)!.status).toBe('pendente');
++  });
++
++  it('"quero focar em História": mais prioridade e mais tempo livre para ela até a data pedida', () => {
++    const base = buildPlan(situation(), profile(), true);
++    const plan = buildPlan(situation(), profile(), true, { adjustments: [{ kind: 'foco', subjectId: 2, until: '2026-10-29' }] });
++    expect(reasons(plan, 2)).toContain('Você pediu foco até 29/10');
++    expect(freeMinutes(plan, 2)).toBeGreaterThan(freeMinutes(base, 2));
++  });
++
++  it('sobrecarga: três trabalhos para amanhã passam do dia; marcar um como pronto alivia o dia', () => {
++    const s = situation({
++      assignments: [1, 2, 3].map((n) => ({ id: 30 + n, subjectId: 1, title: `Lista ${n}`, dueDate: '2026-10-24', status: 'pendente' as const, grade: null, share: 30 })),
++    });
++    const today = (p: ReturnType<typeof buildPlan>) => p.days[0]!;
++    const over = buildPlan(s, profile(), true);
++    expect(today(over).minutes).toBeGreaterThan(today(over).capacityMinutes);
++    const relieved = buildPlan(s, profile(), true, { adjustments: [{ kind: 'trabalho_pronto', assignmentId: 31 }] });
++    expect(today(over).minutes - today(relieved).minutes).toBe(8 * 25);
++  });
++
++  it('a ordem dos ajustes não muda o plano', () => {
++    const adj: PlanAdjustment[] = [prova(), { kind: 'foco', subjectId: 1, until: '2026-10-27' }, { kind: 'trabalho_pronto', assignmentId: 12 }];
++    expect(buildPlan(situation(), profile(), true, { adjustments: [...adj].reverse() })).toEqual(
++      buildPlan(situation(), profile(), true, { adjustments: adj }),
++    );
++  });
++});
+diff --git a/apps/api/test/plan.test.ts b/apps/api/test/plan.test.ts
+index 2e2fc3b..6658954 100644
+--- a/apps/api/test/plan.test.ts
++++ b/apps/api/test/plan.test.ts
+@@ -119,6 +119,19 @@ describe('plano (/study-plan)', () => {
+     expect(plan.days.flatMap((d) => d.items).some((i) => i.kind === 'pratica' && /cartões/.test(i.detail))).toBe(true);
+   });
+ 
++  it('com os pesos ainda no padrão, não diz quanto o trabalho vale na média; depois que o aluno informa, diz', async () => {
++    const t = makeApp();
++    const { agent } = await student(t);
++    const texts = async () => {
++      const plan = studyPlanSchema.parse((await agent.get(`/api/study-plan?today=${TODAY}`)).body);
++      return [...plan.priorities.flatMap((p) => p.reasons), ...plan.days.flatMap((d) => d.items.map((i) => i.reason))].join(' | ');
++    };
++    expect(await texts()).not.toMatch(/% da média/);
++    const g2 = (await agent.get('/api/assignments')).body.items.find((a: { title: string }) => a.title === 'Projeto G2');
++    expect((await agent.patch(`/api/assignments/${g2.id}`).send({ weight: 4 })).status).toBe(200);
++    expect(await texts()).toMatch(/100% da média/);
++  });
++
+   it('valida a data', async () => {
+     const t = makeApp();
+     const { agent } = await signup(t.app);
+diff --git a/apps/web/src/pages/StudyPlan.tsx b/apps/web/src/pages/StudyPlan.tsx
+index 4838f3e..726ae12 100644
+--- a/apps/web/src/pages/StudyPlan.tsx
++++ b/apps/web/src/pages/StudyPlan.tsx
+@@ -98,11 +98,13 @@ function WeekCard({ plan, today }: { plan: StudyPlan; today: string }) {
+           </p>
+         ) : (
+           <>
+-            {day.minutes > plan.capacityMinutes && (
++            {day.minutes > day.capacityMinutes && (
+               <p className="plan-warn small" role="note">
+-                {day.available
+-                  ? `Este dia passou do seu tempo de estudo (${formatMinutes(day.minutes)} de ${formatMinutes(plan.capacityMinutes)}). `
+-                  : `Este é um dia livre no seu diagnóstico, mas há prazos que não cabem antes (${formatMinutes(day.minutes)}). `}
++                {day.capacityMinutes > 0
++                  ? `Este dia passou do seu tempo de estudo (${formatMinutes(day.minutes)} de ${formatMinutes(day.capacityMinutes)}). `
++                  : day.available
++                    ? `Suas horas da semana não chegam a este dia, mas há prazos que não cabem antes (${formatMinutes(day.minutes)}). `
++                    : `Este é um dia livre no seu diagnóstico, mas há prazos que não cabem antes (${formatMinutes(day.minutes)}). `}
+                 Há muitos prazos perto: comece pelo que vale mais na média e, se puder, aumente as horas no diagnóstico.
+               </p>
+             )}
+diff --git a/apps/web/src/test/utils.tsx b/apps/web/src/test/utils.tsx
+index 93d6f7f..de4a64e 100644
+--- a/apps/web/src/test/utils.tsx
++++ b/apps/web/src/test/utils.tsx
+@@ -183,7 +183,7 @@ export const fakePlan = (over: Record<string, unknown> = {}, todayItems: unknown
+     today: '2026-11-06', personalized: false, weeklyMinutes: 600, blockMinutes: 25, breakMinutes: 5, capacityMinutes: 100,
+     priorities: [{ subjectId: 1, name: 'Banco de Dados', color: '#2563EB', score: 3, share: 100, reasons: ['3 tópicos em aberto'] }],
+     days: dates.map((date, i) => ({
+-      date, available: i !== 1 && i !== 2, minutes: i === 0 ? (todayItems as { minutes: number }[]).reduce((n, x) => n + x.minutes, 0) : 0,
++      date, available: i !== 1 && i !== 2, capacityMinutes: i !== 1 && i !== 2 ? 100 : 0, minutes: i === 0 ? (todayItems as { minutes: number }[]).reduce((n, x) => n + x.minutes, 0) : 0,
+       items: i === 0 ? todayItems : [],
+     })),
+     ...over,
+diff --git a/docs/pesquisa/tecnicas-de-estudo.md b/docs/pesquisa/tecnicas-de-estudo.md
+index 3edf6ba..6089384 100644
+--- a/docs/pesquisa/tecnicas-de-estudo.md
++++ b/docs/pesquisa/tecnicas-de-estudo.md
+@@ -119,7 +119,7 @@ O motor é uma função pura: Situação do aluno + perfil → plano dos próxim
+    - revisões espaçadas;
+    - revisão de aula.
+ 3. **Tempo livre:**
+-   - Cada dia de estudo tem uma capacidade: horas por semana ÷ dias de estudo, arredondada para blocos inteiros.
++   - Cada dia de estudo tem uma capacidade: os blocos inteiros que cabem nas horas por semana, espalhados pelos dias de estudo a partir da segunda. A soma nunca passa das horas informadas, e o mesmo dia da semana tem sempre o mesmo tempo.
+    - Os blocos que sobram vão para a disciplina mais "atrasada" em relação à sua parte, sem repetir a mesma disciplina em sequência no mesmo dia.
+    - Cada disciplina alterna estudar o próximo tópico (os "estudando" primeiro) e praticar de memória.
+ 
+diff --git a/packages/contracts/src/plan.ts b/packages/contracts/src/plan.ts
+index a6201ee..9b81374 100644
+--- a/packages/contracts/src/plan.ts
++++ b/packages/contracts/src/plan.ts
+@@ -237,6 +237,8 @@ export const planDaySchema = z.object({
+   date: dateOnly,
+   /** Dia marcado como disponível no diagnóstico. */
+   available: z.boolean(),
++  /** Tempo de estudo deste dia (blocos inteiros). A soma da semana não passa das horas informadas. */
++  capacityMinutes: z.number().int(),
+   minutes: z.number().int(),
+   items: z.array(planItemSchema),
+ });
+@@ -261,7 +263,7 @@ export const studyPlanSchema = z.object({
+   weeklyMinutes: z.number().int(),
+   blockMinutes: z.number().int(),
+   breakMinutes: z.number().int(),
+-  /** Tempo de estudo de um dia disponível (blocos inteiros). Prazos podem passar disso; a tela avisa. */
++  /** Maior tempo de estudo de um dia (blocos inteiros); o de cada dia está em `days[].capacityMinutes`. */
+   capacityMinutes: z.number().int(),
+   priorities: z.array(subjectPrioritySchema),
+   days: z.array(planDaySchema),
+@@ -270,6 +272,43 @@ export type StudyPlan = z.infer<typeof studyPlanSchema>;
+ 
+ export const PLAN_HORIZON_DAYS = 7;
+ 
++// ---------------------------------------------------------------------------
++// Ajustes do plano (o aluno declara; a IA só pode PROPOR um destes)
++// ---------------------------------------------------------------------------
++
++/** Uma prova pode ser informada com até 60 dias de antecedência. */
++export const EXAM_MAX_DAYS_AHEAD = 60;
++/** "Essa semana", "até sexta": ajustes temporários duram no máximo 14 dias. */
++export const ADJUSTMENT_MAX_DAYS = 14;
++
++/**
++ * Ajuste do plano: um fato ou uma preferência que o aluno declarou e que o motor sabe aplicar. A lista é FECHADA:
++ * não existe ajuste que mude nota, peso ou prazo de trabalho (esses vêm do LEX). Ids (disciplina, trabalho) são
++ * conferidos contra a Situação do aluno pelo motor (`checkAdjustment`) antes de valer.
++ */
++export const planAdjustmentSchema = z.discriminatedUnion('kind', [
++  /** "Tenho prova de Redes na sexta": sessões de recuperação espaçadas antes da prova e mais prioridade. */
++  z.object({
++    kind: z.literal('prova'),
++    subjectId: z.number().int(),
++    date: dateOnly,
++    title: z.string().trim().min(1, 'Dê um nome à prova.').max(80),
++  }),
++  /** "Essa semana trabalho e só tenho 3 horas": tempo por semana nas datas de `from` a `until`. */
++  z.object({
++    kind: z.literal('tempo'),
++    weeklyMinutes: z.number().int().min(0).max(60 * 60),
++    from: dateOnly,
++    until: dateOnly,
++  }),
++  /** "Já terminei o trabalho de BD": o plano para de marcar etapas dele (a situação no LEX não muda). */
++  z.object({ kind: z.literal('trabalho_pronto'), assignmentId: z.number().int() }),
++  /** "Quero focar em IA": mais prioridade para a disciplina até `until`. */
++  z.object({ kind: z.literal('foco'), subjectId: z.number().int(), until: dateOnly }),
++]);
++export type PlanAdjustment = z.infer<typeof planAdjustmentSchema>;
++export type PlanAdjustmentKind = PlanAdjustment['kind'];
++
+ /** Levar as tarefas de um dia do plano para as Metas do dia. */
+ export const applyPlanDayInputSchema = z.object({
+   /** Data local do aluno (início do plano). */

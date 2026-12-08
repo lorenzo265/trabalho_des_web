@@ -50,7 +50,7 @@ export function lessonRoutes(ctx: Ctx): Router {
     const id = intParam(req);
     const patch = parseBody(assignmentPatchSchema, req.body);
     if (!one(db, 'select 1 as x from assignments where id = ? and user_id = ?', id, userId)) throw notFound('Trabalho');
-    run(db, 'update assignments set weight = ? where id = ? and user_id = ?', patch.weight, id, userId);
+    run(db, 'update assignments set weight = ?, weight_informed = 1 where id = ? and user_id = ?', patch.weight, id, userId);
     const row = one<AssignmentRow>(
       db,
       `select a.*, s.name as subject_name, s.color as subject_color

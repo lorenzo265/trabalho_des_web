@@ -4,7 +4,7 @@ PoC **local** (só `localhost`) em TypeScript, com foco no frontend. O projeto e
 
 | Frente | Pasta | O que faz |
 |---|---|---|
-| **1. Telas** | `apps/web` | Interface React (mobile-first): Login, Dashboard, Disciplinas, Tutor IA, Progresso, Aulas, Calendário, Perfil, Admin |
+| **1. Telas** | `apps/web` | Interface React (mobile-first): Login, Dashboard, Disciplinas, Tutor IA (propostas com confirmação), Plano de estudos, Progresso, Aulas, Calendário, Perfil, Admin |
 | **2. Acessos** | `apps/api` (módulos `auth`, `access`, `admin`) | Cadastro/login, sessão por dispositivo, **log de acesso**, área do administrador |
 | **3. Aulas** | `apps/scraper` (+ `sync`/`lessons`/`changes`/`calendar` na API) | Scraper Playwright que lê disciplinas, aulas e trabalhos (com um portal mock para desenvolver), detecta o que mudou a cada sincronização e exporta a agenda em `.ics` |
 
@@ -36,11 +36,29 @@ você escolher, sem scripts e com dados pessoais mascarados, para escrever o ada
 ## O que o app faz além do básico
 
 - **Novidades da faculdade:** a cada sincronização o app compara com a anterior e mostra trabalho novo, prazo alterado, nota lançada, aula remarcada e sala alterada (cartão em *Aulas*, aviso no *Início* e selo no menu). A primeira sincronização é só a linha de base e não gera novidades. Para ver isso na demonstração: sincronize, rode `npm run portal:mudar` (o portal mock passa a mostrar mudanças) e sincronize de novo; `npm run portal:reset` desfaz. As datas do portal mock são relativas ao dia de hoje em Brasília, e os dois comandos congelam esse dia (até o próximo `portal:reset` ou até o portal reiniciar): assim a virada da meia-noite entre uma sincronização e outra não aparece como novidade.
-- **Lembretes de prazo** no *Início*: o que vence hoje, amanhã, em até 3 dias ou venceu há até 7 dias; dá para dispensar, e o lembrete volta se a urgência aumentar. Não há push nem e-mail (fora do PoC).
+- **Lembretes de prazo** no *Início*: o que vence hoje, amanhã, em até 3 dias ou venceu há até 7 dias; dá para dispensar, e o lembrete volta se a urgência aumentar. Não há push nem e-mail (fora do PoC). A regra de quais prazos contam é uma só, em `packages/contracts/src/deadlines.ts`, usada pelo front (lembretes, *Prazos próximos*) e pela API (Tutor, plano): trabalho a fazer que venceu há mais de 7 dias sai dessas listas e continua na tela *Aulas*; o Tutor só recebe quantos são, para sugerir marcá-los como entregues.
 - **Calendário** (mês e semana) com aulas e prazos nas cores das disciplinas e **exportação `.ics`** para Google Agenda, Outlook ou Calendário da Apple. O arquivo é um download autenticado (não é um feed assinável: o app roda só em `localhost`).
-- **Notas e projeção** por disciplina (aba *Trabalhos*): média ponderada, meta de média e *quanto preciso tirar* nos trabalhos que faltam. Meta e pesos são do aluno e o sync não os sobrescreve; a nota, o prazo e a situação vêm da faculdade.
-- **Tutor com contexto:** além do nome da disciplina, o Tutor recebe tópicos pendentes, próximas aulas e prazos (limitados, e tratados como dados, nunca como instruções).
+- **Notas e projeção** por disciplina (aba *Trabalhos*): média ponderada, meta de média e *quanto preciso tirar* nos trabalhos que faltam. Meta e pesos são do aluno e o sync não os sobrescreve; a nota, o prazo e a situação vêm da faculdade. Mudar um peso marca o trabalho como "peso informado": é isso que libera o plano a dizer "vale X% da média".
+- **Modelo do Tutor:** o padrão é a **demonstração** (respostas simuladas, sem chave e sem custo). Com `TUTOR_ANTHROPIC_API_KEY` o Tutor usa o Claude pelo SDK oficial da Anthropic (modelo e esforço em `TUTOR_ANTHROPIC_MODEL` e `TUTOR_ANTHROPIC_EFFORT`, cache de prompt, recusa e corte tratados); com `OPENROUTER_API_KEY`, o OpenRouter. Se as duas chaves existirem, vale a da Anthropic e o log avisa. O nome da variável do Claude é próprio para que um `ANTHROPIC_API_KEY` do seu terminal não ligue a IA paga sem querer. Com IA real, a tela do Tutor avisa o aluno do que é enviado (inclusive notas e trechos dos materiais). O custo com chave real ainda não foi medido (ver `docs/deploy.md`). Cada turno é um módulo (`runTutorTurn`, em `apps/api/src/modules/chat/turn.ts`) que devolve os eventos do contrato SSE; a rota só os emoldura.
+- **Tutor com contexto:** além do nome da disciplina, o Tutor recebe tópicos em aberto, próximas aulas, trabalhos a fazer com prazo e, na conversa de uma disciplina, a média atual e quanto precisa tirar nos trabalhos sem nota (limitados, e tratados como dados, nunca como instruções). Tudo vem da *Situação do aluno* (`apps/api/src/modules/situation/`), lida uma vez por mensagem e a mesma que o Plano de estudos usa. Na tela e no texto do Tutor, trabalho `pendente` do LEX aparece como **a fazer**, e entregue sem nota como **aguardando nota**.
+- **Tutor que propõe, você confirma:** quando você pede uma mudança no chat ("terminei normalização", "tenho prova de Redes na sexta"), o Tutor não altera nada sozinho: ele prepara uma **proposta** (concluir um tópico, criar ou mover uma meta dos próximos 7 dias, avisar uma prova, pouco tempo na semana, trabalho pronto ou foco) que você confirma ("Confirmar") ou recusa ("Agora não") num cartão dentro da conversa, que continua lá ao recarregar e, depois de confirmado, mostra "Feito" com o link para o Plano de estudos, a disciplina ou o Início; vale por 24 h e é conferida de novo na hora de aplicar. O Tutor nunca apaga nada nem mexe em notas, pesos, tempo estudado ou dados do LEX. A API é `GET /api/chats/:id/proposals` e `POST /api/proposals/:id/confirm|reject`. Funciona com o Claude (ferramentas) e na demonstração (frases fixas, sem custo); o OpenRouter é só texto.
 - **Materiais da disciplina (PoC):** na aba *Materiais* da disciplina o aluno envia o .zip que o favorito do LEX baixou. Os arquivos ficam só na conta dele, organizados pelas pastas do LEX, e abrem no navegador. O texto de PDF, PPTX, DOCX, HTML e TXT é extraído em segundo plano e indexado (SQLite FTS5, sem acento); a cada pergunta, o Tutor recebe os trechos mais relevantes daquela disciplina e cita a fonte (`[aula1.pdf, p. 3]`). Os trechos vão no prompt como dados, nunca como instruções.
+
+- **Diagnóstico e Plano de estudos** (*Plano de estudos* no menu, cartão *Plano de hoje* no *Início*):
+  - **Diagnóstico** (`/plano/diagnostico`): 13 perguntas sobre tempo, foco, hábitos, prazos, ansiedade e distrações. Não mede "estilo de aprendizagem", que não tem evidência.
+  - **Plano dos próximos 7 dias:** montado com os dados do aluno (notas e quanto falta para a meta, prazos e o peso de cada trabalho, tópicos, aulas e tempo estudado) e com técnicas comprovadas:
+    - revisão espaçada;
+    - prática de recuperação;
+    - prática intercalada;
+    - autoexplicação;
+    - trabalhos em etapas com prazo interno;
+    - autoavaliação com critérios.
+  - **Em cada tarefa:** o porquê, a técnica e um atalho para fazer com o Tutor IA (o pedido já vem escrito, e o tutor faz perguntas em vez de entregar a resposta).
+  - **Sem passar das horas:** cada dia tem um tempo de estudo (blocos inteiros que cabem nas horas por semana) e a soma da semana nunca passa do que o aluno informou. As etapas de um trabalho têm tamanho em minutos (não dependem do foco) e se espalham pelos dias com tempo livre antes do prazo; quando mesmo assim não cabe, o dia fica com um aviso amarelo. O "% da média" só aparece quando o aluno informou os pesos da disciplina.
+  - **Ajustar a semana** (formulário na tela do plano, funciona sem chave de IA): *prova* (questões, simulado e revisão dos erros nos dias antes, até 60 dias à frente), *tempo* (horas por semana só por um período, no máximo 14 dias), *trabalho pronto* (o plano para de marcar etapas dele; vale até o LEX mudar a situação ou prazo + 7 dias) e *foco* (mais tempo para uma matéria, no máximo 14 dias). A lista de tipos é fechada: não existe ajuste de nota, peso ou prazo. Os ajustes ficam guardados, aparecem numa lista com "Remover" e somem sozinhos quando vencem.
+  - **Levar para as metas do dia:** copia as tarefas de um dia para as Metas.
+  - **Tutor IA:** com o diagnóstico feito, o tutor também recebe o modelo de estudo e o plano de hoje.
+  - **Pesquisa com as fontes:** [`docs/pesquisa/tecnicas-de-estudo.md`](docs/pesquisa/tecnicas-de-estudo.md). Código: `apps/api/src/modules/plan/` (motor puro em `engine.ts`) sobre `apps/api/src/modules/situation/` (leitura e regras).
 
 ## App instalável (PWA)
 
@@ -148,8 +166,21 @@ Imagem Docker única (API + front, LEX por HTTP, sem navegador no servidor): vej
 ## Documentação
 
 - [Estrutura e tech stack do PoC](docs/superpowers/specs/2026-10-23-poc-estrutura-stack.md) ← **comece aqui**
+- [Vocabulário do projeto](CONTEXT.md): os termos do domínio (Situação do aluno, Plano de estudos, Ajuste do plano, Proposta...) e onde moram no código
 - [Reconhecimento do portal da faculdade](docs/recon/README.md) (`npm run recon`)
+- [Técnicas de estudo com evidência](docs/pesquisa/tecnicas-de-estudo.md): base do Diagnóstico e do Plano de estudos
+- [Revisão de arquitetura](docs/arquitetura/revisao-arquitetura-2026-12-08.html) e [avaliação de viabilidade dos 7 candidatos](docs/arquitetura/viabilidade/README.md), com os protótipos em `docs/arquitetura/viabilidade/spikes/`
 - [Briefing](docs/superpowers/specs/2026-10-09-studypilot-briefing-design.md) e [SDD](docs/superpowers/specs/2026-10-09-studypilot-sdd-design.md) — visão de longo prazo (escala)
+
+## Contribuindo
+
+- **Antes de nomear algo, leia o [vocabulário](CONTEXT.md)** ("a fazer", "aguardando nota", Situação do aluno, Ajuste do plano, Proposta...) e use os mesmos termos na tela, nos prompts e no código.
+- **Consulta nova (um `GET` lido com `useQuery`)? Some a raiz dela em `QUERY_READS`, em `apps/web/src/lib/queries.ts`**, com os domínios que o SQL da rota lê (a lista de domínios é `DOMAINS`, em `packages/contracts/src/domains.ts`). É assim que uma escrita (formulário, evento `changed` do Tutor, sync) sabe o que recarregar. Consulta de sync, LEX, dispositivos ou administração entra em `INFRASTRUCTURE_QUERIES`. Um teste (`invalidation.test.tsx`) falha se a consulta não estiver em nenhuma das duas listas.
+- **Mudou um `SELECT` de uma rota `GET`?** Confira se `QUERY_READS` ainda diz o que ela lê. Uma escrita nova invalida pelo domínio (`useInvalidateDomains()`), nunca por chave de consulta.
+- **Evento novo no chat (SSE)?** Nasce em `chatEventSchema` (`packages/contracts/src/chat.ts`): o compilador cobra o turno do Tutor (`runTutorTurn` devolve esse mesmo tipo) e o `dispatch` de `apps/web/src/lib/sse.ts`.
+- **Escrita nova de metas ou tópicos (rota, plano, seed, futuramente a IA)?** Passa por `applyStudyActions` (`apps/api/src/modules/actions/apply.ts`), nunca por `insert`/`update` solto: o módulo valida com o schema de `packages/contracts/src/actions.ts` (`goal.create`, `goal.update`, `topic.create`, `topic.update`), confere o dono, usa data de calendário real, mantém `done_at` e a posição do tópico, aplica o lote numa transação só e devolve o resultado de cada ação e os domínios alterados (`changed`, a lista única `DOMAINS`). Ação nova = um caso no `switch` e um schema na união. O que a IA pode propor é o recorte `tutorActionSchema` (e a lista do que ela nunca faz está escrita ao lado dele). Erro de regra de negócio em módulo é `DomainError` (`not_found`, `invalid`, `conflict`): só o `errorHandler` o traduz para 404, 422 e 409.
+- **Regra nova sobre o que o aluno tem a fazer ("a fazer", "em aberto", "hoje")?** Vai em `apps/api/src/modules/situation/rules.ts`, pura, e quem lê recebe a `StudentSituation` (Plano e Tutor não fazem consulta própria). Prazos: `packages/contracts/src/deadlines.ts`.
+- **Fato novo no contexto do Tutor?** Entra em `TutorRequest` (`apps/api/src/modules/chat/llm.ts`), que é o pedido único; cada modelo (demonstração, OpenRouter, Claude) o traduz. As regras fixas ficam em `TUTOR_RULES` (`prompt.ts`): texto igual para todo aluno, porque é o primeiro bloco do cache de prompt do Claude. Quem recebe ignora evento que não conhece (o PWA pode estar com um front antigo).
 
 ## Segredos
 

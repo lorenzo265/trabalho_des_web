@@ -177,7 +177,7 @@ await new Promise((ok) => lexServer.listen(LEX_PORT, ok));
 
 // ------------------------------------------------------------------ API do EduMind (build de produção), em modo LEX
 const env = { ...process.env };
-for (const k of Object.keys(env)) if (/^(GOOGLE_|PUBLIC_URL|OPENROUTER_|PORT$|LEX_|PORTAL_|SCRAPER_|MATERIALS_)/.test(k)) delete env[k];
+for (const k of Object.keys(env)) if (/^(GOOGLE_|PUBLIC_URL|OPENROUTER_|TUTOR_|PORT$|LEX_|PORTAL_|SCRAPER_|MATERIALS_)/.test(k)) delete env[k];
 const apiProc = spawn(join(ROOT, 'node_modules', '.bin', 'tsx'), ['apps/api/src/server.ts'], {
   cwd: ROOT,
   env: {
@@ -291,7 +291,7 @@ await step('logado no LEX, o favorito lê tudo na página do LEX e abre o EduMin
   await tab.waitForURL(`${BASE}/importar-lex`);
   await tab.getByRole('heading', { name: 'Confira o que veio do LEX' }).waitFor();
   assert(new URL(tab.url()).hash === '', 'os dados ficaram no endereço');
-  await tab.getByText(/2 disciplinas, 3 trabalhos \(2 pendentes, 1 com nota\)/).waitFor();
+  await tab.getByText(/2 disciplinas, 3 trabalhos \(2 a fazer, 1 com nota\)/).waitFor();
   await tab.getByText('DESENVOLVIMENTO PARA DISPOSITIVOS MÓVEIS').waitFor();
   await tab.getByText('Carla Souza').waitFor();
   assert((await tab.getByText('DISCIPLINA PASSADA').count()) === 0, 'trouxe disciplina de semestre passado');

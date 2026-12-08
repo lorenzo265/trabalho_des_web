@@ -1,7 +1,8 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { LlmError } from '../src/modules/chat/llm';
+import { LlmError, type TutorRequest } from '../src/modules/chat/llm';
+import { TUTOR_RULES } from '../src/modules/chat/prompt';
 import { OpenRouterLlm } from '../src/modules/chat/openrouter';
 
 let server: Server | undefined;
@@ -17,14 +18,16 @@ async function fake(handler: (req: IncomingMessage, body: any, res: import('node
   return `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
 }
 
-const request = {
-  system: 'SISTEMA',
-  history: [{ role: 'user' as const, content: 'oi' }],
-  context: { firstName: 'Ana', subjectName: null, level: 'superior' as const },
+const request: TutorRequest = {
+  student: { firstName: 'Ana', level: 'superior' },
+  subjectName: null,
+  study: { today: '2026-11-06', subject: null, topics: [], lessons: [], assignments: [], staleAssignments: 0, openTopicsBySubject: [] },
+  materials: [],
+  history: [{ role: 'user', content: 'oi' }],
 };
 const collect = async (llm: OpenRouterLlm, signal?: AbortSignal) => {
   const out: string[] = [];
-  for await (const p of llm.stream({ ...request, signal })) out.push(p);
+  for await (const p of llm.stream(request, signal)) out.push(p);
   return out;
 };
 
@@ -49,7 +52,8 @@ describe('OpenRouterLlm', () => {
     expect(seen.url).toBe('/chat/completions');
     expect(seen.auth).toBe('Bearer sk-teste');
     expect(seen.body).toMatchObject({ model: 'modelo/x', stream: true, temperature: 0.4, max_tokens: 700 });
-    expect(seen.body.messages).toEqual([{ role: 'system', content: 'SISTEMA' }, { role: 'user', content: 'oi' }]);
+    const system = `${TUTOR_RULES}\n\nAluno: Ana. Nível: ensino superior.\nConversa geral (sem disciplina definida).`;
+    expect(seen.body.messages).toEqual([{ role: 'system', content: system }, { role: 'user', content: 'oi' }]);
   });
 
   it.each([
@@ -90,7 +94,7 @@ describe('OpenRouterLlm', () => {
     });
     const ctl = new AbortController();
     const out: string[] = [];
-    for await (const p of new OpenRouterLlm({ apiKey: 'k', model: 'm', baseUrl }).stream({ ...request, signal: ctl.signal })) {
+    for await (const p of new OpenRouterLlm({ apiKey: 'k', model: 'm', baseUrl }).stream(request, ctl.signal)) {
       out.push(p);
       ctl.abort();
     }

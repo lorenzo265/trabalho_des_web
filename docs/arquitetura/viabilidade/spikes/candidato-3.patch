@@ -1,0 +1,697 @@
+diff --git a/apps/api/src/lib/errors.ts b/apps/api/src/lib/errors.ts
+index b76bd7d..793a312 100644
+--- a/apps/api/src/lib/errors.ts
++++ b/apps/api/src/lib/errors.ts
+@@ -19,3 +19,16 @@ export const tooMany = (retryAfterSeconds: number) =>
+     `Muitas tentativas. Tente de novo em ${Math.max(1, Math.ceil(retryAfterSeconds / 60))} min.`,
+     { 'Retry-After': String(retryAfterSeconds) },
+   );
++
++/**
++ * Erro de regra de negócio, sem HTTP: módulos de domínio lançam este; só o `errorHandler` traduz para status
++ * (`not_found` → 404, `invalid` → 422 `validation_error`, `conflict` → 409).
++ */
++export class DomainError extends Error {
++  constructor(
++    public readonly kind: 'not_found' | 'invalid' | 'conflict',
++    message: string,
++  ) {
++    super(message);
++  }
++}
+diff --git a/apps/api/src/middleware/errors.ts b/apps/api/src/middleware/errors.ts
+index b09d369..4b546d2 100644
+--- a/apps/api/src/middleware/errors.ts
++++ b/apps/api/src/middleware/errors.ts
+@@ -1,5 +1,7 @@
+ import type { NextFunction, Request, Response } from 'express';
+-import { HttpError } from '../lib/errors';
++import { DomainError, HttpError } from '../lib/errors';
++
++const DOMAIN_STATUS = { not_found: [404, 'not_found'], invalid: [422, 'validation_error'], conflict: [409, 'conflict'] } as const;
+ 
+ export function notFoundHandler(_req: Request, _res: Response, next: NextFunction): void {
+   next(new HttpError(404, 'not_found', 'Rota não encontrada.'));
+@@ -17,6 +19,11 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next:
+     res.status(err.status).json({ error: { code: err.code, message: err.message } });
+     return;
+   }
++  if (err instanceof DomainError) {
++    const [status, code] = DOMAIN_STATUS[err.kind];
++    res.status(status).json({ error: { code, message: err.message } });
++    return;
++  }
+   const e = err as { type?: string; status?: number };
+   if (e?.type === 'entity.parse.failed') {
+     res.status(400).json({ error: { code: 'invalid_json', message: 'JSON inválido.' } });
+diff --git a/apps/api/src/modules/actions/apply.ts b/apps/api/src/modules/actions/apply.ts
+new file mode 100644
+index 0000000..5b731f2
+--- /dev/null
++++ b/apps/api/src/modules/actions/apply.ts
+@@ -0,0 +1,151 @@
++import {
++  studyActionsSchema,
++  type StudyAction,
++  type StudyActionInput,
++  type StudyActionOutcome,
++  type StudyActionsResult,
++  type StudyDomain,
++} from '@edumind/contracts';
++import { insert, one, run, type Db } from '../../db/db';
++import type { TopicRow } from '../../db/rows';
++import { isRealDate } from '../../lib/dates';
++import { DomainError } from '../../lib/errors';
++
++/**
++ * Ações de estudo: o único caminho de escrita de metas do dia e tópicos.
++ *
++ * Interface: `applyStudyActions(db, userId, actions, { now })`.
++ * - Valida cada ação com o schema dos contratos e confere datas de calendário reais.
++ * - Confere o dono: disciplina, meta e tópico precisam ser do `userId` (de outro aluno = `not_found`).
++ * - Aplica o lote numa transação: se uma ação falha, nada é gravado (erro com o índice da ação).
++ * - Mantém `done_at` coerente (preenche ao concluir, mantém se já estava concluído, limpa ao reabrir).
++ * - Devolve o resultado de cada ação e os domínios alterados.
++ * Pode ser chamada dentro de outra transação (o better-sqlite3 usa savepoint).
++ */
++
++/** Falha de uma ação do lote. `index` = posição da ação na lista (-1 = o lote inteiro). */
++export class StudyActionError extends DomainError {
++  constructor(
++    kind: DomainError['kind'],
++    message: string,
++    public readonly index: number,
++  ) {
++    super(kind, message);
++  }
++}
++
++export interface ApplyOptions {
++  /** Instante (ISO) gravado em `done_at`. Rotas passam `ctx.now()`; o seed passa o "agora" da demonstração. */
++  now: string;
++}
++
++const DOMAIN: Record<StudyAction['type'], StudyDomain> = {
++  'goal.create': 'goals',
++  'goal.update': 'goals',
++  'topic.update': 'topics',
++};
++
++export function applyStudyActions(
++  db: Db,
++  userId: number,
++  input: readonly StudyActionInput[],
++  opts: ApplyOptions,
++): StudyActionsResult {
++  const parsed = studyActionsSchema.safeParse(input);
++  if (!parsed.success) {
++    const issue = parsed.error.issues[0];
++    const index = typeof issue?.path[0] === 'number' ? issue.path[0] : -1;
++    throw new StudyActionError('invalid', issue?.message ?? 'Ação inválida.', index);
++  }
++  const actions = parsed.data;
++  return db.transaction((): StudyActionsResult => {
++    const results: StudyActionOutcome[] = [];
++    const changed = new Set<StudyDomain>();
++    actions.forEach((action, index) => {
++      const r = applyOne(db, userId, action, opts.now, (kind, message) => new StudyActionError(kind, message, index));
++      results.push(r);
++      if (r.outcome !== 'skipped') changed.add(DOMAIN[action.type]);
++    });
++    return { results, changed: [...changed] };
++  })();
++}
++
++type Fail = (kind: DomainError['kind'], message: string) => StudyActionError;
++
++/** Regra única do `done_at` (metas e tópicos). */
++const doneAtAfter = (wasDone: boolean, previous: string | null, isDone: boolean, now: string): string | null =>
++  isDone ? (wasDone ? previous : now) : null;
++
++function realDate(value: string, label: string, fail: Fail): void {
++  if (!isRealDate(value)) throw fail('invalid', `${label} inexistente.`);
++}
++
++function applyOne(db: Db, userId: number, a: StudyAction, now: string, fail: Fail): StudyActionOutcome {
++  switch (a.type) {
++    case 'goal.create': {
++      realDate(a.goalDate, 'Data', fail);
++      if (!one(db, 'select 1 as x from subjects where id = ? and user_id = ?', a.subjectId, userId)) {
++        throw fail('not_found', 'Disciplina não encontrada.');
++      }
++      if (a.ifExists === 'skip') {
++        const same = one<{ id: number }>(
++          db,
++          'select id from daily_goals where user_id = ? and subject_id = ? and goal_date = ? and description = ?',
++          userId, a.subjectId, a.goalDate, a.description,
++        );
++        if (same) return { type: a.type, id: same.id, outcome: 'skipped' };
++      }
++      const id = insert(
++        db,
++        `insert into daily_goals (user_id, subject_id, goal_date, description, target_minutes)
++         values (?, ?, ?, ?, ?)`,
++        userId, a.subjectId, a.goalDate, a.description, a.targetMinutes,
++      );
++      return { type: a.type, id, outcome: 'created' };
++    }
++
++    case 'goal.update': {
++      if (a.goalDate) realDate(a.goalDate, 'Data', fail);
++      const g = one<{ id: number; description: string; target_minutes: number | null; goal_date: string; done: number; done_at: string | null }>(
++        db,
++        'select id, description, target_minutes, goal_date, done, done_at from daily_goals where id = ? and user_id = ?',
++        a.goalId, userId,
++      );
++      if (!g) throw fail('not_found', 'Meta não encontrada.');
++      const done = a.done ?? g.done === 1;
++      run(
++        db,
++        'update daily_goals set description = ?, target_minutes = ?, goal_date = ?, done = ?, done_at = ? where id = ?',
++        a.description ?? g.description,
++        a.targetMinutes === undefined ? g.target_minutes : a.targetMinutes,
++        a.goalDate ?? g.goal_date,
++        done ? 1 : 0,
++        doneAtAfter(g.done === 1, g.done_at, done, now),
++        g.id,
++      );
++      return { type: a.type, id: g.id, outcome: 'updated' };
++    }
++
++    case 'topic.update': {
++      if (a.dueDate) realDate(a.dueDate, 'Prazo', fail);
++      const t = one<TopicRow>(
++        db,
++        'select t.* from topics t join subjects s on s.id = t.subject_id where t.id = ? and s.user_id = ?',
++        a.topicId, userId,
++      );
++      if (!t) throw fail('not_found', 'Tópico não encontrado.');
++      const status = a.status ?? t.status;
++      run(
++        db,
++        'update topics set title = ?, notes = ?, due_date = ?, status = ?, done_at = ? where id = ?',
++        a.title ?? t.title,
++        a.notes === undefined ? t.notes : a.notes || null,
++        a.dueDate === undefined ? t.due_date : a.dueDate,
++        status,
++        doneAtAfter(t.status === 'concluido', t.done_at, status === 'concluido', now),
++        t.id,
++      );
++      return { type: a.type, id: t.id, outcome: 'updated' };
++    }
++  }
++}
+diff --git a/apps/api/src/modules/goals/repo.ts b/apps/api/src/modules/goals/repo.ts
+deleted file mode 100644
+index 1acdd1e..0000000
+--- a/apps/api/src/modules/goals/repo.ts
++++ /dev/null
+@@ -1,21 +0,0 @@
+-import { insert, type Db } from '../../db/db';
+-
+-export interface NewGoal {
+-  subjectId: number;
+-  goalDate: string;
+-  description: string;
+-  targetMinutes: number | null;
+-}
+-
+-/**
+- * Grava uma meta do dia. Quem chama já validou a entrada e confirmou que a disciplina é do usuário
+- * (rota de Metas e "Levar para as metas" do Plano de estudos).
+- */
+-export function insertGoal(db: Db, userId: number, g: NewGoal): number {
+-  return insert(
+-    db,
+-    `insert into daily_goals (user_id, subject_id, goal_date, description, target_minutes)
+-     values (?, ?, ?, ?, ?)`,
+-    userId, g.subjectId, g.goalDate, g.description, g.targetMinutes,
+-  );
+-}
+diff --git a/apps/api/src/modules/goals/routes.ts b/apps/api/src/modules/goals/routes.ts
+index bbff175..220fc8f 100644
+--- a/apps/api/src/modules/goals/routes.ts
++++ b/apps/api/src/modules/goals/routes.ts
+@@ -4,11 +4,10 @@ import type { Ctx } from '../../context';
+ import { all, one, run } from '../../db/db';
+ import type { GoalRow } from '../../db/rows';
+ import { HttpError, notFound } from '../../lib/errors';
+-import { assertRealDate, intParam, parseBody, qsDate } from '../../lib/http';
++import { intParam, parseBody, qsDate } from '../../lib/http';
+ import { toGoal } from '../../lib/mappers';
+ import { requireAuth } from '../../middleware/auth';
+-import { requireSubject } from '../subjects/repo';
+-import { insertGoal } from './repo';
++import { applyStudyActions } from '../actions/apply';
+ 
+ const GOAL_SQL = `
+   select g.*, s.name as subject_name, s.color as subject_color
+@@ -39,30 +38,16 @@ export function goalRoutes(ctx: Ctx): Router {
+   r.post('/goals', (req, res) => {
+     const userId = req.auth!.user.id;
+     const input = parseBody(goalInputSchema, req.body);
+-    assertRealDate(input.goalDate);
+-    requireSubject(db, userId, input.subjectId);
+-    const id = insertGoal(db, userId, input);
+-    res.status(201).json(toGoal(ownedGoal(userId, id)));
++    const [created] = applyStudyActions(db, userId, [{ type: 'goal.create', ...input }], { now: ctx.now() }).results;
++    res.status(201).json(toGoal(ownedGoal(userId, created!.id)));
+   });
+ 
+   r.patch('/goals/:id', (req, res) => {
+     const userId = req.auth!.user.id;
+-    const current = ownedGoal(userId, intParam(req));
++    const goalId = intParam(req);
+     const patch = parseBody(goalPatchSchema, req.body);
+-    if (patch.goalDate) assertRealDate(patch.goalDate);
+-    const done = patch.done === undefined ? current.done === 1 : patch.done;
+-    const doneAt = done ? (current.done === 1 ? current.done_at : ctx.now()) : null;
+-    run(
+-      db,
+-      'update daily_goals set description = ?, target_minutes = ?, goal_date = ?, done = ?, done_at = ? where id = ?',
+-      patch.description ?? current.description,
+-      patch.targetMinutes === undefined ? current.target_minutes : patch.targetMinutes,
+-      patch.goalDate ?? current.goal_date,
+-      done ? 1 : 0,
+-      doneAt,
+-      current.id,
+-    );
+-    res.json(toGoal(ownedGoal(userId, current.id)));
++    applyStudyActions(db, userId, [{ type: 'goal.update', goalId, ...patch }], { now: ctx.now() });
++    res.json(toGoal(ownedGoal(userId, goalId)));
+   });
+ 
+   r.delete('/goals/:id', (req, res) => {
+diff --git a/apps/api/src/modules/plan/routes.ts b/apps/api/src/modules/plan/routes.ts
+index 4ca2615..c9e79f7 100644
+--- a/apps/api/src/modules/plan/routes.ts
++++ b/apps/api/src/modules/plan/routes.ts
+@@ -7,12 +7,12 @@ import {
+   type StudyProfileResponse,
+ } from '@edumind/contracts';
+ import type { Ctx } from '../../context';
+-import { all, one } from '../../db/db';
++import { all } from '../../db/db';
+ import { HttpError } from '../../lib/errors';
+ import { addDays, dateInZone } from '../../lib/dates';
+ import { assertRealDate, parseBody, qsDate } from '../../lib/http';
+ import { requireAuth } from '../../middleware/auth';
+-import { insertGoal } from '../goals/repo';
++import { applyStudyActions } from '../actions/apply';
+ import { loadStudyProfile, planFor, saveStudyProfile } from './repo';
+ 
+ /** Diagnóstico de estudo (perfil) e Plano de estudos dos próximos 7 dias. */
+@@ -58,22 +58,23 @@ export function planRoutes(ctx: Ctx): Router {
+       throw new HttpError(422, 'validation_error', 'Escolha um dia dentro do plano (hoje até daqui a 6 dias).');
+     }
+     const day = planFor(db, userId, input.today).days.find((d) => d.date === input.date);
+-    const result: ApplyPlanDayResult = { created: 0, skipped: 0 };
+-    db.transaction(() => {
+-      for (const item of day?.items ?? []) {
+-        const exists = one<{ id: number }>(
+-          db,
+-          'select id from daily_goals where user_id = ? and subject_id = ? and goal_date = ? and description = ?',
+-          userId, item.subjectId, item.date, item.title,
+-        );
+-        if (exists) {
+-          result.skipped += 1;
+-          continue;
+-        }
+-        insertGoal(db, userId, { subjectId: item.subjectId, goalDate: item.date, description: item.title, targetMinutes: item.minutes });
+-        result.created += 1;
+-      }
+-    })();
++    const { results } = applyStudyActions(
++      db,
++      userId,
++      (day?.items ?? []).map((item) => ({
++        type: 'goal.create' as const,
++        subjectId: item.subjectId,
++        goalDate: item.date,
++        description: item.title,
++        targetMinutes: item.minutes,
++        ifExists: 'skip' as const,
++      })),
++      { now: ctx.now() },
++    );
++    const result: ApplyPlanDayResult = {
++      created: results.filter((r) => r.outcome === 'created').length,
++      skipped: results.filter((r) => r.outcome === 'skipped').length,
++    };
+     res.json(result);
+   });
+ 
+diff --git a/apps/api/src/modules/topics/routes.ts b/apps/api/src/modules/topics/routes.ts
+index 4108739..1448f30 100644
+--- a/apps/api/src/modules/topics/routes.ts
++++ b/apps/api/src/modules/topics/routes.ts
+@@ -7,6 +7,7 @@ import { notFound } from '../../lib/errors';
+ import { assertRealDate, intParam, parseBody } from '../../lib/http';
+ import { toTopic } from '../../lib/mappers';
+ import { requireAuth } from '../../middleware/auth';
++import { applyStudyActions } from '../actions/apply';
+ import { requireSubject } from '../subjects/repo';
+ 
+ export function topicRoutes(ctx: Ctx): Router {
+@@ -50,23 +51,10 @@ export function topicRoutes(ctx: Ctx): Router {
+ 
+   r.patch('/topics/:id', (req, res) => {
+     const userId = req.auth!.user.id;
+-    const current = ownedTopic(userId, intParam(req));
++    const topicId = intParam(req);
+     const patch = parseBody(topicPatchSchema, req.body);
+-    if (patch.dueDate) assertRealDate(patch.dueDate, 'Prazo');
+-    const status = patch.status ?? current.status;
+-    // done_at coerente: preenche ao concluir, mantém se já estava concluído, limpa ao reabrir.
+-    const doneAt = status === 'concluido' ? (current.status === 'concluido' ? current.done_at : ctx.now()) : null;
+-    run(
+-      db,
+-      'update topics set title = ?, notes = ?, due_date = ?, status = ?, done_at = ? where id = ?',
+-      patch.title ?? current.title,
+-      patch.notes === undefined ? current.notes : patch.notes || null,
+-      patch.dueDate === undefined ? current.due_date : patch.dueDate,
+-      status,
+-      doneAt,
+-      current.id,
+-    );
+-    res.json(toTopic(ownedTopic(userId, current.id)));
++    applyStudyActions(db, userId, [{ type: 'topic.update', topicId, ...patch }], { now: ctx.now() });
++    res.json(toTopic(ownedTopic(userId, topicId)));
+   });
+ 
+   r.delete('/topics/:id', (req, res) => {
+diff --git a/apps/api/src/seed/demo.ts b/apps/api/src/seed/demo.ts
+index 4904b90..e2699eb 100644
+--- a/apps/api/src/seed/demo.ts
++++ b/apps/api/src/seed/demo.ts
+@@ -4,6 +4,7 @@ import { insert, run, type Db } from '../db/db';
+ import { addDays, mondayOf } from '../lib/dates';
+ import { hashPassword } from '../lib/password';
+ import { insertAccessLog, insertSession } from '../modules/access/repo';
++import { applyStudyActions } from '../modules/actions/apply';
+ import { bootstrapAdmin, findUserByEmail, insertUser } from '../modules/auth/users';
+ 
+ export interface SeedOptions {
+@@ -215,12 +216,10 @@ function seedGustavo(db: Db, userId: number, now: Date): void {
+     ['ia', 'Testar prompt do Tutor IA', 30, false],
+     ['bd', 'Revisar normalização (1FN a 3FN)', 40, false],
+   ];
++  // Mesmo caminho de escrita das rotas (ações de estudo), com o "agora" da demonstração.
+   for (const [code, description, minutes, isDone] of goals) {
+-    insert(
+-      db,
+-      'insert into daily_goals (user_id, subject_id, goal_date, description, target_minutes, done, done_at) values (?, ?, ?, ?, ?, ?, ?)',
+-      userId, ids[code]!, today, description, minutes, isDone ? 1 : 0, isDone ? nowIso : null,
+-    );
++    const [goal] = applyStudyActions(db, userId, [{ type: 'goal.create', subjectId: ids[code]!, goalDate: today, description, targetMinutes: minutes }], { now: nowIso }).results;
++    if (isDone) applyStudyActions(db, userId, [{ type: 'goal.update', goalId: goal!.id, done: true }], { now: nowIso });
+   }
+ 
+   // Sessões de estudo: semana atual seg–sex (14 h no total) e semana anterior (menor).
+diff --git a/apps/api/test/actions.test.ts b/apps/api/test/actions.test.ts
+new file mode 100644
+index 0000000..0891811
+--- /dev/null
++++ b/apps/api/test/actions.test.ts
+@@ -0,0 +1,181 @@
++import { describe, expect, it } from 'vitest';
++import { z } from 'zod';
++import { STUDY_ACTIONS_MAX, tutorActionSchema, tutorProposalInputSchema, type StudyActionInput } from '@edumind/contracts';
++import { insert, one, openDb, type Db } from '../src/db/db';
++import { applyStudyActions, StudyActionError } from '../src/modules/actions/apply';
++import { insertUser } from '../src/modules/auth/users';
++import { makeApp, signup } from './helpers';
++
++const NOW = '2026-10-23T15:00:00.000Z';
++const LATER = '2026-10-24T09:00:00.000Z';
++
++/** Banco em memória com dois alunos, uma disciplina e um tópico para cada um. Sem HTTP. */
++function world() {
++  const db = openDb(':memory:');
++  const student = (n: number) => {
++    const u = insertUser(db, { name: `Aluno ${n}`, email: `a${n}@t.com`, passwordHash: 'x', createdAt: NOW });
++    const subjectId = insert(db, `insert into subjects (user_id, name, color, source, created_at) values (?, 'BD', '#2563EB', 'manual', ?)`, u.id, NOW);
++    const topicId = insert(db, 'insert into topics (subject_id, title, position) values (?, ?, 0)', subjectId, 'Normalização');
++    return { userId: u.id, subjectId, topicId };
++  };
++  return { db, a: student(1), b: student(2) };
++}
++
++const goalCount = (db: Db) => one<{ n: number }>(db, 'select count(*) n from daily_goals')!.n;
++
++function failure(fn: () => unknown): StudyActionError {
++  try {
++    fn();
++  } catch (e) {
++    if (e instanceof StudyActionError) return e;
++    throw e;
++  }
++  throw new Error('esperava StudyActionError');
++}
++
++describe('ações de estudo (applyStudyActions)', () => {
++  it('cria meta, diz o que mudou e grava o dono', () => {
++    const { db, a } = world();
++    const r = applyStudyActions(db, a.userId, [{ type: 'goal.create', subjectId: a.subjectId, goalDate: '2026-10-23', description: '  Ler cap. 3 ' }], { now: NOW });
++    expect(r.changed).toEqual(['goals']);
++    expect(r.results).toEqual([{ type: 'goal.create', id: expect.any(Number), outcome: 'created' }]);
++    expect(one(db, 'select user_id, description, target_minutes from daily_goals where id = ?', r.results[0]!.id)).toEqual({
++      user_id: a.userId,
++      description: 'Ler cap. 3',
++      target_minutes: null,
++    });
++  });
++
++  it('disciplina, meta ou tópico de outro aluno = not_found, e nada é gravado', () => {
++    const { db, a, b } = world();
++    const mine = applyStudyActions(db, a.userId, [{ type: 'goal.create', subjectId: a.subjectId, goalDate: '2026-10-23', description: 'A' }], { now: NOW });
++    const goalId = mine.results[0]!.id;
++    const attempts: StudyActionInput[] = [
++      { type: 'goal.create', subjectId: a.subjectId, goalDate: '2026-10-23', description: 'Roubo' },
++      { type: 'goal.update', goalId, done: true },
++      { type: 'topic.update', topicId: a.topicId, status: 'concluido' },
++    ];
++    for (const action of attempts) {
++      expect(failure(() => applyStudyActions(db, b.userId, [action], { now: NOW }))).toMatchObject({ kind: 'not_found', index: 0 });
++    }
++    expect(goalCount(db)).toBe(1);
++    expect(one(db, 'select done from daily_goals where id = ?', goalId)).toEqual({ done: 0 });
++    expect(one(db, 'select status from topics where id = ?', a.topicId)).toEqual({ status: 'pendente' });
++  });
++
++  it('valida formato e data de calendário real (invalid)', () => {
++    const { db, a } = world();
++    expect(failure(() => applyStudyActions(db, a.userId, [{ type: 'goal.create', subjectId: a.subjectId, goalDate: '2026-02-30', description: 'X' }], { now: NOW })))
++      .toMatchObject({ kind: 'invalid', message: 'Data inexistente.', index: 0 });
++    expect(failure(() => applyStudyActions(db, a.userId, [{ type: 'goal.create', subjectId: a.subjectId, goalDate: 'amanhã', description: 'X' }], { now: NOW })))
++      .toMatchObject({ kind: 'invalid', index: 0 });
++    expect(failure(() => applyStudyActions(db, a.userId, [{ type: 'topic.update', topicId: a.topicId, dueDate: '2026-13-01' }], { now: NOW })))
++      .toMatchObject({ kind: 'invalid', message: 'Prazo inexistente.' });
++    // tipo desconhecido (ex.: apagar) não existe na interface
++    const unknownType = [{ type: 'subject.delete', subjectId: a.subjectId }] as unknown as StudyActionInput[];
++    expect(failure(() => applyStudyActions(db, a.userId, unknownType, { now: NOW }))).toMatchObject({ kind: 'invalid', index: 0 });
++    const tooMany = Array.from({ length: STUDY_ACTIONS_MAX + 1 }, (_, i) => ({ type: 'goal.create' as const, subjectId: a.subjectId, goalDate: '2026-10-23', description: `M${i}` }));
++    expect(failure(() => applyStudyActions(db, a.userId, tooMany, { now: NOW }))).toMatchObject({ kind: 'invalid', index: -1 });
++    expect(goalCount(db)).toBe(0);
++  });
++
++  it('lote é atômico: se a 3ª ação falha, as duas primeiras não ficam gravadas', () => {
++    const { db, a, b } = world();
++    const e = failure(() =>
++      applyStudyActions(
++        db,
++        a.userId,
++        [
++          { type: 'goal.create', subjectId: a.subjectId, goalDate: '2026-10-23', description: 'A' },
++          { type: 'topic.update', topicId: a.topicId, status: 'concluido' },
++          { type: 'goal.create', subjectId: b.subjectId, goalDate: '2026-10-23', description: 'B' },
++        ],
++        { now: NOW },
++      ),
++    );
++    expect(e).toMatchObject({ kind: 'not_found', index: 2 });
++    expect(goalCount(db)).toBe(0);
++    expect(one(db, 'select status, done_at from topics where id = ?', a.topicId)).toEqual({ status: 'pendente', done_at: null });
++  });
++
++  it('ifExists: skip não duplica (nem dentro do mesmo lote) e não conta como mudança', () => {
++    const { db, a } = world();
++    const g = { type: 'goal.create' as const, subjectId: a.subjectId, goalDate: '2026-10-26', description: 'Revisar', targetMinutes: 25, ifExists: 'skip' as const };
++    const first = applyStudyActions(db, a.userId, [g, g], { now: NOW });
++    expect(first.results.map((r) => r.outcome)).toEqual(['created', 'skipped']);
++    expect(first.results[1]!.id).toBe(first.results[0]!.id);
++    const again = applyStudyActions(db, a.userId, [g], { now: NOW });
++    expect(again).toEqual({ results: [{ type: 'goal.create', id: first.results[0]!.id, outcome: 'skipped' }], changed: [] });
++    // sem ifExists (padrão create) a rota de metas continua permitindo metas repetidas
++    applyStudyActions(db, a.userId, [{ ...g, ifExists: undefined }], { now: NOW });
++    expect(goalCount(db)).toBe(2);
++  });
++
++  it('done_at coerente em metas e tópicos (preenche, mantém, limpa)', () => {
++    const { db, a } = world();
++    const goalId = applyStudyActions(db, a.userId, [{ type: 'goal.create', subjectId: a.subjectId, goalDate: '2026-10-23', description: 'A' }], { now: NOW }).results[0]!.id;
++    const both = (done: boolean, status: 'concluido' | 'estudando', now: string) =>
++      applyStudyActions(db, a.userId, [{ type: 'goal.update', goalId, done }, { type: 'topic.update', topicId: a.topicId, status }], { now });
++    const state = () => ({
++      goal: one(db, 'select done, done_at from daily_goals where id = ?', goalId),
++      topic: one(db, 'select status, done_at from topics where id = ?', a.topicId),
++    });
++
++    expect(both(true, 'concluido', NOW).changed).toEqual(['goals', 'topics']);
++    expect(state()).toEqual({ goal: { done: 1, done_at: NOW }, topic: { status: 'concluido', done_at: NOW } });
++    both(true, 'concluido', LATER); // concluir de novo mantém a data original
++    expect(state()).toEqual({ goal: { done: 1, done_at: NOW }, topic: { status: 'concluido', done_at: NOW } });
++    both(false, 'estudando', LATER); // reabrir limpa
++    expect(state()).toEqual({ goal: { done: 0, done_at: null }, topic: { status: 'estudando', done_at: null } });
++  });
++
++  it('pode rodar dentro de outra transação (seed): erro de fora desfaz tudo', () => {
++    const { db, a } = world();
++    expect(() =>
++      db.transaction(() => {
++        applyStudyActions(db, a.userId, [{ type: 'goal.create', subjectId: a.subjectId, goalDate: '2026-10-23', description: 'A' }], { now: NOW });
++        throw new Error('falha do seed');
++      })(),
++    ).toThrow('falha do seed');
++    expect(goalCount(db)).toBe(0);
++  });
++});
++
++describe('ações de estudo pela HTTP (erro de domínio → status)', () => {
++  it('data inexistente = 422 validation_error; disciplina alheia = 404 not_found', async () => {
++    const t = makeApp();
++    const a = await signup(t.app);
++    const b = await signup(t.app);
++    const subject = (await a.agent.post('/api/subjects').send({ name: 'Física', color: '#2563EB' })).body;
++    const topic = (await a.agent.post(`/api/subjects/${subject.id}/topics`).send({ title: 'Cinemática' })).body;
++
++    const bad = await a.agent.post('/api/goals').send({ subjectId: subject.id, goalDate: '2026-02-30', description: 'Ler' });
++    expect(bad.status).toBe(422);
++    expect(bad.body.error).toEqual({ code: 'validation_error', message: 'Data inexistente.' });
++    expect((await a.agent.patch(`/api/topics/${topic.id}`).send({ dueDate: '2026-02-30' })).status).toBe(422);
++
++    const foreign = await b.agent.post('/api/goals').send({ subjectId: subject.id, goalDate: '2026-10-23', description: 'Roubo' });
++    expect(foreign.status).toBe(404);
++    expect(foreign.body.error.code).toBe('not_found');
++  });
++});
++
++describe('recorte do Tutor IA (schema da ferramenta)', () => {
++  it('aceita só criar meta, marcar/mover meta e status/prazo de tópico; recusa campo a mais', () => {
++    expect(tutorActionSchema.safeParse({ type: 'goal.create', subjectId: 1, goalDate: '2026-10-23', description: 'Revisar' }).success).toBe(true);
++    expect(tutorActionSchema.safeParse({ type: 'goal.update', goalId: 1, done: true }).success).toBe(true);
++    expect(tutorActionSchema.safeParse({ type: 'topic.update', topicId: 1, status: 'estudando', dueDate: '2026-10-30' }).success).toBe(true);
++    // fora do recorte: renomear meta, mudar anotações do tópico, ifExists, apagar
++    expect(tutorActionSchema.safeParse({ type: 'goal.update', goalId: 1, description: 'outra' }).success).toBe(false);
++    expect(tutorActionSchema.safeParse({ type: 'topic.update', topicId: 1, notes: 'x' }).success).toBe(false);
++    expect(tutorActionSchema.safeParse({ type: 'goal.create', subjectId: 1, goalDate: '2026-10-23', description: 'R', ifExists: 'skip' }).success).toBe(false);
++    expect(tutorActionSchema.safeParse({ type: 'subject.delete', subjectId: 1 }).success).toBe(false);
++  });
++
++  it('vira JSON Schema de ferramenta sem escrever o schema à mão', () => {
++    const schema = z.toJSONSchema(tutorProposalInputSchema, { io: 'input' }) as unknown as { type: string; properties: { actions: { items: { oneOf?: unknown[]; anyOf?: unknown[] } } } };
++    expect(schema.type).toBe('object');
++    const variants = schema.properties.actions.items.oneOf ?? schema.properties.actions.items.anyOf;
++    expect(variants).toHaveLength(3);
++  });
++});
+diff --git a/packages/contracts/src/actions.ts b/packages/contracts/src/actions.ts
+new file mode 100644
+index 0000000..a61fd7e
+--- /dev/null
++++ b/packages/contracts/src/actions.ts
+@@ -0,0 +1,85 @@
++import { z } from 'zod';
++import { goalInputSchema, goalPatchSchema } from './study';
++import { topicPatchSchema } from './subjects';
++
++/**
++ * Ações de estudo: as escritas que mudam o estudo do aluno (metas do dia, tópicos). Quem chama monta uma lista de
++ * ações; o módulo `applyStudyActions` (api/modules/actions) valida, confere o dono e aplica tudo numa transação só.
++ * Chamadores: rotas HTTP, "Levar para as metas" do Plano de estudos, seed de demonstração e, no futuro, propostas do
++ * Tutor IA confirmadas pelo aluno.
++ */
++
++/** Máximo de ações num lote (um dia do plano cabe com folga). */
++export const STUDY_ACTIONS_MAX = 50;
++
++export const goalCreateActionSchema = goalInputSchema.extend({
++  type: z.literal('goal.create'),
++  /** `skip`: não cria se já houver meta igual (mesma disciplina, dia e descrição). Padrão `create`. */
++  ifExists: z.enum(['create', 'skip']).default('create'),
++});
++
++export const goalUpdateActionSchema = goalPatchSchema.extend({
++  type: z.literal('goal.update'),
++  goalId: z.number().int(),
++});
++
++export const topicUpdateActionSchema = topicPatchSchema.extend({
++  type: z.literal('topic.update'),
++  topicId: z.number().int(),
++});
++
++export const studyActionSchema = z.discriminatedUnion('type', [
++  goalCreateActionSchema,
++  goalUpdateActionSchema,
++  topicUpdateActionSchema,
++]);
++export type StudyAction = z.infer<typeof studyActionSchema>;
++export type StudyActionInput = z.input<typeof studyActionSchema>;
++export type StudyActionType = StudyAction['type'];
++
++export const studyActionsSchema = z
++  .array(studyActionSchema)
++  .max(STUDY_ACTIONS_MAX, `No máximo ${STUDY_ACTIONS_MAX} ações de uma vez.`);
++
++/**
++ * Domínios de dados que uma escrita pode mudar. O servidor diz QUAIS dados mudaram; o front decide quais telas
++ * dependem deles (um mapa domínio → consultas, no front).
++ */
++export const studyDomainSchema = z.enum(['subjects', 'topics', 'goals', 'study_sessions', 'assignments', 'study_profile']);
++export type StudyDomain = z.infer<typeof studyDomainSchema>;
++
++export const studyActionOutcomeSchema = z.object({
++  type: z.enum(['goal.create', 'goal.update', 'topic.update']),
++  /** Id do registro criado, alterado ou (em `skipped`) do que já existia. */
++  id: z.number().int(),
++  outcome: z.enum(['created', 'updated', 'skipped']),
++});
++export type StudyActionOutcome = z.infer<typeof studyActionOutcomeSchema>;
++
++export const studyActionsResultSchema = z.object({
++  /** Um item por ação, na mesma ordem. */
++  results: z.array(studyActionOutcomeSchema),
++  /** Domínios alterados (sem repetição; vazio se nada foi gravado). */
++  changed: z.array(studyDomainSchema),
++});
++export type StudyActionsResult = z.infer<typeof studyActionsResultSchema>;
++
++/**
++ * O que o Tutor IA pode PROPOR (nunca aplica sozinho: o aluno confirma). É um recorte estrito das ações acima:
++ * criar meta, marcar meta como feita ou mudar o dia, mudar status ou prazo de tópico. Nada de apagar, nada de nota,
++ * nada de trabalho, nada de sessão de estudo. Campo a mais = proposta recusada (o modelo recebe o erro).
++ */
++export const tutorActionSchema = z.discriminatedUnion('type', [
++  goalCreateActionSchema.omit({ ifExists: true }).strict(),
++  goalUpdateActionSchema.pick({ type: true, goalId: true, done: true, goalDate: true }).strict(),
++  topicUpdateActionSchema.pick({ type: true, topicId: true, status: true, dueDate: true }).strict(),
++]);
++export type TutorAction = z.infer<typeof tutorActionSchema>;
++
++/** Entrada da ferramenta "propor ações" do Tutor (o topo de um schema de ferramenta precisa ser um objeto). */
++export const tutorProposalInputSchema = z.object({
++  /** Frase curta que o aluno lê no cartão de confirmação. */
++  summary: z.string().trim().min(1).max(300),
++  actions: z.array(tutorActionSchema).min(1).max(10),
++});
++export type TutorProposalInput = z.infer<typeof tutorProposalInputSchema>;
+diff --git a/packages/contracts/src/index.ts b/packages/contracts/src/index.ts
+index 4cb35e1..f39a6c6 100644
+--- a/packages/contracts/src/index.ts
++++ b/packages/contracts/src/index.ts
+@@ -12,3 +12,4 @@ export * from './lex';
+ export * from './admin';
+ export * from './materials';
+ export * from './plan';
++export * from './actions';

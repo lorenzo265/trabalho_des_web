@@ -1,9 +1,9 @@
-import type { Message, Thread } from '@edumind/contracts';
-import { useQueryClient } from '@tanstack/react-query';
+import { LIMITS, proposalKindSchema, type ChatProposal, type Message, type Proposal, type Thread } from '@edumind/contracts';
 import { Bot, History, MessageSquarePlus, Send, Sparkles, Square, Trash2, TriangleAlert } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Markdown } from '../components/Markdown';
+import { ProposalCard } from '../components/ProposalCard';
 import { Page } from '../components/layout/Page';
 import { SubjectDot } from '../components/items';
 import { useConfirm } from '../components/ui/Confirm';
@@ -11,8 +11,8 @@ import { Modal } from '../components/ui/Modal';
 import { Empty, ErrorState, SkeletonList } from '../components/ui/bits';
 import { useToast } from '../components/ui/Toast';
 import { relativeTime } from '../lib/dates';
-import { HELP } from '../lib/help';
-import { useConfig, useSubjects, useThread, useThreadMutations, useThreads } from '../lib/queries';
+import { AI_NOTICE, HELP } from '../lib/help';
+import { useConfig, useInvalidateDomains, useProposals, useSubjects, useThread, useThreadMutations, useThreads } from '../lib/queries';
 import { streamChat } from '../lib/sse';
 
 interface Streaming {
@@ -22,6 +22,23 @@ interface Streaming {
   doneId?: number;
   error?: string;
 }
+
+/** A proposta que acabou de chegar pelo stream: só tem o resumo; as linhas do que muda vêm da lista, recarregada logo em seguida. */
+const fromStream = (p: ChatProposal, threadId: number | null): Proposal | null => {
+  const kind = proposalKindSchema.safeParse(p.kind);
+  if (!kind.success) return null; // tipo que este app ainda não conhece (servidor mais novo): só a lista decide
+  return {
+    ...p,
+    kind: kind.data,
+    threadId,
+    details: [],
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+    decidedAt: null,
+    error: null,
+    changed: [],
+  };
+};
 
 const SUGGESTIONS = ['Explique com um exemplo simples', 'Me dê um exercício para praticar', 'Faça um resumo do essencial'];
 
@@ -76,12 +93,31 @@ function ThreadList({ threads, activeId, onOpen, onDelete, onNew }: { threads: T
   );
 }
 
+/**
+ * Em que ponto da conversa cada cartão aparece: logo depois da primeira resposta do Tutor gravada a partir do momento
+ * em que a proposta foi criada (o servidor grava a proposta antes de fechar a resposta). Sem essa resposta ainda
+ * (chegando agora pelo stream), o cartão vai para o fim. A lista do servidor vale mais que o que chegou pelo stream.
+ */
+function useProposalCards(messages: Message[], listed: Proposal[], live: Proposal[]) {
+  return useMemo(() => {
+    const all = [...listed, ...live.filter((l) => !listed.some((p) => p.id === l.id))].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id - b.id);
+    const after = new Map<number, Proposal[]>();
+    const tail: Proposal[] = [];
+    for (const p of all) {
+      const anchor = messages.find((m) => m.role === 'assistant' && Date.parse(m.createdAt) >= Date.parse(p.createdAt));
+      if (!anchor) tail.push(p);
+      else after.set(anchor.id, [...(after.get(anchor.id) ?? []), p]);
+    }
+    return { after, tail };
+  }, [messages, listed, live]);
+}
+
 export function TutorPage() {
   const params = useParams();
   const threadId = params.threadId ? Number(params.threadId) : null;
   const [search] = useSearchParams();
   const navigate = useNavigate();
-  const qc = useQueryClient();
+  const changed = useInvalidateDomains();
   const toast = useToast();
   const confirm = useConfirm();
   const config = useConfig();
@@ -89,12 +125,15 @@ export function TutorPage() {
   const threads = useThreads();
   const thread = useThread(threadId);
   const { create, remove } = useThreadMutations();
+  const proposals = useProposals(threadId);
+  const [live, setLive] = useState<Proposal[]>([]);
 
   const [draftSubject, setDraftSubject] = useState<number | null>(() => {
     const s = Number(search.get('subject'));
     return Number.isInteger(s) && s > 0 ? s : null;
   });
-  const [text, setText] = useState('');
+  // `?q=` vem do Plano de estudos: o pedido já escrito, que o aluno revisa antes de enviar.
+  const [text, setText] = useState(() => (search.get('q') ?? '').slice(0, 2000));
   const [streaming, setStreaming] = useState<Streaming | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -120,6 +159,7 @@ export function TutorPage() {
     }
     abortRef.current?.abort();
     setStreaming(null);
+    setLive([]);
   }, [threadId]);
 
   async function send(content: string) {
@@ -138,32 +178,50 @@ export function TutorPage() {
       const ctrl = new AbortController();
       abortRef.current = ctrl;
       let failed = false;
+      let finished = false;
       await streamChat(
         tid,
         clean,
         {
           onUserMessage: (m) => setStreaming((s) => s && { ...s, userId: m.id }),
           onToken: (t) => setStreaming((s) => s && { ...s, assistant: s.assistant + t }),
-          onDone: (m) => setStreaming((s) => s && { ...s, doneId: m.id }),
+          onDone: (m) => {
+            finished = true;
+            setStreaming((s) => s && { ...s, doneId: m.id });
+          },
+          // o turno mexeu em dados do aluno (ex.: meta criada pela IA): Início, Progresso e Plano recarregam
+          onChanged: (domains) => void changed(domains),
+          // A IA propôs uma mudança: o cartão aparece já, pendente; a lista do servidor completa as linhas do que muda.
+          onProposal: (p) => {
+            const card = fromStream(p, tid);
+            if (card) setLive((l) => [...l.filter((x) => x.id !== p.id), card]);
+            void proposals.refetch();
+          },
+          // Erro no meio da resposta (recusa, corte, falha): o texto parcial sai da tela, para não parecer uma resposta
+          // completa. Só fica o aviso; o que o servidor guardou (marcado como interrompido) volta ao recarregar a conversa.
           onError: (e) => {
             failed = true;
-            setStreaming((s) => s && { ...s, error: e.message });
+            setStreaming((s) => s && { ...s, assistant: '', error: e.message });
           },
         },
         ctrl.signal,
       );
-      await Promise.all([qc.invalidateQueries({ queryKey: ['thread', tid] }), qc.invalidateQueries({ queryKey: ['threads'] })]);
-      if (!failed) setStreaming(null);
+      await changed(['chat']);
+      if (!failed && !finished && !ctrl.signal.aborted) {
+        // A conexão acabou sem a resposta completa e sem aviso do servidor: mesmo tratamento de erro.
+        setStreaming((s) => s && { ...s, assistant: '', error: 'A resposta foi interrompida antes do fim. Tente de novo.' });
+      } else if (!failed) {
+        setStreaming(null);
+      }
     } catch (e) {
-      setStreaming((s) => s && { ...s, error: e instanceof Error ? e.message : 'Não foi possível enviar.' });
+      setStreaming((s) => s && { ...s, assistant: '', error: e instanceof Error ? e.message : 'Não foi possível enviar.' });
     }
   }
 
   function stop() {
     abortRef.current?.abort();
     // O servidor guarda a resposta parcial; recarrega a conversa.
-    if (threadId !== null) void qc.invalidateQueries({ queryKey: ['thread', threadId] });
-    void qc.invalidateQueries({ queryKey: ['threads'] });
+    void changed(['chat']);
     setTimeout(() => setStreaming(null), 300);
   }
 
@@ -192,7 +250,9 @@ export function TutorPage() {
 
   const shown = persisted.filter((m) => m.id !== streaming?.userId && m.id !== streaming?.doneId);
   const isNew = threadId === null;
-  const empty = shown.length === 0 && !streaming;
+  const cards = useProposalCards(shown, proposals.data ?? [], live);
+  const empty = shown.length === 0 && !streaming && cards.tail.length === 0;
+  const card = (p: Proposal) => <ProposalCard key={p.id} proposal={p} subjectId={current?.subjectId ?? null} />;
 
   const list = (
     <ThreadList
@@ -229,8 +289,17 @@ export function TutorPage() {
         <section className="card chat" aria-label="Conversa com o Professor Tutor">
           {config.data?.aiMode === 'demo' && (
             <div className="demo-banner" role="note">
-              <Sparkles size={16} aria-hidden /> Modo demonstração: respostas simuladas. Defina <code>OPENROUTER_API_KEY</code> para usar a IA real.
+              <Sparkles size={16} aria-hidden />
+              <span>
+                Modo demonstração: respostas simuladas. Defina <code>TUTOR_ANTHROPIC_API_KEY</code> (Claude) ou <code>OPENROUTER_API_KEY</code> para usar a IA real.
+              </span>
             </div>
+          )}
+          {config.data && config.data.aiMode !== 'demo' && (
+            <details className="ai-notice">
+              <summary>O que o Tutor envia ao serviço de IA</summary>
+              <p>{AI_NOTICE}</p>
+            </details>
           )}
 
           <div className="chat-context">
@@ -270,9 +339,12 @@ export function TutorPage() {
               </Empty>
             )}
             {shown.map((m) => (
-              <Bubble key={m.id} role={m.role}>
-                {m.role === 'assistant' ? <Markdown>{m.content}</Markdown> : <p style={{ whiteSpace: 'pre-wrap' }}>{m.content}</p>}
-              </Bubble>
+              <Fragment key={m.id}>
+                <Bubble role={m.role}>
+                  {m.role === 'assistant' ? <Markdown>{m.content}</Markdown> : <p style={{ whiteSpace: 'pre-wrap' }}>{m.content}</p>}
+                </Bubble>
+                {(cards.after.get(m.id) ?? []).map(card)}
+              </Fragment>
             ))}
             {streaming && (
               <>
@@ -313,6 +385,7 @@ export function TutorPage() {
                 )}
               </>
             )}
+            {cards.tail.map(card)}
             <div ref={endRef} />
           </div>
 
@@ -320,7 +393,7 @@ export function TutorPage() {
             <label htmlFor="msg" className="sr-only">
               Sua dúvida
             </label>
-            <textarea id="msg" className="textarea composer-input" rows={1} placeholder="Digite sua dúvida aqui..." value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} maxLength={4000} />
+            <textarea id="msg" className="textarea composer-input" rows={1} placeholder="Digite sua dúvida aqui..." value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} maxLength={LIMITS.chatMessageMax} />
             {busy ? (
               <button type="button" className="btn btn-icon send stop" onClick={stop} aria-label="Parar resposta" title="Parar">
                 <Square size={18} fill="currentColor" />

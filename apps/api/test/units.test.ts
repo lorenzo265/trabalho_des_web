@@ -6,7 +6,7 @@ import { RateLimiter } from '../src/lib/rate-limit';
 import { hashToken, newSessionToken, readCookie } from '../src/lib/tokens';
 import { describeDevice } from '../src/lib/user-agent';
 import { FakeClock } from '../src/clock';
-import { loadConfig } from '../src/config';
+import { configProblems, loadConfig } from '../src/config';
 
 describe('describeDevice', () => {
   it.each([
@@ -101,6 +101,25 @@ describe('RateLimiter', () => {
     rl.hit('k'); rl.hit('k');
     rl.reset('k');
     expect(rl.retryAfter('k')).toBeNull();
+  });
+});
+
+describe('loadConfig: Professor Tutor com Claude', () => {
+  it('padrões: sem chave, modelo claude-opus-5-5, effort low', () => {
+    const c = loadConfig({ DB_PATH: ':memory:' });
+    expect(c.anthropicApiKey).toBeUndefined();
+    expect(c).toMatchObject({ anthropicModel: 'claude-opus-5-5', anthropicEffort: 'low' });
+    expect(configProblems(c)).toEqual([]);
+  });
+  it('lê TUTOR_ANTHROPIC_*; ANTHROPIC_API_KEY não é lida', () => {
+    const c = loadConfig({ DB_PATH: ':memory:', TUTOR_ANTHROPIC_API_KEY: 'k', TUTOR_ANTHROPIC_MODEL: 'claude-sonnet-5-5', TUTOR_ANTHROPIC_EFFORT: 'High', ANTHROPIC_API_KEY: 'outra' });
+    expect(c).toMatchObject({ anthropicApiKey: 'k', anthropicModel: 'claude-sonnet-5-5', anthropicEffort: 'high' });
+    expect(loadConfig({ DB_PATH: ':memory:', ANTHROPIC_API_KEY: 'outra' }).anthropicApiKey).toBeUndefined();
+  });
+  it('effort inválido impede subir, com a lista dos aceitos', () => {
+    const problems = configProblems(loadConfig({ DB_PATH: ':memory:', TUTOR_ANTHROPIC_EFFORT: 'enorme' }));
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/TUTOR_ANTHROPIC_EFFORT.*low, medium, high, xhigh, max/);
   });
 });
 

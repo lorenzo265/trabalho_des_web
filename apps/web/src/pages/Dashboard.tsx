@@ -1,6 +1,6 @@
-import type { Goal, Subject } from '@edumind/contracts';
+import { openDeadlines, type Goal, type Subject } from '@edumind/contracts';
 import { subjectProgress } from '../lib/subject';
-import { BookOpen, CalendarDays, Plus, Trash2 } from 'lucide-react';
+import { BookOpen, CalendarDays, ClipboardList, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useUser } from '../app/auth';
@@ -12,10 +12,11 @@ import { GoalFormModal } from '../components/GoalFormModal';
 import { Empty, ProgressBar, SkeletonList } from '../components/ui/bits';
 import { useToast } from '../components/ui/Toast';
 import { onColor } from '../lib/color';
-import { addDays, capitalize, formatDateLong, formatHours, todayLocal, weekStartOf } from '../lib/dates';
+import { addDays, capitalize, formatDateLong, formatHours, formatMinutes, todayLocal, weekStartOf } from '../lib/dates';
 import { HELP } from '../lib/help';
 import { useOptimisticValue } from '../lib/optimistic';
-import { useAssignments, useGoalMutations, useGoals, useLessons, useSubjects, useWeekStats } from '../lib/queries';
+import { KIND_LABEL } from '../lib/plan';
+import { useAssignments, useGoalMutations, useGoals, useLessons, useStudyPlan, useSubjects, useWeekStats } from '../lib/queries';
 
 function SubjectTile({ s }: { s: Subject }) {
   const pct = Math.round(subjectProgress(s) * 100);
@@ -58,6 +59,56 @@ function GoalRow({ goal: g }: { goal: Goal }) {
   );
 }
 
+/** As primeiras tarefas do plano de hoje (o plano completo fica em /plano). */
+function TodayPlanCard({ today }: { today: string }) {
+  const plan = useStudyPlan(today);
+  if (plan.isError || (plan.data && plan.data.priorities.length === 0)) return null;
+  const day = plan.data?.days.find((d) => d.date === today) ?? plan.data?.days[0];
+  const items = day?.items ?? [];
+  return (
+    <section className="card" aria-labelledby="h-plan-today">
+      <div className="card-title">
+        <h2 id="h-plan-today">Plano de hoje</h2>
+        {day && items.length > 0 && <span className="muted small">{formatMinutes(day.minutes)}</span>}
+        <Link to="/plano" className="small">
+          Ver plano
+        </Link>
+      </div>
+      {!plan.data ? (
+        <SkeletonList n={2} h={44} />
+      ) : (
+        <>
+          {items.length === 0 ? (
+            <p className="muted" style={{ padding: '4px 0' }}>
+              {day?.available === false ? 'Hoje é dia livre no seu plano.' : 'Nada marcado para hoje no plano.'}
+            </p>
+          ) : (
+            <ul className="stack-sm">
+              {items.slice(0, 3).map((i) => (
+                <li key={i.id} className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+                  <SubjectDot color={i.subjectColor} />
+                  <div className="truncate" style={{ flex: 1, minWidth: 0 }}>
+                    <div className="truncate">{i.title}</div>
+                    <div className="small muted">
+                      {KIND_LABEL[i.kind]} · {i.subjectName} · {formatMinutes(i.minutes)}
+                    </div>
+                  </div>
+                </li>
+              ))}
+              {items.length > 3 && <li className="small muted">e mais {items.length - 3} no plano</li>}
+            </ul>
+          )}
+          {!plan.data.personalized && (
+            <Link to="/plano/diagnostico" className="btn btn-outline btn-sm" style={{ marginTop: 12 }}>
+              <ClipboardList size={16} /> Personalizar com o diagnóstico
+            </Link>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 export function DashboardPage() {
   const user = useUser();
   const toast = useToast();
@@ -70,7 +121,8 @@ export function DashboardPage() {
   const [goalOpen, setGoalOpen] = useState(false);
 
   const nextLessons = (lessons.data ?? []).slice(0, 3);
-  const dueSoon = (assignments.data ?? []).filter((a) => a.status === 'pendente').sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 3);
+  // Mesma regra do Tutor e do plano: atrasados há mais de 7 dias ficam só na tela de Aulas.
+  const dueSoon = openDeadlines(assignments.data ?? [], today).slice(0, 3);
   const doneGoals = (goals.data ?? []).filter((g) => g.done).length;
 
   return (
@@ -109,6 +161,8 @@ export function DashboardPage() {
               </div>
             )}
           </section>
+
+          <TodayPlanCard today={today} />
 
           <section aria-labelledby="h-goals" className="card">
             <div className="card-title">

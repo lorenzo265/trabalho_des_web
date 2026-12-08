@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders, stubApi } from '../test/utils';
 import { GradesPanel } from './GradesPanel';
@@ -32,6 +33,30 @@ describe('GradesPanel', () => {
     expect(list.getByText('Nota 8')).toBeInTheDocument();
     expect(list.getByText('sem nota')).toBeInTheDocument();
     expect(list.getByLabelText('Peso de Trabalho 2')).toHaveValue('2');
+  });
+
+  it('prazo: pendente com "venceu há N dias" e Em atraso; corrigido com "há N dias"', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-06T12:00:00'));
+    try {
+      stubApi({
+        'GET /api/subjects/7/grades': projection({
+          items: [
+            { id: 1, title: 'Prova 1', dueDate: '2026-11-04', status: 'corrigido', grade: 8, weight: 1, share: 33.3 },
+            { id: 2, title: 'Trabalho 2', dueDate: '2026-11-04', status: 'pendente', grade: null, weight: 2, share: 66.7 },
+          ],
+        }),
+      });
+      renderWithProviders(<GradesPanel subjectId={7} subjectColor="#2563EB" />);
+      const list = within(await screen.findByRole('list', { name: 'Trabalhos e pesos' }));
+      const [graded, pending] = list.getAllByRole('listitem');
+      expect(graded).toHaveTextContent('04/11 · há 2 dias');
+      expect(pending).toHaveTextContent('04/11 · venceu há 2 dias');
+      expect(pending).toHaveTextContent('Em atraso');
+      expect(graded).not.toHaveTextContent('Em atraso');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('mostra "—" quando ainda não há nota lançada', async () => {

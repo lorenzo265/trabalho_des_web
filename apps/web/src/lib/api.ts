@@ -37,7 +37,7 @@ export async function errorFromResponse(res: Response): Promise<ApiError> {
   return new ApiError(res.status, 'http_error', `Erro inesperado (${res.status}).`);
 }
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 async function request<S extends z.ZodType | undefined>(
   method: Method,
@@ -80,6 +80,7 @@ export const api = {
   post: <S extends z.ZodType | undefined = undefined>(path: string, body?: unknown, schema?: S) =>
     request('POST', path, body ?? {}, schema),
   patch: <S extends z.ZodType>(path: string, body: unknown, schema: S) => request('PATCH', path, body, schema),
+  put: <S extends z.ZodType>(path: string, body: unknown, schema: S) => request('PUT', path, body, schema),
   del: (path: string) => request('DELETE', path),
 };
 

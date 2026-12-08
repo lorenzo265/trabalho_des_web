@@ -74,7 +74,7 @@ export function ImportLexPage() {
           </h2>
           <p className="muted small">
             Lido agora há pouco no seu navegador. {plural(n.courses, 'disciplina', 'disciplinas')}, {plural(n.assignments, 'trabalho', 'trabalhos')} (
-            {n.pending} {n.pending === 1 ? 'pendente' : 'pendentes'}, {plural(n.graded, 'com nota', 'com nota')}).
+            {n.pending} a fazer, {plural(n.graded, 'com nota', 'com nota')}).
           </p>
           {n.courses === 0 ? (
             <p role="alert">O LEX não mostrou nenhuma disciplina em andamento. Confira se entrou com a conta certa.</p>

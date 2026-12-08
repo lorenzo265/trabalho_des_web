@@ -1,0 +1,6 @@
+     × excluir uma disciplina recarrega as novidades do menu (change_events some em cascata) 1108ms
+     × mudar a meta semanal recarrega o Plano de estudos (sem diagnóstico, o plano usa a meta semanal) 1060ms
+     × renomear uma disciplina recarrega as metas do dia (que mostram o nome da disciplina) 1061ms
+     × o fim de um sync recarrega as metas do dia (o sync pode renomear a disciplina) 1057ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  4 failed (4)

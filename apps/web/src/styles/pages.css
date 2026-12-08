@@ -55,7 +55,13 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 @media (min-width: 900px) { .tutor-layout { grid-template-columns: 300px minmax(0, 1fr); align-items: start; } .tutor-side { position: sticky; top: 16px; max-height: calc(100dvh - 140px); overflow: auto; } }
 .chat { display: flex; flex-direction: column; padding: 0; overflow: hidden; height: calc(100dvh - var(--topbar-h) - var(--nav-h) - 40px - env(safe-area-inset-bottom)); min-height: 420px; }
 @media (min-width: 900px) { .chat { height: calc(100dvh - 150px); } }
-.demo-banner { display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--warning-soft); color: var(--warning); font-size: .8125rem; }
+.demo-banner { display: flex; align-items: flex-start; gap: 8px; padding: 8px 14px; background: var(--warning-soft); color: var(--warning); font-size: .8125rem; line-height: 1.4; }
+.demo-banner > svg { flex: none; margin-top: 2px; }
+.demo-banner > span { min-width: 0; }
+.demo-banner code { overflow-wrap: anywhere; }
+.ai-notice { padding: 6px 14px; border-bottom: 1px solid var(--border); background: var(--surface-2); color: var(--text-muted); font-size: .8125rem; }
+.ai-notice summary { cursor: pointer; font-weight: 600; }
+.ai-notice p { margin: 6px 0 2px; line-height: 1.45; }
 .chat-context { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); color: var(--text-muted); background: var(--surface-2); }
 .chat-scroll { flex: 1; overflow-y: auto; padding: 16px 14px; display: flex; flex-direction: column; gap: 12px; }
 .bubble-row { display: flex; }
@@ -205,3 +211,57 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .materials-body { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .materials-name { font-weight: 600; overflow-wrap: anywhere; word-break: break-word; }
 .materials-error { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--danger-soft); color: var(--danger); line-height: 1.4; }
+
+/* ---------- Plano de estudos ---------- */
+.plan-cta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 20px; border-color: var(--primary); background: var(--primary-soft); }
+.plan-cta h2 { font-size: 1rem; margin-bottom: 2px; }
+.plan-tabs { justify-content: flex-start; }
+.plan-tab { flex: none; flex-direction: column; gap: 0; min-height: 48px; line-height: 1.2; padding: 4px 12px; }
+.plan-tab-sub { font-size: .75rem; font-weight: 500; opacity: .85; }
+.plan-item { display: grid; grid-template-columns: 4px minmax(0, 1fr); gap: 12px; padding: 12px 14px 12px 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+.plan-item + .plan-item { margin-top: 8px; }
+.plan-item-bar { border-radius: 4px; }
+.plan-item-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.plan-item-title { font-weight: 700; overflow-wrap: anywhere; }
+.plan-reason { font-size: .8125rem; color: var(--text-muted); }
+.insight { padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+.technique { border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; background: var(--surface-2); }
+.technique summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; }
+.technique summary::-webkit-details-marker { display: none; }
+
+/* ---------- Diagnóstico ---------- */
+.q { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width: 0; }
+.q + .q { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--border); }
+.q legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
+.options { display: grid; gap: 8px; }
+@media (min-width: 640px) { .options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.options-compact { display: flex; flex-wrap: wrap; }
+.option {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 14px; border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--border-strong); background: var(--surface); font-size: .9375rem;
+}
+.option:hover { border-color: var(--primary); }
+.option:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); font-weight: 600; }
+.option:focus-within { box-shadow: var(--focus); }
+.option input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--primary); }
+.options-compact .option { min-height: 44px; padding: 8px 14px; }
+.plan-warn { background: var(--warning-soft); color: var(--warning); border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; }
+
+/* ---------- Proposta do Tutor (cartão de confirmação no chat) ---------- */
+.proposal { width: min(92%, 620px); border: 1px solid var(--primary); background: var(--surface); border-radius: 18px; border-bottom-left-radius: 6px; padding: 12px 14px; display: grid; gap: 8px; box-shadow: var(--shadow-sm); overflow-wrap: anywhere; }
+.proposal-applied { border-color: var(--success); }
+.proposal-rejected, .proposal-expired { border-color: var(--border-strong); background: var(--surface-2); }
+.proposal-failed { border-color: var(--danger); }
+.proposal-who { display: flex; align-items: center; gap: 6px; font-size: .75rem; font-weight: 800; color: var(--primary); letter-spacing: .02em; }
+.proposal-title { font-size: 1rem; line-height: 1.35; margin: 0; }
+.proposal-details { margin: 0; padding-left: 1.2em; list-style: disc; display: grid; gap: 4px; line-height: 1.4; }
+.proposal-note { display: flex; align-items: flex-start; gap: 6px; margin: 0; }
+.proposal-note svg { flex: none; margin-top: 2px; }
+.proposal-actions .btn { flex: 1 1 140px; }
+.proposal-links .btn { flex: 0 1 auto; }
+.proposal-result { display: grid; gap: 2px; border-radius: 12px; padding: 8px 10px; background: var(--surface-2); line-height: 1.4; }
+.proposal-result strong { display: inline-flex; align-items: center; gap: 6px; }
+.proposal-result-applied { background: var(--success-soft); color: var(--success); }
+.proposal-result-failed { background: var(--danger-soft); color: var(--danger); }
+.proposal-result:focus-visible { outline: none; box-shadow: var(--focus); }
+@media (max-width: 600px) { .proposal { width: 100%; } .proposal-actions .btn, .proposal-links .btn { min-height: 44px; } }

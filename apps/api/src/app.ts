@@ -24,6 +24,8 @@ import { lessonRoutes } from './modules/lessons/routes';
 import { lexRoutes } from './modules/lex/routes';
 import { createMaterialIndexer } from './modules/materials/indexer';
 import { materialRoutes } from './modules/materials/routes';
+import { planRoutes } from './modules/plan/routes';
+import { proposalRoutes } from './modules/proposals';
 import { studyRoutes } from './modules/study/routes';
 import { subjectRoutes } from './modules/subjects/routes';
 import { syncRoutes } from './modules/sync/routes';
@@ -110,6 +112,8 @@ export function createApp(deps: AppDeps): Express {
     syncRoutes(ctx),
     lexRoutes(ctx),
     materialRoutes(ctx),
+    planRoutes(ctx),
+    proposalRoutes(ctx),
   );
   app.use('/api', api);
   if (config.webDist) serveWeb(app, config.webDist, config.cookieSecure);

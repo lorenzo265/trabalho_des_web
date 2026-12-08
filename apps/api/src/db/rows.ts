@@ -96,6 +96,21 @@ export interface ThreadRow {
   updated_at: string;
 }
 
+export interface ProposalRow {
+  id: number;
+  user_id: number;
+  thread_id: number | null;
+  kind: 'study_actions' | 'plan_adjustment';
+  summary: string;
+  payload: string;
+  status: 'pending' | 'applied' | 'rejected' | 'expired' | 'failed';
+  created_at: string;
+  expires_at: string;
+  decided_at: string | null;
+  result: string | null;
+  error: string | null;
+}
+
 export interface MessageRow {
   id: number;
   thread_id: number;

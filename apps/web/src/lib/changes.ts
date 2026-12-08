@@ -1,10 +1,10 @@
 import type { ChangeEvent, ChangeKind } from '@edumind/contracts';
+import { ASSIGNMENT_STATUS_LABEL } from './assignmentStatus';
 import { formatDayMonth } from './dates';
 
 /** Texto de cada novidade do sync (puro, fácil de testar). */
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const STATUS: Record<string, string> = { pendente: 'Pendente', entregue: 'Entregue', corrigido: 'Corrigido' };
 
 const fmtDate = (v: string | null): string => (v && ISO_DATE.test(v) ? formatDayMonth(v) : (v ?? '—'));
 /** "2026-10-23 19:00–20:30" → "23/10 19:00–20:30". */
@@ -16,7 +16,7 @@ const fmtGrade = (v: string | null): string => {
   const n = Number(v);
   return v !== null && Number.isFinite(n) ? n.toLocaleString('pt-BR') : (v ?? '—');
 };
-const fmtStatus = (v: string | null): string => (v ? (STATUS[v] ?? v) : '—');
+const fmtStatus = (v: string | null): string => (v ? (ASSIGNMENT_STATUS_LABEL[v as keyof typeof ASSIGNMENT_STATUS_LABEL] ?? v) : '—');
 
 /** Como a novidade é agrupada visualmente (cor do ícone). */
 export type ChangeTone = 'info' | 'warning' | 'success';

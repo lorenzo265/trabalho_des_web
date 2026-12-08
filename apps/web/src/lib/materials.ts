@@ -1,6 +1,7 @@
 import { materialsResponseSchema, materialsUploadSchema, type MaterialsResponse, type MaterialsUpload } from '@edumind/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, errorFromResponse, networkMessage } from './api';
+import { invalidateDomains } from './queries';
 
 const key = (subjectId: number) => ['materials', subjectId] as const;
 
@@ -34,7 +35,7 @@ export function useUploadMaterials(subjectId: number) {
       if (!parsed.success) throw new ApiError(res.status, 'contract_mismatch', 'O servidor respondeu em um formato inesperado.');
       return parsed.data;
     },
-    onSettled: () => void qc.invalidateQueries({ queryKey: key(subjectId) }),
+    onSettled: () => void invalidateDomains(qc, ['materials']),
   });
 }
 
@@ -42,7 +43,7 @@ export function useDeleteMaterial(subjectId: number) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => api.del(`/materials/${id}`),
-    onSettled: () => void qc.invalidateQueries({ queryKey: key(subjectId) }),
+    onSettled: () => void invalidateDomains(qc, ['materials']),
   });
 }
 
@@ -50,6 +51,6 @@ export function useDeleteAllMaterials(subjectId: number) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => api.del(`/subjects/${subjectId}/materials`),
-    onSettled: () => void qc.invalidateQueries({ queryKey: key(subjectId) }),
+    onSettled: () => void invalidateDomains(qc, ['materials']),
   });
 }
