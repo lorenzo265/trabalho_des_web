@@ -94,7 +94,8 @@ export function TutorPage() {
     const s = Number(search.get('subject'));
     return Number.isInteger(s) && s > 0 ? s : null;
   });
-  const [text, setText] = useState('');
+  // `?q=` vem do Plano de estudos: o pedido já escrito, que o aluno revisa antes de enviar.
+  const [text, setText] = useState(() => (search.get('q') ?? '').slice(0, 2000));
   const [streaming, setStreaming] = useState<Streaming | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);

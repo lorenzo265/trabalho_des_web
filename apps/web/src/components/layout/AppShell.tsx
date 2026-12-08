@@ -7,6 +7,7 @@ import {
   Download,
   GraduationCap,
   House,
+  ListTodo,
   LogOut,
   Shield,
   UserRound,
@@ -81,6 +82,9 @@ export function AppShell() {
             <NavBadge to={to} />
           </NavLink>
         ))}
+        <NavLink to="/plano" className="nav-link">
+          <ListTodo size={20} /> Plano de estudos
+        </NavLink>
         <NavLink to="/calendario" className="nav-link">
           <CalendarRange size={20} /> Calendário
         </NavLink>

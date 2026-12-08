@@ -14,10 +14,12 @@ import { SubjectDetailPage } from '../pages/SubjectDetail';
 import { SubjectsPage } from '../pages/Subjects';
 import { PublicOnly, RequireAdmin, RequireAuth } from './guards';
 
-// Tutor (react-markdown) e Admin só são baixados quando a rota é aberta.
+// Tutor (react-markdown), Plano de estudos e Admin só são baixados quando a rota é aberta.
 const lazyNamed = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, key: K) =>
   lazy(async () => ({ default: (await load())[key] }));
 const TutorPage = lazyNamed(() => import('../pages/Tutor'), 'TutorPage');
+const StudyPlanPage = lazyNamed(() => import('../pages/StudyPlan'), 'StudyPlanPage');
+const StudyDiagnosticPage = lazyNamed(() => import('../pages/StudyDiagnostic'), 'StudyDiagnosticPage');
 const AdminLayout = lazyNamed(() => import('../pages/admin/AdminLayout'), 'AdminLayout');
 const AdminOverviewPage = lazyNamed(() => import('../pages/admin/Overview'), 'AdminOverviewPage');
 const AdminUsersPage = lazyNamed(() => import('../pages/admin/Users'), 'AdminUsersPage');
@@ -43,6 +45,8 @@ export function App() {
             <Route path="calendario" element={<CalendarPage />} />
             <Route path="tutor/:threadId?" element={<TutorPage />} />
             <Route path="progresso" element={<ProgressPage />} />
+            <Route path="plano" element={<StudyPlanPage />} />
+            <Route path="plano/diagnostico" element={<StudyDiagnosticPage />} />
             <Route path="perfil" element={<ProfilePage />} />
             <Route element={<RequireAdmin />}>
               <Route path="admin" element={<AdminLayout />}>

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { formatHours } from '../lib/dates';
-import { fakeAssignment, fakeGoal, fakeLesson, fakeSubject, fakeUser, fakeWeekStats, renderWithProviders, stubApi } from '../test/utils';
+import { fakeAssignment, fakeGoal, fakeLesson, fakePlan, fakePlanItem, fakeSubject, fakeUser, fakeWeekStats, renderWithProviders, stubApi } from '../test/utils';
 import { DashboardPage } from './Dashboard';
 
 vi.mock('../app/auth', () => ({ useUser: () => fakeUser() }));
@@ -15,6 +15,7 @@ function routes(extra: Record<string, unknown> = {}) {
     'GET /api/assignments': { items: [fakeAssignment({ id: 1, title: 'Lista de SQL', dueDate: '2026-11-08' }), fakeAssignment({ id: 2, title: 'Projeto final', dueDate: '2026-11-30' })] },
     'GET /api/stats/week': fakeWeekStats(),
     'GET /api/changes': { items: [], unseen: 0 },
+    'GET /api/study-plan': fakePlan(),
     ...extra,
   };
 }
@@ -145,5 +146,33 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('button', { name: /Nova meta/ })).toBeDisabled();
     expect(screen.queryByRole('region', { name: /Lembretes/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Prazos próximos' })).not.toBeInTheDocument();
+  });
+
+  it('Plano de hoje: as 3 primeiras tarefas e o convite ao diagnóstico', async () => {
+    const items = [1, 2, 3, 4].map((n) => fakePlanItem({ id: `i${n}`, title: `Tarefa ${n}`, minutes: 25 }));
+    stubApi(routes({ 'GET /api/study-plan': fakePlan({}, items) }));
+    renderWithProviders(<DashboardPage />);
+    const card = within(await screen.findByRole('region', { name: 'Plano de hoje' }));
+    expect(await card.findByText('Tarefa 1')).toBeInTheDocument();
+    expect(card.getByText('Tarefa 3')).toBeInTheDocument();
+    expect(card.queryByText('Tarefa 4')).not.toBeInTheDocument();
+    expect(card.getByText('e mais 1 no plano')).toBeInTheDocument();
+    expect(card.getByText('1h 40min')).toBeInTheDocument();
+    expect(card.getByRole('link', { name: 'Ver plano' })).toHaveAttribute('href', '/plano');
+    expect(card.getByRole('link', { name: /Personalizar com o diagnóstico/ })).toHaveAttribute('href', '/plano/diagnostico');
+  });
+
+  it('Plano de hoje some sem disciplinas e quando o plano falha', async () => {
+    stubApi(routes({ 'GET /api/study-plan': fakePlan({ priorities: [] }, []) }));
+    const { unmount } = renderWithProviders(<DashboardPage />);
+    await screen.findByText('Metas de hoje');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Plano de hoje' })).not.toBeInTheDocument());
+    unmount();
+    const r = routes();
+    delete (r as Record<string, unknown>)['GET /api/study-plan'];
+    stubApi(r);
+    renderWithProviders(<DashboardPage />);
+    await screen.findByText('Metas de hoje');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Plano de hoje' })).not.toBeInTheDocument());
   });
 });

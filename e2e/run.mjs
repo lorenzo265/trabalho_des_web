@@ -392,6 +392,51 @@ console.log('\n[2] Mesma conta em outro dispositivo + telas da conta demo (deskt
     await page.getByRole('complementary', { name: 'Histórico de conversas' }).getByText(/Pode me explicar/).first().click();
     await page.getByText('Requisito Funcional').first().waitFor();
   });
+  await step('plano de estudos: diagnóstico em 4 etapas personaliza o plano', async () => {
+    await page.getByRole('link', { name: 'Plano de estudos' }).first().click();
+    await page.getByRole('heading', { name: 'Sua semana' }).waitFor();
+    await page.goto(`${BASE}/plano/diagnostico`);
+    const pick = (label) => page.getByLabel(label, { exact: true }).check();
+    await pick('Cerca de 8 horas');
+    for (const d of ['Seg', 'Ter', 'Qua', 'Qui', 'Sex']) await pick(d);
+    await pick('Noite');
+    await pick('Uns 25 a 30 minutos');
+    await shot(page, '26-diagnostico');
+    await page.getByRole('button', { name: /Próximo/ }).click();
+    await pick('Releio o caderno ou o livro');
+    await pick('Na véspera');
+    await pick('Quando, ao reler, tudo parece familiar');
+    await page.getByRole('button', { name: /Próximo/ }).click();
+    await pick('Perto do prazo');
+    await pick('Um pouco nervoso');
+    await pick('Celular e redes sociais');
+    await page.getByRole('button', { name: /Próximo/ }).click();
+    await pick('Resolvendo questões');
+    await pick('Passar em todas as disciplinas');
+    await page.getByRole('button', { name: /Ver meu plano/ }).click();
+    await page.waitForURL((u) => u.pathname === '/plano');
+    await page.getByRole('heading', { name: 'Seu modelo de estudo' }).waitFor();
+    await page.getByText('Estudo concentrado perto da prova').waitFor();
+    await page.getByRole('heading', { name: 'Prioridades da semana' }).waitFor();
+  });
+  await step('plano: levar um dia para as metas e abrir o Tutor com o pedido pronto', async () => {
+    const tabs = page.getByRole('tab');
+    const apply = page.getByRole('button', { name: /Levar para as metas do dia/ });
+    for (let i = 0; i < (await tabs.count()) && !(await apply.isVisible()); i++) await tabs.nth(i).click();
+    await shot(page, '27-plano');
+    await apply.click();
+    await page.getByText(/adicionada[s]? às metas|já estão nas suas metas/).waitFor();
+    const tutor = page.getByRole('link', { name: /Fazer com o Tutor IA/ }).first();
+    if ((await tutor.count()) === 0) return; // dia só com tarefas sem pedido pronto
+    await tutor.click();
+    await page.waitForURL((u) => u.pathname === '/tutor' && u.searchParams.has('q'));
+    const texto = await page.getByLabel('Sua dúvida').inputValue();
+    if (texto.length < 20) throw new Error(`o pedido do plano não veio para o Tutor (texto: "${texto}")`);
+  });
+  await step('início mostra o plano de hoje', async () => {
+    await page.getByRole('link', { name: 'Início' }).first().click();
+    await page.getByRole('heading', { name: 'Plano de hoje' }).waitFor();
+  });
   await step('usuário comum não acessa a área do admin', async () => {
     await page.goto(`${BASE}/admin`);
     await page.waitForURL((u) => u.pathname === '/');

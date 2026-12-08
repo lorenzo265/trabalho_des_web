@@ -1,13 +1,14 @@
 import { Router } from 'express';
 import { goalInputSchema, goalPatchSchema } from '@edumind/contracts';
 import type { Ctx } from '../../context';
-import { all, insert, one, run } from '../../db/db';
+import { all, one, run } from '../../db/db';
 import type { GoalRow } from '../../db/rows';
 import { HttpError, notFound } from '../../lib/errors';
 import { assertRealDate, intParam, parseBody, qsDate } from '../../lib/http';
 import { toGoal } from '../../lib/mappers';
 import { requireAuth } from '../../middleware/auth';
 import { requireSubject } from '../subjects/repo';
+import { insertGoal } from './repo';
 
 const GOAL_SQL = `
   select g.*, s.name as subject_name, s.color as subject_color
@@ -40,12 +41,7 @@ export function goalRoutes(ctx: Ctx): Router {
     const input = parseBody(goalInputSchema, req.body);
     assertRealDate(input.goalDate);
     requireSubject(db, userId, input.subjectId);
-    const id = insert(
-      db,
-      `insert into daily_goals (user_id, subject_id, goal_date, description, target_minutes)
-       values (?, ?, ?, ?, ?)`,
-      userId, input.subjectId, input.goalDate, input.description, input.targetMinutes,
-    );
+    const id = insertGoal(db, userId, input);
     res.status(201).json(toGoal(ownedGoal(userId, id)));
   });
 

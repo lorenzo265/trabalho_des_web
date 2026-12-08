@@ -4,7 +4,7 @@ PoC **local** (só `localhost`) em TypeScript, com foco no frontend. O projeto e
 
 | Frente | Pasta | O que faz |
 |---|---|---|
-| **1. Telas** | `apps/web` | Interface React (mobile-first): Login, Dashboard, Disciplinas, Tutor IA, Progresso, Aulas, Calendário, Perfil, Admin |
+| **1. Telas** | `apps/web` | Interface React (mobile-first): Login, Dashboard, Disciplinas, Tutor IA, Plano de estudos, Progresso, Aulas, Calendário, Perfil, Admin |
 | **2. Acessos** | `apps/api` (módulos `auth`, `access`, `admin`) | Cadastro/login, sessão por dispositivo, **log de acesso**, área do administrador |
 | **3. Aulas** | `apps/scraper` (+ `sync`/`lessons`/`changes`/`calendar` na API) | Scraper Playwright que lê disciplinas, aulas e trabalhos (com um portal mock para desenvolver), detecta o que mudou a cada sincronização e exporta a agenda em `.ics` |
 
@@ -41,6 +41,20 @@ você escolher, sem scripts e com dados pessoais mascarados, para escrever o ada
 - **Notas e projeção** por disciplina (aba *Trabalhos*): média ponderada, meta de média e *quanto preciso tirar* nos trabalhos que faltam. Meta e pesos são do aluno e o sync não os sobrescreve; a nota, o prazo e a situação vêm da faculdade.
 - **Tutor com contexto:** além do nome da disciplina, o Tutor recebe tópicos pendentes, próximas aulas e prazos (limitados, e tratados como dados, nunca como instruções).
 - **Materiais da disciplina (PoC):** na aba *Materiais* da disciplina o aluno envia o .zip que o favorito do LEX baixou. Os arquivos ficam só na conta dele, organizados pelas pastas do LEX, e abrem no navegador. O texto de PDF, PPTX, DOCX, HTML e TXT é extraído em segundo plano e indexado (SQLite FTS5, sem acento); a cada pergunta, o Tutor recebe os trechos mais relevantes daquela disciplina e cita a fonte (`[aula1.pdf, p. 3]`). Os trechos vão no prompt como dados, nunca como instruções.
+
+- **Diagnóstico e Plano de estudos** (*Plano de estudos* no menu, cartão *Plano de hoje* no *Início*):
+  - **Diagnóstico** (`/plano/diagnostico`): 13 perguntas sobre tempo, foco, hábitos, prazos, ansiedade e distrações. Não mede "estilo de aprendizagem", que não tem evidência.
+  - **Plano dos próximos 7 dias:** montado com os dados do aluno (notas e quanto falta para a meta, prazos e o peso de cada trabalho, tópicos, aulas e tempo estudado) e com técnicas comprovadas:
+    - revisão espaçada;
+    - prática de recuperação;
+    - prática intercalada;
+    - autoexplicação;
+    - trabalhos em etapas com prazo interno;
+    - autoavaliação com critérios.
+  - **Em cada tarefa:** o porquê, a técnica e um atalho para fazer com o Tutor IA (o pedido já vem escrito, e o tutor faz perguntas em vez de entregar a resposta).
+  - **Levar para as metas do dia:** copia as tarefas de um dia para as Metas.
+  - **Tutor IA:** com o diagnóstico feito, o tutor também recebe o modelo de estudo e o plano de hoje.
+  - **Pesquisa com as fontes:** [`docs/pesquisa/tecnicas-de-estudo.md`](docs/pesquisa/tecnicas-de-estudo.md). Código: `apps/api/src/modules/plan/` (motor puro em `engine.ts`).
 
 ## App instalável (PWA)
 
@@ -149,6 +163,7 @@ Imagem Docker única (API + front, LEX por HTTP, sem navegador no servidor): vej
 
 - [Estrutura e tech stack do PoC](docs/superpowers/specs/2026-10-23-poc-estrutura-stack.md) ← **comece aqui**
 - [Reconhecimento do portal da faculdade](docs/recon/README.md) (`npm run recon`)
+- [Técnicas de estudo com evidência](docs/pesquisa/tecnicas-de-estudo.md): base do Diagnóstico e do Plano de estudos
 - [Briefing](docs/superpowers/specs/2026-10-09-studypilot-briefing-design.md) e [SDD](docs/superpowers/specs/2026-10-09-studypilot-sdd-design.md) — visão de longo prazo (escala)
 
 ## Segredos

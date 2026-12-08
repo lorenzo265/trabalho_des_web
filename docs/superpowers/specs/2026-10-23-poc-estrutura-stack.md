@@ -126,6 +126,7 @@ erDiagram
   USERS ||--o{ SYNC_RUNS : dispara
   SYNC_RUNS ||--o{ CHANGE_EVENTS : "origina (novidades)"
   SUBJECTS ||--o{ CHANGE_EVENTS : refere
+  USERS ||--o| STUDY_PROFILES : "responde (diagnóstico)"
 ```
 
 Tabelas (DDL completa em `apps/api/src/db/schema.sql`; timestamps em ISO-8601 UTC como `text`, datas AAAA-MM-DD locais):
@@ -144,10 +145,26 @@ Tabelas (DDL completa em `apps/api/src/db/schema.sql`; timestamps em ISO-8601 UT
 | `assignments` | `id, user_id, subject_id, external_id, title, description, due_date, status, grade, updated_at, weight` (peso na média, > 0 e ≤ 100, padrão 1 — **local**, o sync não altera) — único `(user_id, external_id)` |
 | `change_events` | `id, user_id, subject_id, sync_run_id, kind, title, old_value, new_value, created_at, seen_at` — o que mudou entre duas sincronizações (`kind`: disciplina nova, trabalho novo, prazo alterado, nota lançada/alterada, situação alterada, aula nova, aulas novas (várias), aula remarcada, sala alterada); `seen_at` nulo = ainda não vista |
 | `sync_runs` | `id, user_id, source, status (running/ok/error), started_at, finished_at, stats_json, error` |
+| `study_profiles` | `user_id → users (chave), answers (JSON validado por studyAnswersSchema), created_at, updated_at` — respostas do diagnóstico (migração 007); o perfil e o plano são derivados a cada leitura, nada do plano é gravado |
 
 **Progresso da disciplina** = tópicos concluídos ÷ total (Tela 2). **Disciplina concluída** = ≥ 1 tópico e todos concluídos.
 
 **Média e projeção** (por disciplina): média atual = Σ(nota × peso) ÷ Σ(peso dos trabalhos com nota); *necessária* = (meta × Σ(todos os pesos) − Σ(nota × peso)) ÷ Σ(peso dos que ainda não têm nota). Estados: meta garantida (necessária ≤ 0), no ritmo (≤ média atual), possível (≤ 10), fora de alcance (> 10); sem trabalhos sem nota, vira *meta atingida* ou *abaixo da meta*.
+
+**Plano de estudos** (`apps/api/src/modules/plan/`). `loadStudentSituation` lê de uma vez a *Situação do aluno*:
+- disciplinas com a projeção de nota;
+- tópicos, trabalhos e aulas próximas;
+- minutos estudados nos últimos 14 dias;
+- pastas de materiais.
+
+O motor puro `buildPlan` (`engine.ts`) transforma essa situação mais o perfil (derivado do diagnóstico, ou o padrão) no plano dos próximos 7 dias:
+- prioridades por disciplina;
+- etapas de trabalho com prazo interno;
+- revisões espaçadas (1/3/7/14/30 dias);
+- revisão de aula no dia seguinte;
+- tempo livre em blocos, alternando disciplinas.
+
+Regras e fontes: [`docs/pesquisa/tecnicas-de-estudo.md`](../../pesquisa/tecnicas-de-estudo.md).
 
 **Novidades:** `importScrape` compara cada aula e trabalho com o que já estava salvo, na mesma transação do upsert. A **primeira sincronização com sucesso** é a linha de base (não gera novidades); uma disciplina nova gera um aviso só (não um por aula/trabalho); mais de 3 aulas novas numa disciplina viram um aviso agrupado; mudar só o tópico de uma aula não é novidade. Rodar de novo com os mesmos dados não gera nada.
 Toda consulta é filtrada pelo `user_id` da sessão (isolamento entre alunos).
@@ -177,11 +194,13 @@ paginadas: `{ "items": [...], "total": n }`. Rotas marcadas 🔒 exigem sessão;
 | Núcleo | 🔒 `POST /api/study-sessions` | `StudySessionInput` → 201 `StudySession` |
 | Núcleo | 🔒 `GET /api/stats/week?weekStart=&today=` | `WeekStats` |
 | Núcleo | 🔒 `GET /api/chats?subjectId=` · `POST /api/chats` · `GET /api/chats/:id/messages` · `DELETE /api/chats/:id` | `List<Thread>` · `ThreadInput` → 201 `Thread` · `ThreadWithMessages` · 204 |
-| Núcleo | 🔒 `POST /api/chats/:id/messages` | `MessageInput` (`content`, `today?` AAAA-MM-DD local) → **SSE** (contrato em `contracts/src/chat.ts`). O prompt inclui um bloco `<dados_do_aluno>` com tópicos pendentes, próximas aulas e prazos (limites e `clean()` contra injeção de prompt) |
+| Núcleo | 🔒 `POST /api/chats/:id/messages` | `MessageInput` (`content`, `today?` AAAA-MM-DD local) → **SSE** (contrato em `contracts/src/chat.ts`). O prompt inclui um bloco `<dados_do_aluno>` com tópicos pendentes, próximas aulas e prazos e, se houver diagnóstico, o modelo de estudo e o plano de hoje (limites e `clean()` contra injeção de prompt) |
 | Aulas | 🔒 `GET /api/lessons?from&to&subjectId` · `GET /api/assignments` · `PATCH /api/assignments/:id` | `List<Lesson>` · `List<Assignment>` · `{ weight }` → `Assignment` (só o peso é do aluno; o resto é somente leitura) |
 | Aulas | 🔒 `GET /api/changes?limit` · `POST /api/changes/seen` | `{ items: ChangeEvent[], unseen }` (mais recentes primeiro; `unseen` conta todas) · 204 |
 | Aulas | 🔒 `GET /api/calendar.ics?from&to` | arquivo `text/calendar` (download; aulas com `TZID=America/Sao_Paulo`, prazos como evento de dia inteiro, `UID` estável) |
 | Núcleo | 🔒 `GET /api/subjects/:id/grades` · `PATCH /api/subjects/:id` (`targetAverage`) | `GradeProjection` · `Subject` |
+| Núcleo | 🔒 `GET /api/study-profile` · `PUT /api/study-profile` | `StudyProfileResponse` · `StudyAnswers` → `StudyProfileResponse` (salva o diagnóstico e põe a meta semanal = horas × 60; disciplinas alheias em `hardSubjects` são ignoradas) |
+| Núcleo | 🔒 `GET /api/study-plan?today=` · `POST /api/study-plan/apply` | `StudyPlan` (7 dias; `personalized: false` sem diagnóstico) · `{ today, date }` → `{ created, skipped }` (copia as tarefas do dia para as Metas, sem duplicar; `date` de `today` a `today + 6`) |
 | Aulas | 🔒 `GET /api/sync` · `POST /api/sync` | `SyncStatus` · 202 `SyncRun` (409 se já estiver rodando) |
 
 ## 7. Fluxograma de acesso e registro do log

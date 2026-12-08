@@ -1,5 +1,5 @@
 import { all, one, type Db } from '../../db/db';
-import { diffDays, weekdayName } from '../../lib/dates';
+import { dueLabel, weekdayName } from '../../lib/dates';
 
 /**
  * Contexto de estudo que o Professor Tutor recebe junto do prompt: tópicos pendentes, próximas aulas
@@ -38,12 +38,25 @@ export interface StudyData {
   assignments: StudyAssignment[];
   /** Só na visão geral: tópicos em aberto por disciplina. */
   openTopicsBySubject: { name: string; open: number }[];
+  /** Diagnóstico e plano de hoje; ausente quando o aluno ainda não fez o diagnóstico. */
+  plan?: StudyPlanContext;
+}
+
+export interface StudyPlanContext {
+  /** Resumo do modelo de estudo do aluno (blocos, forma de praticar, revisões). */
+  headline: string;
+  /** Títulos dos pontos de atenção do diagnóstico. */
+  insights: string[];
+  /** Tarefas do plano para hoje (da disciplina da conversa, quando há uma). */
+  today: { subject: string; title: string; minutes: number }[];
 }
 
 /** Resumo estruturado (para o tutor de demonstração, que não lê o texto do prompt). */
 export interface StudyHint {
   openTopics: number;
   nextDue: { title: string; dueDate: string } | null;
+  /** Só quando o aluno fez o diagnóstico: as primeiras tarefas do plano de hoje. */
+  planToday?: { title: string; minutes: number }[];
 }
 
 export const OPEN_TAG = '<dados_do_aluno>';
@@ -61,14 +74,6 @@ export function clean(s: string | null | undefined, max = 100): string {
 }
 
 const fmtGrade = (g: number): string => String(Math.round(g * 100) / 100).replace('.', ',');
-
-function dueLabel(dueDate: string, today: string): string {
-  const n = diffDays(today, dueDate);
-  if (n === 0) return 'hoje';
-  if (n === 1) return 'amanhã';
-  if (n > 1) return `em ${n} dias`;
-  return n === -1 ? 'venceu ontem' : `venceu há ${-n} dias`;
-}
 
 // ---------------------------------------------------------------------------
 // Consulta
@@ -149,7 +154,7 @@ export function loadStudyData(db: Db, userId: number, subjectId: number | null, 
 
 /** Bloco para o prompt de sistema; `null` se não há nada a contar. */
 export function renderStudyContext(d: StudyData): string | null {
-  const empty = !d.topics.length && !d.lessons.length && !d.assignments.length && !d.openTopicsBySubject.length;
+  const empty = !d.topics.length && !d.lessons.length && !d.assignments.length && !d.openTopicsBySubject.length && !d.plan;
   if (empty) return null;
 
   const tag = (s?: string) => (s ? `[${clean(s, 40)}] ` : '');
@@ -183,6 +188,14 @@ export function renderStudyContext(d: StudyData): string | null {
       );
     }
   }
+  if (d.plan) {
+    const insights = d.plan.insights.length ? ` Pontos de atenção: ${d.plan.insights.map((i) => clean(i, 80)).join('; ')}.` : '';
+    lines.push(`Modelo de estudo do aluno (diagnóstico): ${clean(d.plan.headline, 200)}.${insights}`);
+    if (d.plan.today.length) {
+      lines.push('Plano de hoje:');
+      for (const i of d.plan.today) lines.push(`- ${tag(i.subject)}${clean(i.title, 160)} (${i.minutes} min)`);
+    }
+  }
   return [OPEN_TAG, ...lines, CLOSE_TAG].join('\n');
 }
 
@@ -192,5 +205,6 @@ export function summarizeStudy(d: StudyData): StudyHint {
   return {
     openTopics: d.subject ? d.subject.topicTotal - d.subject.topicDone : d.openTopicsBySubject.reduce((n, s) => n + s.open, 0),
     nextDue: next ? { title: clean(next.title), dueDate: next.dueDate } : null,
+    ...(d.plan ? { planToday: d.plan.today.slice(0, 3).map((i) => ({ title: clean(i.title), minutes: i.minutes })) } : {}),
   };
 }

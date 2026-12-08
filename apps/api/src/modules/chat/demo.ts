@@ -26,7 +26,11 @@ function demoStudyLine(req: LlmRequest): string[] {
   const parts: string[] = [];
   if (s.openTopics > 0) parts.push(`você tem **${s.openTopics}** tópico(s) em aberto`);
   if (s.nextDue) parts.push(`o próximo prazo é **${excerpt(s.nextDue.title, 60)}** (${s.nextDue.dueDate})`);
-  return parts.length ? [`📚 Pelo que vejo no seu painel: ${parts.join(' e ')}.`, ''] : [];
+  const lines = parts.length ? [`📚 Pelo que vejo no seu painel: ${parts.join(' e ')}.`, ''] : [];
+  if (s.planToday?.length) {
+    lines.push(`🗓️ No seu plano de hoje: ${s.planToday.map((i) => `**${excerpt(i.title, 60)}** (${i.minutes} min)`).join(', ')}.`, '');
+  }
+  return lines;
 }
 
 /** Mostra os trechos dos materiais do aluno que a busca encontrou. */

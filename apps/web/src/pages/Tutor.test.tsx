@@ -23,6 +23,13 @@ describe('TutorPage — conversa nova', () => {
     expect(composer()).toHaveValue('Explique com um exemplo simples');
   });
 
+  it('vindo do Plano de estudos (?q=), o pedido já aparece escrito para o aluno revisar e enviar', async () => {
+    stubApi(base());
+    open(`/tutor?subject=2&q=${encodeURIComponent('Me faça 3 perguntas sobre "TCP", uma de cada vez.')}`);
+    expect(composer()).toHaveValue('Me faça 3 perguntas sobre "TCP", uma de cada vez.');
+    await waitFor(() => expect(screen.getByLabelText('Disciplina da conversa')).toHaveValue('2'));
+  });
+
   it('sem texto, o botão de enviar fica desabilitado', async () => {
     stubApi(base());
     open();

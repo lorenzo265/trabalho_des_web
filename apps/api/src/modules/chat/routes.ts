@@ -14,6 +14,7 @@ import { LlmError } from './llm';
 import { renderMaterialsContext, sourceLabel } from './materials-context';
 import { buildSystemPrompt } from './prompt';
 import { loadStudyData, renderStudyContext, summarizeStudy } from './study-context';
+import { studyPlanContext } from '../plan/repo';
 
 const THREAD_SQL = `
   select c.*, s.name as subject_name, s.color as subject_color
@@ -131,7 +132,10 @@ export function chatRoutes(ctx: Ctx): Router {
     try {
       send('user', toMessage(userMessage));
       const firstName = user.name.split(/\s+/)[0] ?? user.name;
-      const study = loadStudyData(db, user.id, thread.subject_id, input.today ?? dateInZone(ctx.clock()));
+      const today = input.today ?? dateInZone(ctx.clock());
+      const study = loadStudyData(db, user.id, thread.subject_id, today);
+      const plan = studyPlanContext(db, user.id, thread.subject_id, today);
+      if (plan) study.plan = plan;
       // Trechos dos materiais do aluno; falha na busca não derruba o chat (segue sem materiais).
       let hits: MaterialHit[] = [];
       try {

@@ -3,6 +3,7 @@ import {
   adminOverviewSchema,
   adminUserRowSchema,
   appConfigSchema,
+  applyPlanDayResultSchema,
   assignmentSchema,
   authResponseSchema,
   changesSchema,
@@ -13,6 +14,8 @@ import {
   lexSessionStatusSchema,
   listOf,
   pageOf,
+  studyPlanSchema,
+  studyProfileResponseSchema,
   studySessionSchema,
   subjectSchema,
   syncRunSchema,
@@ -24,6 +27,7 @@ import {
   type AdminUserPatch,
   type GoalInput,
   type ScrapeResult,
+  type StudyAnswersInput,
   type GoalPatch,
   type StudySessionInput,
   type SubjectInput,
@@ -54,6 +58,7 @@ export function useSubjectMutations() {
     void qc.invalidateQueries({ queryKey: ['subject'] });
     void qc.invalidateQueries({ queryKey: ['stats'] });
     void qc.invalidateQueries({ queryKey: ['grades'] });
+    void qc.invalidateQueries({ queryKey: ['study-plan'] });
   };
   return {
     create: useMutation({
@@ -91,6 +96,7 @@ export function useTopicMutations(subjectId: number) {
       qc.invalidateQueries({ queryKey: ['subjects'] }),
       qc.invalidateQueries({ queryKey: ['subject', subjectId] }),
       qc.invalidateQueries({ queryKey: ['stats'] }),
+      qc.invalidateQueries({ queryKey: ['study-plan'] }),
     ]);
   return {
     create: useMutation({
@@ -136,7 +142,10 @@ export function useLogStudySession() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (i: StudySessionInput) => api.post('/study-sessions', i, studySessionSchema),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['stats'] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['stats'] });
+      void qc.invalidateQueries({ queryKey: ['study-plan'] });
+    },
   });
 }
 
@@ -200,7 +209,7 @@ export function useImportLex() {
 
 /** Depois que um sync termina, recarrega o que ele pode ter alterado. */
 export function refreshAfterSync(qc: ReturnType<typeof useQueryClient>) {
-  for (const key of ['subjects', 'subject', 'lessons', 'assignments', 'stats', 'changes', 'grades', 'lex']) void qc.invalidateQueries({ queryKey: [key] });
+  for (const key of ['subjects', 'subject', 'lessons', 'assignments', 'stats', 'changes', 'grades', 'lex', 'study-plan']) void qc.invalidateQueries({ queryKey: [key] });
 }
 
 /**
@@ -227,6 +236,40 @@ export function useRefreshOnSyncFinish() {
   }, [lastId, qc]);
 }
 
+/* ---------- Diagnóstico e Plano de estudos ---------- */
+export const useStudyProfile = () =>
+  useQuery({ queryKey: ['study-profile'], queryFn: () => api.get('/study-profile', studyProfileResponseSchema) });
+
+export function useSaveStudyProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (answers: StudyAnswersInput) => api.put('/study-profile', answers, studyProfileResponseSchema),
+    onSuccess: (data) => {
+      qc.setQueryData(['study-profile'], data);
+      // a meta semanal passa a ser o tempo informado no diagnóstico
+      for (const key of ['study-plan', 'stats', 'me']) void qc.invalidateQueries({ queryKey: [key] });
+    },
+  });
+}
+
+export const useStudyPlan = (today: string) =>
+  useQuery({
+    queryKey: ['study-plan', today],
+    queryFn: () => api.get(`/study-plan${qs({ today })}`, studyPlanSchema),
+    placeholderData: keepPreviousData,
+  });
+
+export function useApplyPlanDay() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { today: string; date: string }) => api.post('/study-plan/apply', input, applyPlanDayResultSchema),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['goals'] });
+      void qc.invalidateQueries({ queryKey: ['stats'] });
+    },
+  });
+}
+
 /* ---------- Notas e projeção ---------- */
 export const useGrades = (subjectId: number) =>
   useQuery({ queryKey: ['grades', subjectId], queryFn: () => api.get(`/subjects/${subjectId}/grades`, gradeProjectionSchema) });
@@ -238,6 +281,7 @@ export function useSetAssignmentWeight() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['grades'] });
       void qc.invalidateQueries({ queryKey: ['assignments'] });
+      void qc.invalidateQueries({ queryKey: ['study-plan'] });
     },
   });
 }

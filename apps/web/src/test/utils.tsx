@@ -167,3 +167,39 @@ export const fakeAdminOverview = (over: Record<string, unknown> = {}) => ({
   usersTotal: 5, usersActive: 4, adminsTotal: 1, activeSessions: 3, loginsToday: 7, subjectsTotal: 12, messagesTotal: 40,
   loginsByDay: Array.from({ length: 14 }, (_, i) => ({ date: `2026-10-${String(24 + (i % 7)).padStart(2, '0')}`, count: i })), ...over,
 });
+
+// ---------- Plano de estudos ----------
+export const fakePlanItem = (over: Record<string, unknown> = {}) => ({
+  id: 'estudo-t1-2026-11-06', date: '2026-11-06', subjectId: 1, subjectName: 'Banco de Dados', subjectColor: '#2563EB',
+  kind: 'estudo', technique: 'autoexplicacao', minutes: 25, title: 'Estudar: Normalização',
+  detail: 'Estude com o material da disciplina.', reason: 'Próximo tópico do plano de ensino.',
+  assignmentId: null, topicId: 1, tutorPrompt: 'Vou estudar "Normalização" de Banco de Dados.', ...over,
+});
+
+/** Plano de 7 dias a partir de 2026-11-06 (sexta); só hoje tem tarefas, sábado e domingo livres. */
+export const fakePlan = (over: Record<string, unknown> = {}, todayItems: unknown[] = [fakePlanItem()]) => {
+  const dates = ['2026-11-06', '2026-11-07', '2026-11-08', '2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12'];
+  return {
+    today: '2026-11-06', personalized: false, weeklyMinutes: 600, blockMinutes: 25, breakMinutes: 5, capacityMinutes: 100,
+    priorities: [{ subjectId: 1, name: 'Banco de Dados', color: '#2563EB', score: 3, share: 100, reasons: ['3 tópicos em aberto'] }],
+    days: dates.map((date, i) => ({
+      date, available: i !== 1 && i !== 2, minutes: i === 0 ? (todayItems as { minutes: number }[]).reduce((n, x) => n + x.minutes, 0) : 0,
+      items: i === 0 ? todayItems : [],
+    })),
+    ...over,
+  };
+};
+
+export const fakeAnswers = (over: Record<string, unknown> = {}) => ({
+  weeklyHours: 8, days: [1, 2, 3, 4, 5], period: 'noite', focus: 'medio', strategies: ['reler'], examPrep: 'vespera',
+  assignmentStart: 'perto_do_prazo', selfCheck: 'familiar', hardSubjects: [], anxiety: 'nervoso', distraction: 'celular',
+  practice: 'questoes', goal: 'passar', ...over,
+});
+
+export const fakeProfile = (over: Record<string, unknown> = {}) => ({
+  headline: 'Blocos de 25 min com 5 de pausa · prática com questões · revisões espaçadas (1, 3, 7 e 14 dias)',
+  weeklyMinutes: 480, days: [1, 2, 3, 4, 5], period: 'noite', blockMinutes: 25, breakMinutes: 5, practice: 'questoes',
+  bufferDays: 1, hardSubjects: [], goal: 'passar',
+  insights: [{ id: 'concentrado', title: 'Estudo concentrado perto da prova', text: 'O plano espalha revisões curtas.', technique: 'espacamento' }],
+  ...over,
+});

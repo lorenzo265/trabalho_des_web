@@ -5,6 +5,24 @@ export interface HelpContent {
 }
 
 export const HELP: Record<string, HelpContent> = {
+  plan: {
+    title: 'Como usar o Plano de estudos',
+    tips: [
+      'O plano é montado a cada dia com os seus dados: notas e quanto falta para a média, prazos dos trabalhos, tópicos em aberto, aulas e o tempo que você estudou.',
+      'Toque num dia para ver as tarefas. "Levar para as metas do dia" copia as tarefas para as Metas do Início, onde você marca o que fez.',
+      'Trabalhos viram etapas com um prazo interno antes da entrega. Revisões curtas aparecem 1, 3, 7 e 14 dias depois de você concluir um tópico.',
+      '"Fazer com o Tutor IA" abre o tutor com o pedido já escrito: ele faz perguntas e dá pistas, sem fazer o trabalho por você.',
+      'Refaça o diagnóstico quando a sua rotina mudar.',
+    ],
+  },
+  diagnostic: {
+    title: 'Sobre o diagnóstico',
+    tips: [
+      'Responda como você estuda hoje, não como gostaria de estudar: o plano fica mais útil.',
+      'As respostas mudam o tamanho dos blocos de foco, os dias do plano, a folga antes dos prazos e a forma de praticar.',
+      'Você pode refazer o diagnóstico quando quiser; o plano se ajusta na hora.',
+    ],
+  },
   dashboard: {
     title: 'Como usar o Início',
     tips: [
