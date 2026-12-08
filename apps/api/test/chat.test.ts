@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { chatEventSchema } from '@edumind/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MINUTE } from '../src/clock';
 import { DemoLlm } from '../src/modules/chat/demo';
@@ -85,6 +86,17 @@ describe('streaming SSE', () => {
     const history = (await agent.get(`/api/chats/${thread.id}/messages`)).body;
     expect(history.items.map((m: any) => m.role)).toEqual(['user', 'assistant']);
     expect(history.thread.title).toBe('Pode me explicar o que é um Requisito Funcional?');
+  });
+
+  it('todo evento do fio é lido pelo contrato (chatEventSchema), com o mesmo nome e os mesmos dados', async () => {
+    const t = makeApp({ llm: new DemoLlm({ delayMs: 0 }) });
+    const { agent, thread } = await chatWith(t);
+    const res = await agent.post(`/api/chats/${thread.id}/messages`).send({ content: 'Oi' }).buffer(true).parse(sseParser);
+    const events = parseSse(res.body as string);
+    expect(events.length).toBeGreaterThan(2);
+    for (const ev of events) expect(chatEventSchema.safeParse(ev).success, ev.event).toBe(true);
+    expect(new Set(events.map((e) => e.event))).toEqual(new Set(['user', 'token', 'done']));
+    expect(String(res.body)).toMatch(/^event: user\ndata: \{/); // formato do fio: `event: x\ndata: <JSON>\n\n`
   });
 
   it('título longo é cortado em ~60 caracteres e não é trocado nas mensagens seguintes', async () => {

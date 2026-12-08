@@ -1,5 +1,4 @@
 import { LIMITS, type Message, type Thread } from '@edumind/contracts';
-import { useQueryClient } from '@tanstack/react-query';
 import { Bot, History, MessageSquarePlus, Send, Sparkles, Square, Trash2, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -12,7 +11,7 @@ import { Empty, ErrorState, SkeletonList } from '../components/ui/bits';
 import { useToast } from '../components/ui/Toast';
 import { relativeTime } from '../lib/dates';
 import { HELP } from '../lib/help';
-import { useConfig, useSubjects, useThread, useThreadMutations, useThreads } from '../lib/queries';
+import { useConfig, useInvalidateDomains, useSubjects, useThread, useThreadMutations, useThreads } from '../lib/queries';
 import { streamChat } from '../lib/sse';
 
 interface Streaming {
@@ -81,7 +80,7 @@ export function TutorPage() {
   const threadId = params.threadId ? Number(params.threadId) : null;
   const [search] = useSearchParams();
   const navigate = useNavigate();
-  const qc = useQueryClient();
+  const changed = useInvalidateDomains();
   const toast = useToast();
   const confirm = useConfirm();
   const config = useConfig();
@@ -146,6 +145,8 @@ export function TutorPage() {
           onUserMessage: (m) => setStreaming((s) => s && { ...s, userId: m.id }),
           onToken: (t) => setStreaming((s) => s && { ...s, assistant: s.assistant + t }),
           onDone: (m) => setStreaming((s) => s && { ...s, doneId: m.id }),
+          // o turno mexeu em dados do aluno (ex.: meta criada pela IA): Início, Progresso e Plano recarregam
+          onChanged: (domains) => void changed(domains),
           onError: (e) => {
             failed = true;
             setStreaming((s) => s && { ...s, error: e.message });
@@ -153,7 +154,7 @@ export function TutorPage() {
         },
         ctrl.signal,
       );
-      await Promise.all([qc.invalidateQueries({ queryKey: ['thread', tid] }), qc.invalidateQueries({ queryKey: ['threads'] })]);
+      await changed(['chat']);
       if (!failed) setStreaming(null);
     } catch (e) {
       setStreaming((s) => s && { ...s, error: e instanceof Error ? e.message : 'Não foi possível enviar.' });
@@ -163,8 +164,7 @@ export function TutorPage() {
   function stop() {
     abortRef.current?.abort();
     // O servidor guarda a resposta parcial; recarrega a conversa.
-    if (threadId !== null) void qc.invalidateQueries({ queryKey: ['thread', threadId] });
-    void qc.invalidateQueries({ queryKey: ['threads'] });
+    void changed(['chat']);
     setTimeout(() => setStreaming(null), 300);
   }
 

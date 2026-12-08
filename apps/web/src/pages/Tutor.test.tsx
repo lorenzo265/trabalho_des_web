@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { fakeMessage, fakeSubject, fakeThread, jsonError, renderWithProviders, sseResponse, stubApi } from '../test/utils';
+import { useGoals, useLessons, useWeekStats } from '../lib/queries';
+import { fakeGoal, fakeLesson, fakeMessage, fakeSubject, fakeThread, fakeWeekStats, jsonError, renderWithProviders, sseResponse, stubApi } from '../test/utils';
 import { TutorPage } from './Tutor';
 
 const CONFIG = { appName: 'EduMind', aiMode: 'demo', googleEnabled: false, scraperSource: 'mock' };
@@ -226,5 +227,135 @@ describe('TutorPage — conversa existente e histórico', () => {
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir' }));
     await waitFor(() => expect(api.called('DELETE /api/chats/3')).toHaveLength(1));
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/tutor$/));
+  });
+});
+
+describe('TutorPage — o turno alterou dados do aluno (evento "changed")', () => {
+  /** O que o Início mostra (metas do dia, progresso da semana, aulas), montado junto com o Tutor. */
+  function InicioProbe() {
+    useGoals('2026-11-06');
+    useWeekStats('2026-11-02', '2026-11-06');
+    useLessons('2026-11-06', '2026-11-12');
+    return null;
+  }
+
+  it('changed ["goals"] recarrega as metas e o progresso da semana do Início, e não as aulas', async () => {
+    const api = stubApi(
+      base({
+        'GET /api/goals': { items: [fakeGoal()] },
+        'GET /api/stats/week': fakeWeekStats(),
+        'GET /api/lessons': { items: [fakeLesson()] },
+        'GET /api/chats/3/messages': { thread: fakeThread({ id: 3 }), items: [] },
+        'POST /api/chats/3/messages': () =>
+          sseResponse([
+            { event: 'token', data: { t: 'Criei a meta "Revisar joins" para hoje.' } },
+            { event: 'changed', data: { domains: ['goals'] } },
+            { event: 'done', data: fakeMessage({ id: 2, threadId: 3, role: 'assistant', content: 'Criei a meta "Revisar joins" para hoje.' }) },
+          ]),
+      }),
+    );
+    renderWithProviders(
+      <>
+        <TutorPage />
+        <InicioProbe />
+      </>,
+      { route: '/tutor/3', path: '/tutor/:threadId?' },
+    );
+    await waitFor(() => expect(api.called('GET /api/goals')).toHaveLength(1));
+    await waitFor(() => expect(api.called('GET /api/stats/week')).toHaveLength(1));
+
+    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'Cria uma meta de revisar joins hoje{Enter}');
+    await waitFor(() => expect(api.called('GET /api/goals')).toHaveLength(2));
+    await waitFor(() => expect(api.called('GET /api/stats/week')).toHaveLength(2));
+    expect(api.called('GET /api/lessons')).toHaveLength(1);
+  });
+});
+
+describe('TutorPage — streaming, interrupção e troca de conversa (rede de proteção para extrair o stream da página)', () => {
+  /** O `AbortSignal` que a página passou ao `fetch` do POST da pergunta. */
+  const postSignal = (api: ReturnType<typeof stubApi>, threadId: number) => {
+    const call = api.fn.mock.calls.find(([url, init]) => String(url) === `/api/chats/${threadId}/messages` && init?.method === 'POST');
+    return call?.[1]?.signal as AbortSignal | undefined;
+  };
+
+  it('"Parar" cancela a requisição do stream (o servidor grava a parte que já saiu)', async () => {
+    const api = stubApi(
+      base({
+        'GET /api/chats/3/messages': { thread: fakeThread({ id: 3 }), items: [] },
+        'POST /api/chats/3/messages': () => sseResponse([{ event: 'token', data: { t: 'Vou explicar…' } }], { hang: true }),
+      }),
+    );
+    open('/tutor/3');
+    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'Explique{Enter}');
+    await screen.findByText('Vou explicar…');
+    expect(postSignal(api, 3)?.aborted).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Parar resposta' }));
+    expect(postSignal(api, 3)?.aborted).toBe(true);
+  });
+
+  it('trocar de conversa no meio da resposta cancela o stream e não leva a resposta para a outra conversa', async () => {
+    const api = stubApi(
+      base({
+        'GET /api/chats': { items: [fakeThread({ id: 3, title: 'Normalização' }), fakeThread({ id: 4, title: 'Dúvida geral' })] },
+        'GET /api/chats/3/messages': { thread: fakeThread({ id: 3 }), items: [] },
+        'GET /api/chats/4/messages': { thread: fakeThread({ id: 4 }), items: [] },
+        'POST /api/chats/3/messages': () => sseResponse([{ event: 'token', data: { t: 'Vou explicar…' } }], { hang: true }),
+      }),
+    );
+    open('/tutor/3');
+    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'Explique{Enter}');
+    await screen.findByText('Vou explicar…');
+    const aside = within(screen.getByRole('complementary', { name: 'Histórico de conversas' }));
+    await userEvent.click(aside.getByRole('button', { name: /^Dúvida geral/ }));
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/tutor/4'));
+    expect(postSignal(api, 3)?.aborted).toBe(true);
+    expect(screen.queryByText('Vou explicar…')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enviar pergunta' })).toBeInTheDocument();
+  });
+
+  it('conversa nova: a resposta aparece em pedaços mesmo depois de navegar para /tutor/:id', async () => {
+    stubApi(
+      base({
+        'POST /api/chats': fakeThread({ id: 8, title: null }),
+        'GET /api/chats/8/messages': { thread: fakeThread({ id: 8 }), items: [] },
+        'POST /api/chats/8/messages': () => sseResponse([{ event: 'token', data: { t: 'Primeiro pedaço…' } }], { hang: true }),
+      }),
+    );
+    open('/tutor');
+    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'Oi{Enter}');
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/tutor/8'));
+    expect(await screen.findByText('Primeiro pedaço…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Parar resposta' })).toBeInTheDocument();
+  });
+
+  it('ao terminar, a conversa é recarregada do servidor e a resposta gravada continua na tela', async () => {
+    let sent = false;
+    const api = stubApi(
+      base({
+        'GET /api/chats/3/messages': () => ({
+          thread: fakeThread({ id: 3 }),
+          items: sent
+            ? [fakeMessage({ id: 20, threadId: 3, role: 'user', content: 'Explique' }), fakeMessage({ id: 21, threadId: 3, role: 'assistant', content: 'Resposta gravada.' })]
+            : [],
+        }),
+        'POST /api/chats/3/messages': () => {
+          sent = true;
+          return sseResponse([
+            { event: 'user', data: fakeMessage({ id: 20, threadId: 3, role: 'user', content: 'Explique' }) },
+            { event: 'token', data: { t: 'Resposta gravada.' } },
+            { event: 'done', data: fakeMessage({ id: 21, threadId: 3, role: 'assistant', content: 'Resposta gravada.' }) },
+          ]);
+        },
+      }),
+    );
+    open('/tutor/3');
+    await screen.findByText('Olá! Sou o seu Professor Tutor');
+    await userEvent.type(screen.getByLabelText('Sua dúvida'), 'Explique{Enter}');
+    await waitFor(() => expect(api.called('GET /api/chats/3/messages')).toHaveLength(2));
+    await screen.findByRole('button', { name: 'Enviar pergunta' }); // stream terminou
+    const chat = within(screen.getByRole('region', { name: 'Conversa com o Professor Tutor' }));
+    expect(chat.getAllByText('Resposta gravada.')).toHaveLength(1);
+    expect(chat.getAllByText('Explique')).toHaveLength(1);
+    expect(api.called('GET /api/chats').length).toBeGreaterThanOrEqual(2); // título novo no histórico
   });
 });

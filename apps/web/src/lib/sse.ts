@@ -1,4 +1,4 @@
-import { messageSchema, sseErrorSchema, sseTokenSchema, type Message } from '@edumind/contracts';
+import { chatEventSchema, type ChatEvent, type ChatProposal, type Domain, type Message } from '@edumind/contracts';
 import { ApiError, errorFromResponse } from './api';
 import { todayLocal } from './dates';
 
@@ -31,6 +31,10 @@ export interface ChatStreamHandlers {
   onToken: (text: string) => void;
   onDone: (m: Message) => void;
   onError: (e: { code: string; message: string }) => void;
+  /** O turno alterou dados do aluno (ex.: uma meta criada pela IA): quem chama recarrega o que lê esses domínios. */
+  onChanged?: (domains: Domain[]) => void;
+  /** A IA propôs uma mudança que o aluno precisa confirmar (o servidor ainda não emite este evento). */
+  onProposal?: (p: ChatProposal) => void;
 }
 
 /** Envia a pergunta e entrega a resposta do tutor em streaming (POST + leitura incremental do corpo). */
@@ -76,24 +80,45 @@ export async function streamChat(
   }
 }
 
-function dispatch(ev: SseEvent, h: ChatStreamHandlers) {
-  let json: unknown;
+const FALLBACK_ERROR = { code: 'ai_unavailable', message: 'O Professor Tutor não está disponível agora.' };
+
+/**
+ * Lê um evento SSE pelo contrato (`chatEventSchema`). Devolve `null` para o que deve ser ignorado: JSON quebrado,
+ * evento desconhecido (servidor mais novo que o front em cache do PWA) ou dados fora do formato. Exceção: um
+ * `error` com dados inválidos ainda vira erro, com a mensagem padrão.
+ */
+export function toChatEvent(ev: SseEvent): ChatEvent | null {
+  let data: unknown;
   try {
-    json = JSON.parse(ev.data);
+    data = JSON.parse(ev.data);
   } catch {
-    return;
+    return null;
   }
-  if (ev.event === 'token') {
-    const t = sseTokenSchema.safeParse(json);
-    if (t.success) h.onToken(t.data.t);
-  } else if (ev.event === 'user') {
-    const m = messageSchema.safeParse(json);
-    if (m.success) h.onUserMessage?.(m.data);
-  } else if (ev.event === 'done') {
-    const m = messageSchema.safeParse(json);
-    if (m.success) h.onDone(m.data);
-  } else if (ev.event === 'error') {
-    const e = sseErrorSchema.safeParse(json);
-    h.onError(e.success ? e.data : { code: 'ai_unavailable', message: 'O Professor Tutor não está disponível agora.' });
+  const parsed = chatEventSchema.safeParse({ event: ev.event, data });
+  if (parsed.success) return parsed.data;
+  return ev.event === 'error' ? { event: 'error', data: FALLBACK_ERROR } : null;
+}
+
+function dispatch(raw: SseEvent, h: ChatStreamHandlers) {
+  const ev = toChatEvent(raw);
+  if (!ev) return;
+  switch (ev.event) {
+    case 'user':
+      return h.onUserMessage?.(ev.data);
+    case 'token':
+      return h.onToken(ev.data.t);
+    case 'done':
+      return h.onDone(ev.data);
+    case 'error':
+      return h.onError(ev.data);
+    case 'changed':
+      return h.onChanged?.(ev.data.domains);
+    case 'proposal':
+      return h.onProposal?.(ev.data);
+    default: {
+      // Evento novo no contrato sem tratamento aqui: erro de compilação, não silêncio.
+      const unhandled: never = ev;
+      return unhandled;
+    }
   }
 }

@@ -1,5 +1,5 @@
 import { Router, type Response } from 'express';
-import { messageInputSchema, threadInputSchema } from '@edumind/contracts';
+import { messageInputSchema, threadInputSchema, type ChatEvent } from '@edumind/contracts';
 import type { Ctx } from '../../context';
 import { all, insert, one, run } from '../../db/db';
 import type { MessageRow, ThreadRow } from '../../db/rows';
@@ -119,8 +119,9 @@ export function chatRoutes(ctx: Ctx): Router {
     res.flushHeaders();
     res.socket?.setNoDelay(true);
 
-    const send = (event: string, data: unknown) => {
-      if (!res.writableEnded && !res.destroyed) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    // Só eventos do contrato (`chatEventSchema`): um evento novo nasce lá e o compilador cobra os dois lados.
+    const send = (ev: ChatEvent) => {
+      if (!res.writableEnded && !res.destroyed) res.write(`event: ${ev.event}\ndata: ${JSON.stringify(ev.data)}\n\n`);
     };
     const abort = new AbortController();
     res.on('close', () => {
@@ -130,7 +131,7 @@ export function chatRoutes(ctx: Ctx): Router {
     let text = '';
     let failure: LlmError | null = null;
     try {
-      send('user', toMessage(userMessage));
+      send({ event: 'user', data: toMessage(userMessage) });
       const firstName = user.name.split(/\s+/)[0] ?? user.name;
       const today = input.today ?? dateInZone(ctx.clock());
       const study = loadStudyData(db, user.id, thread.subject_id, today);
@@ -164,7 +165,7 @@ export function chatRoutes(ctx: Ctx): Router {
       });
       for await (const piece of stream) {
         text += piece;
-        send('token', { t: piece });
+        send({ event: 'token', data: { t: piece } });
       }
     } catch (e) {
       failure =
@@ -180,11 +181,11 @@ export function chatRoutes(ctx: Ctx): Router {
         if (text) addMessage(thread.id, 'assistant', text + INTERRUPTED);
       } else if (failure) {
         if (text) addMessage(thread.id, 'assistant', text + INTERRUPTED);
-        send('error', { code: failure.code, message: failure.message });
+        send({ event: 'error', data: { code: failure.code, message: failure.message } });
       } else if (!text.trim()) {
-        send('error', { code: 'ai_empty', message: 'O Professor Tutor não retornou resposta. Tente reformular a pergunta.' });
+        send({ event: 'error', data: { code: 'ai_empty', message: 'O Professor Tutor não retornou resposta. Tente reformular a pergunta.' } });
       } else {
-        send('done', toMessage(addMessage(thread.id, 'assistant', text)));
+        send({ event: 'done', data: toMessage(addMessage(thread.id, 'assistant', text)) });
       }
     } finally {
       ctx.activeStreams.delete(user.id);

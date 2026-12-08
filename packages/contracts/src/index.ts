@@ -3,6 +3,7 @@ export * from './auth';
 export * from './access';
 export * from './subjects';
 export * from './study';
+export * from './domains';
 export * from './chat';
 export * from './lessons';
 export * from './grades';

@@ -27,6 +27,7 @@ import {
   topicSchema,
   weekStatsSchema,
   type AdminUserPatch,
+  type Domain,
   type GoalInput,
   type ScrapeResult,
   type StudyAnswersInput,
@@ -39,9 +40,61 @@ import {
   type TopicInput,
   type TopicPatch,
 } from '@edumind/contracts';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef } from 'react';
 import { api, qs } from './api';
+
+/* ---------- O que cada escrita afeta: invalidação por domínio ---------- */
+/**
+ * Para cada consulta (1º elemento da queryKey), os domínios que o servidor LÊ para respondê-la (confira no SQL da
+ * rota GET). É o único lugar que responde "o que esta mudança afeta?": uma consulta nova declara aqui o que lê, e
+ * uma escrita (mutação local, evento do chat, sync) só diz QUAIS domínios mudou, com `invalidateDomains`.
+ * Consultas de infraestrutura (config, sync, lex, admin, sessões) ficam fora: ninguém as altera por domínio.
+ */
+export const QUERY_READS = {
+  subjects: ['subjects', 'topics'], // contagem de tópicos por disciplina
+  subject: ['subjects', 'topics'],
+  topics: ['topics'],
+  goals: ['goals', 'subjects'], // join: nome e cor da disciplina
+  stats: ['goals', 'study_sessions', 'subjects', 'topics', 'profile'], // meta semanal vem de users
+  lessons: ['lessons', 'subjects'],
+  assignments: ['assignments', 'subjects'],
+  grades: ['assignments', 'subjects'], // média-alvo + notas e pesos
+  changes: ['changes', 'subjects'],
+  threads: ['chat', 'subjects'],
+  thread: ['chat', 'subjects'],
+  materials: ['materials'],
+  'study-profile': ['study_profile'],
+  // plan/snapshot.ts + repo.ts: sem diagnóstico, o plano usa a meta semanal (users.weekly_goal_minutes)
+  'study-plan': ['subjects', 'topics', 'assignments', 'lessons', 'study_sessions', 'materials', 'profile', 'study_profile', 'plan_adjustments'],
+  me: ['profile'],
+} as const satisfies Record<string, readonly Domain[]>;
+export type DomainQueryRoot = keyof typeof QUERY_READS;
+
+/**
+ * Consultas de infraestrutura: não leem dados de estudo, então ficam fora do mapa de propósito (têm as próprias
+ * invalidações). `invalidation.test.tsx` confere que toda consulta do app está aqui ou em `QUERY_READS`.
+ */
+export const INFRASTRUCTURE_QUERIES = ['config', 'sync', 'lex', 'admin'] as const;
+
+/** Raízes de consulta que leem pelo menos um dos domínios. */
+export function queriesReading(domains: readonly Domain[]): DomainQueryRoot[] {
+  const changed = new Set<Domain>(domains);
+  return (Object.keys(QUERY_READS) as DomainQueryRoot[]).filter((root) => QUERY_READS[root].some((d: Domain) => changed.has(d)));
+}
+
+/** Recarrega (se estão na tela) ou marca como velhas as consultas que leem os domínios alterados. */
+export async function invalidateDomains(qc: QueryClient, domains: readonly Domain[]): Promise<void> {
+  await Promise.all(queriesReading(domains).map((root) => qc.invalidateQueries({ queryKey: [root] })));
+}
+
+export function useInvalidateDomains(): (domains: readonly Domain[]) => Promise<void> {
+  const qc = useQueryClient();
+  return useCallback((domains) => invalidateDomains(qc, domains), [qc]);
+}
+
+/** Apagar uma disciplina apaga em cascata (schema.sql: on delete cascade) tudo o que pertence a ela. */
+const SUBJECT_CASCADE: Domain[] = ['subjects', 'topics', 'goals', 'study_sessions', 'assignments', 'lessons', 'changes', 'chat', 'materials'];
 
 /* ---------- Config ---------- */
 export const useConfig = () =>
@@ -55,14 +108,8 @@ export const useSubject = (id: number) =>
   useQuery({ queryKey: ['subject', id], queryFn: () => api.get(`/subjects/${id}`, subjectSchema) });
 
 export function useSubjectMutations() {
-  const qc = useQueryClient();
-  const refresh = () => {
-    void qc.invalidateQueries({ queryKey: ['subjects'] });
-    void qc.invalidateQueries({ queryKey: ['subject'] });
-    void qc.invalidateQueries({ queryKey: ['stats'] });
-    void qc.invalidateQueries({ queryKey: ['grades'] });
-    void qc.invalidateQueries({ queryKey: ['study-plan'] });
-  };
+  const changed = useInvalidateDomains();
+  const refresh = () => void changed(['subjects']);
   return {
     create: useMutation({
       mutationFn: (input: SubjectInput) => api.post('/subjects', input, subjectSchema),
@@ -74,13 +121,7 @@ export function useSubjectMutations() {
     }),
     remove: useMutation({
       mutationFn: (id: number) => api.del(`/subjects/${id}`),
-      onSuccess: () => {
-        refresh();
-        void qc.invalidateQueries({ queryKey: ['goals'] });
-        void qc.invalidateQueries({ queryKey: ['threads'] });
-        void qc.invalidateQueries({ queryKey: ['lessons'] });
-        void qc.invalidateQueries({ queryKey: ['assignments'] });
-      },
+      onSuccess: () => void changed(SUBJECT_CASCADE),
     }),
   };
 }
@@ -92,15 +133,8 @@ export const useTopics = (subjectId: number) =>
   });
 
 export function useTopicMutations(subjectId: number) {
-  const qc = useQueryClient();
-  const refresh = () =>
-    Promise.all([
-      qc.invalidateQueries({ queryKey: ['topics', subjectId] }),
-      qc.invalidateQueries({ queryKey: ['subjects'] }),
-      qc.invalidateQueries({ queryKey: ['subject', subjectId] }),
-      qc.invalidateQueries({ queryKey: ['stats'] }),
-      qc.invalidateQueries({ queryKey: ['study-plan'] }),
-    ]);
+  const changed = useInvalidateDomains();
+  const refresh = () => changed(['topics']);
   return {
     create: useMutation({
       mutationFn: (input: TopicInput) => api.post(`/subjects/${subjectId}/topics`, input, topicSchema),
@@ -122,8 +156,8 @@ export const useGoals = (date: string) =>
   });
 
 export function useGoalMutations() {
-  const qc = useQueryClient();
-  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ['goals'] }), qc.invalidateQueries({ queryKey: ['stats'] })]);
+  const changed = useInvalidateDomains();
+  const refresh = () => changed(['goals']);
   return {
     create: useMutation({ mutationFn: (i: GoalInput) => api.post('/goals', i, goalSchema), onSuccess: refresh }),
     update: useMutation({
@@ -142,13 +176,10 @@ export const useWeekStats = (weekStart: string, today: string) =>
   });
 
 export function useLogStudySession() {
-  const qc = useQueryClient();
+  const changed = useInvalidateDomains();
   return useMutation({
     mutationFn: (i: StudySessionInput) => api.post('/study-sessions', i, studySessionSchema),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['stats'] });
-      void qc.invalidateQueries({ queryKey: ['study-plan'] });
-    },
+    onSuccess: () => void changed(['study_sessions']),
   });
 }
 
@@ -211,8 +242,10 @@ export function useImportLex() {
 }
 
 /** Depois que um sync termina, recarrega o que ele pode ter alterado. */
-export function refreshAfterSync(qc: ReturnType<typeof useQueryClient>) {
-  for (const key of ['subjects', 'subject', 'lessons', 'assignments', 'stats', 'changes', 'grades', 'lex', 'study-plan']) void qc.invalidateQueries({ queryKey: [key] });
+export function refreshAfterSync(qc: QueryClient) {
+  // sync/import.ts cria e renomeia disciplinas, grava aulas, trabalhos e novidades
+  void invalidateDomains(qc, ['subjects', 'lessons', 'assignments', 'changes']);
+  void qc.invalidateQueries({ queryKey: ['lex'] });
 }
 
 /**
@@ -245,12 +278,13 @@ export const useStudyProfile = () =>
 
 export function useSaveStudyProfile() {
   const qc = useQueryClient();
+  const changed = useInvalidateDomains();
   return useMutation({
     mutationFn: (answers: StudyAnswersInput) => api.put('/study-profile', answers, studyProfileResponseSchema),
     onSuccess: (data) => {
       qc.setQueryData(['study-profile'], data);
-      // a meta semanal passa a ser o tempo informado no diagnóstico
-      for (const key of ['study-plan', 'stats', 'me']) void qc.invalidateQueries({ queryKey: [key] });
+      // a meta semanal passa a ser o tempo informado no diagnóstico (plan/repo.ts: grava em users)
+      void changed(['study_profile', 'profile']);
     },
   });
 }
@@ -263,17 +297,14 @@ export const useStudyPlan = (today: string) =>
   });
 
 export function useApplyPlanDay() {
-  const qc = useQueryClient();
+  const changed = useInvalidateDomains();
   return useMutation({
     mutationFn: (input: { today: string; date: string }) => api.post('/study-plan/apply', input, applyPlanDayResultSchema),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['goals'] });
-      void qc.invalidateQueries({ queryKey: ['stats'] });
-    },
+    onSuccess: () => void changed(['goals']),
   });
 }
 
-/** Ajustes da semana (prova, tempo, trabalho pronto, foco). A chave começa com 'study-plan': tudo que refaz o plano refaz a lista. */
+/** Ajustes da semana (prova, tempo, trabalho pronto, foco). A chave começa com 'study-plan': o mapa recarrega plano e lista juntos. */
 export const usePlanAdjustments = (today: string) =>
   useQuery({
     queryKey: ['study-plan', 'adjustments', today],
@@ -282,8 +313,8 @@ export const usePlanAdjustments = (today: string) =>
   });
 
 export function usePlanAdjustmentMutations(today: string) {
-  const qc = useQueryClient();
-  const refresh = () => void qc.invalidateQueries({ queryKey: ['study-plan'] });
+  const changed = useInvalidateDomains();
+  const refresh = () => void changed(['plan_adjustments']);
   return {
     add: useMutation({
       mutationFn: (adjustment: PlanAdjustment) => api.post(`/study-plan/adjustments${qs({ today })}`, adjustment, planAdjustmentItemSchema),
@@ -298,14 +329,10 @@ export const useGrades = (subjectId: number) =>
   useQuery({ queryKey: ['grades', subjectId], queryFn: () => api.get(`/subjects/${subjectId}/grades`, gradeProjectionSchema) });
 
 export function useSetAssignmentWeight() {
-  const qc = useQueryClient();
+  const changed = useInvalidateDomains();
   return useMutation({
     mutationFn: ({ id, weight }: { id: number; weight: number }) => api.patch(`/assignments/${id}`, { weight }, assignmentSchema),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['grades'] });
-      void qc.invalidateQueries({ queryKey: ['assignments'] });
-      void qc.invalidateQueries({ queryKey: ['study-plan'] });
-    },
+    onSuccess: () => void changed(['assignments']),
   });
 }
 
@@ -313,10 +340,10 @@ export function useSetAssignmentWeight() {
 export const useChanges = () => useQuery({ queryKey: ['changes'], queryFn: () => api.get('/changes', changesSchema) });
 
 export function useMarkChangesSeen() {
-  const qc = useQueryClient();
+  const changed = useInvalidateDomains();
   return useMutation({
     mutationFn: () => api.post('/changes/seen'),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['changes'] }),
+    onSuccess: () => void changed(['changes']),
   });
 }
 
@@ -333,14 +360,18 @@ export const useThread = (id: number | null) =>
 
 export function useThreadMutations() {
   const qc = useQueryClient();
+  const changed = useInvalidateDomains();
   return {
     create: useMutation({
       mutationFn: (i: ThreadInput) => api.post('/chats', i, threadSchema),
-      onSuccess: () => void qc.invalidateQueries({ queryKey: ['threads'] }),
+      onSuccess: () => void changed(['chat']),
     }),
     remove: useMutation({
       mutationFn: (id: number) => api.del(`/chats/${id}`),
-      onSuccess: () => void qc.invalidateQueries({ queryKey: ['threads'] }),
+      onSuccess: (_, id) => {
+        qc.removeQueries({ queryKey: ['thread', id] }); // não há o que recarregar: a conversa sumiu
+        void changed(['chat']);
+      },
     }),
   };
 }
@@ -369,12 +400,13 @@ export function useRevokeMySession() {
 
 export function useUpdateProfile() {
   const qc = useQueryClient();
+  const changed = useInvalidateDomains();
   return useMutation({
     mutationFn: (patch: { name?: string; level?: 'medio' | 'superior' | 'concurso'; weeklyGoalMinutes?: number }) =>
       api.patch('/me', patch, authResponseSchema),
     onSuccess: (data) => {
       qc.setQueryData(['me'], data.user);
-      void qc.invalidateQueries({ queryKey: ['stats'] });
+      void changed(['profile']);
     },
   });
 }

@@ -169,6 +169,12 @@ Imagem Docker única (API + front, LEX por HTTP, sem navegador no servidor): vej
 - [Revisão de arquitetura](docs/arquitetura/revisao-arquitetura-2026-12-08.html) e [avaliação de viabilidade dos 7 candidatos](docs/arquitetura/viabilidade/README.md), com os protótipos em `docs/arquitetura/viabilidade/spikes/`
 - [Briefing](docs/superpowers/specs/2026-10-09-studypilot-briefing-design.md) e [SDD](docs/superpowers/specs/2026-10-09-studypilot-sdd-design.md) — visão de longo prazo (escala)
 
+## Contribuindo
+
+- **Consulta nova (um `GET` lido com `useQuery`)? Some a raiz dela em `QUERY_READS`, em `apps/web/src/lib/queries.ts`**, com os domínios que o SQL da rota lê (a lista de domínios é `DOMAINS`, em `packages/contracts/src/domains.ts`). É assim que uma escrita (formulário, evento `changed` do Tutor, sync) sabe o que recarregar. Consulta de sync, LEX, dispositivos ou administração entra em `INFRASTRUCTURE_QUERIES`. Um teste (`invalidation.test.tsx`) falha se a consulta não estiver em nenhuma das duas listas.
+- **Mudou um `SELECT` de uma rota `GET`?** Confira se `QUERY_READS` ainda diz o que ela lê. Uma escrita nova invalida pelo domínio (`useInvalidateDomains()`), nunca por chave de consulta.
+- **Evento novo no chat (SSE)?** Nasce em `chatEventSchema` (`packages/contracts/src/chat.ts`): o compilador cobra o servidor e o `dispatch` de `apps/web/src/lib/sse.ts`. Quem recebe ignora evento que não conhece (o PWA pode estar com um front antigo).
+
 ## Segredos
 
 Nunca commite credenciais, `.env`, HAR, traces ou o banco `data/`.

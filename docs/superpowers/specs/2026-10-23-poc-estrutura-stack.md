@@ -69,7 +69,7 @@ flowchart LR
 | Linguagem | **TypeScript** (Node 22) em tudo | Um idioma só; tipos compartilhados | — |
 | Repositório | **npm workspaces** (monorepo simples) | Sem ferramenta extra | Turborepo se crescer |
 | Frontend | **React 19 + Vite + React Router** | Padrão de mercado, hot reload instantâneo | Next.js (SSR/PWA) |
-| Estado do servidor | **TanStack Query** | Cache e recarga sem boilerplate | — |
+| Estado do servidor | **TanStack Query** | Cache e recarga sem boilerplate. Depois de uma escrita, o front recarrega por **domínio** (`DOMAINS` em `contracts`; `QUERY_READS` em `web/src/lib/queries.ts` diz o que cada consulta lê) | — |
 | Estilo | **CSS próprio** com *design tokens* (variáveis) | Controle total do visual do protótipo, zero dependência | Tailwind/design system |
 | Ícones / gráficos | **lucide-react** / **SVG feito à mão** | Ícones consagrados; gráfico de barras simples sem biblioteca | Biblioteca de gráficos |
 | Markdown do chat | **react-markdown** | Seguro por padrão (sem HTML cru) | — |
@@ -91,7 +91,7 @@ Portas locais: **web 5173** (Vite, com *proxy* de `/api` → mesma origem, sem C
 ├── package.json                  # workspaces + scripts (dev, test, seed, scrape)
 ├── .env.example                  # variáveis (nunca commitar .env)
 ├── packages/
-│   └── contracts/                # schemas zod + tipos: auth, access, subjects, study, chat, lessons, scrape, admin
+│   └── contracts/                # schemas zod + tipos: auth, access, subjects, study, chat, lessons, scrape, admin, domínios (domains.ts)
 ├── apps/
 │   ├── web/                      # FRENTE 1 — telas
 │   │   └── src/{app, pages, components, features, lib, styles}
@@ -196,7 +196,7 @@ paginadas: `{ "items": [...], "total": n }`. Rotas marcadas 🔒 exigem sessão;
 | Núcleo | 🔒 `POST /api/study-sessions` | `StudySessionInput` → 201 `StudySession` (1 a `LIMITS.studyMinutesMax` = 720 min; o cronômetro que passa disso abre o registro manual já com 720) |
 | Núcleo | 🔒 `GET /api/stats/week?weekStart=&today=` | `WeekStats` |
 | Núcleo | 🔒 `GET /api/chats?subjectId=` · `POST /api/chats` · `GET /api/chats/:id/messages` · `DELETE /api/chats/:id` | `List<Thread>` · `ThreadInput` → 201 `Thread` · `ThreadWithMessages` · 204 |
-| Núcleo | 🔒 `POST /api/chats/:id/messages` | `MessageInput` (`content`, `today?` AAAA-MM-DD local) → **SSE** (contrato em `contracts/src/chat.ts`). O prompt inclui um bloco `<dados_do_aluno>` com tópicos pendentes, próximas aulas e prazos e, se houver diagnóstico, o modelo de estudo e o plano de hoje (limites e `clean()` contra injeção de prompt) |
+| Núcleo | 🔒 `POST /api/chats/:id/messages` | `MessageInput` (`content`, `today?` AAAA-MM-DD local) → **SSE** (união `chatEventSchema` em `contracts/src/chat.ts`: `user`, `token`, `done`, `error`, e já previstos `changed` e `proposal`; o servidor só emite os quatro primeiros hoje). O prompt inclui um bloco `<dados_do_aluno>` com tópicos pendentes, próximas aulas e prazos e, se houver diagnóstico, o modelo de estudo e o plano de hoje (limites e `clean()` contra injeção de prompt) |
 | Aulas | 🔒 `GET /api/lessons?from&to&subjectId` · `GET /api/assignments` · `PATCH /api/assignments/:id` | `List<Lesson>` · `List<Assignment>` · `{ weight }` → `Assignment` (só o peso é do aluno; o resto é somente leitura) |
 | Aulas | 🔒 `GET /api/changes?limit` · `POST /api/changes/seen` | `{ items: ChangeEvent[], unseen }` (mais recentes primeiro; `unseen` conta todas) · 204 |
 | Aulas | 🔒 `GET /api/calendar.ics?from&to` | arquivo `text/calendar` (download; aulas com `TZID=America/Sao_Paulo`, prazos como evento de dia inteiro, `UID` estável) |
