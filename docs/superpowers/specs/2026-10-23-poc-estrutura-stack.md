@@ -56,7 +56,7 @@ flowchart LR
 | **1. Telas** | `apps/web` | Toda a interface, responsiva (celular → desktop), estados de carregando/vazio/erro | Login, Dashboard, Disciplinas, Tutor IA, Progresso, Aulas, Perfil, Admin |
 | **2. Acessos** | `apps/api/src/modules/{auth,access,admin}` + telas Login/Perfil/Admin | Cadastro, login e senha, **sessão por dispositivo**, **log de acesso** (nome, data, hora de login, hora de logout), área do admin | `/api/auth/*`, `/api/me/*`, `/api/admin/*` |
 | **3. Aulas** | `apps/scraper` + `apps/api/src/modules/{lessons,sync,changes,calendar}` + telas Aulas e Calendário | Scraper Playwright que lê disciplinas, aulas e trabalhos; portal mock para desenvolver sem a faculdade; botão "Sincronizar"; **novidades** a cada sync; **calendário** e exportação `.ics` | `/api/sync`, `/api/lessons`, `/api/assignments`, `/api/changes`, `/api/calendar.ics` |
-| *Núcleo* | `apps/api/src/modules/{subjects,topics,goals,study,chat,grades}` | Dados do estudo, o Professor Tutor (com contexto de estudos) e **notas e projeção** | `/api/subjects`, `/api/goals`, `/api/stats/week`, `/api/chats/*`, `/api/subjects/:id/grades` |
+| *Núcleo* | `apps/api/src/modules/{subjects,topics,goals,study,chat,grades}` | Dados do estudo, o Professor Tutor (com contexto de estudos) e **notas e projeção** (o que o Tutor e o Plano sabem do aluno vem de `modules/situation`, abaixo) | `/api/subjects`, `/api/goals`, `/api/stats/week`, `/api/chats/*`, `/api/subjects/:id/grades` |
 
 **Regra de fronteira:** o front só conhece `/api`; o scraper só devolve um `ScrapeResult` (formato em
 `contracts/src/scrape.ts`); o backend nunca conhece seletores HTML. Trocar a fonte (mock → faculdade real) mexe
@@ -100,7 +100,7 @@ Portas locais: **web 5173** (Vite, com *proxy* de `/api` → mesma origem, sem C
 │   │       ├── server.ts · app.ts · config.ts
 │   │       ├── db/{schema.sql, 002-change-events.sql … 008-plan-adjustments.sql, db.ts}   # migrações em ordem (user_version)
 │   │       ├── middleware/{auth, errors, rate-limit, security}.ts
-│   │       └── modules/{auth, access, admin, subjects, topics, goals, study, chat, lessons, sync, changes, calendar, grades}/
+│   │       └── modules/{auth, access, admin, subjects, topics, goals, study, chat, lessons, sync, changes, calendar, grades, plan, situation}/
 │   └── scraper/                  # FRENTE 3 — extração de aulas
 │       └── src/{adapters, portal-mock, recon, normalize.ts, scrape.ts, cli.ts}   # recon = `npm run recon` (reconhecimento do portal real)
 └── docs/superpowers/specs/       # estes documentos
@@ -153,7 +153,13 @@ Tabelas (DDL completa em `apps/api/src/db/schema.sql`; timestamps em ISO-8601 UT
 
 **Média e projeção** (por disciplina): média atual = Σ(nota × peso) ÷ Σ(peso dos trabalhos com nota); *necessária* = (meta × Σ(todos os pesos) − Σ(nota × peso)) ÷ Σ(peso dos que ainda não têm nota). Estados: meta garantida (necessária ≤ 0), no ritmo (≤ média atual), possível (≤ 10), fora de alcance (> 10); sem trabalhos sem nota, vira *meta atingida* ou *abaixo da meta*.
 
-**Plano de estudos** (`apps/api/src/modules/plan/`). `loadStudentSituation` lê de uma vez a *Situação do aluno*:
+**Situação do aluno** (`apps/api/src/modules/situation/`; a interface é o `index.ts`). É a leitura única que o Plano e o Tutor usam, com regras puras ao lado:
+- `loadStudentSituation(db, userId, today)`: 7 consultas fixas, só do próprio aluno (`load.ts`);
+- regras (`rules.ts`): `isToDo` (trabalho **a fazer** = status `pendente` do LEX), `isOpenTopic`, `isActionable` e `actionableAssignments` (a fazer e vencido há no máximo 7 dias; a janela é `DEADLINE_OVERDUE_DAYS` de `packages/contracts/src/deadlines.ts`, não há uma segunda constante) e `studentToday` (data do aparelho ou, sem ela, a de São Paulo);
+- palavras: o valor `pendente` fica nos dados e no contrato; na tela e no prompt é **a fazer**, e `entregue` é **aguardando nota**;
+- o Tutor lê a situação uma vez por turno (`chat/turn.ts`) e `studyDataFrom` (`chat/study-context.ts`) faz o recorte: tópicos em aberto, aulas até hoje + 14, trabalhos a fazer, a contagem dos antigos e, na conversa de uma disciplina, a linha de notas (média atual e quanto precisa tirar). O mesmo objeto alimenta o plano de hoje.
+
+**Plano de estudos** (`apps/api/src/modules/plan/`). A *Situação do aluno* traz:
 - disciplinas com a projeção de nota;
 - tópicos, trabalhos e aulas próximas;
 - minutos estudados nos últimos 14 dias;
@@ -194,7 +200,7 @@ paginadas: `{ "items": [...], "total": n }`. Rotas marcadas 🔒 exigem sessão;
 | Núcleo | 🔒 `GET/POST /api/subjects/:id/topics` · `PATCH/DELETE /api/topics/:id` | `List<Topic>` · `TopicInput` → 201 · `TopicPatch` → `Topic` · 204 |
 | Núcleo | 🔒 `GET /api/goals?date=` · `POST /api/goals` · `PATCH/DELETE /api/goals/:id` | `List<Goal>` · `GoalInput` → 201 · `GoalPatch` → `Goal` · 204 |
 | Núcleo | 🔒 `POST /api/study-sessions` | `StudySessionInput` → 201 `StudySession` (1 a `LIMITS.studyMinutesMax` = 720 min; o cronômetro que passa disso abre o registro manual já com 720) |
-| Núcleo | 🔒 `GET /api/stats/week?weekStart=&today=` | `WeekStats` |
+| Núcleo | 🔒 `GET /api/stats/week?weekStart=&today=` | `WeekStats`. Sem `today`, o "hoje" é a data no fuso do app (`America/Sao_Paulo`), o mesmo do plano e do Tutor, nunca a data UTC |
 | Núcleo | 🔒 `GET /api/chats?subjectId=` · `POST /api/chats` · `GET /api/chats/:id/messages` · `DELETE /api/chats/:id` | `List<Thread>` · `ThreadInput` → 201 `Thread` · `ThreadWithMessages` · 204 |
 | Núcleo | 🔒 `POST /api/chats/:id/messages` | `MessageInput` (`content`, `today?` AAAA-MM-DD local) → **SSE** (união `chatEventSchema` em `contracts/src/chat.ts`: `user`, `token`, `done`, `error`, e já previstos `changed` e `proposal`; o servidor só emite os quatro primeiros hoje). `runTutorTurn` (`chat/turn.ts`) devolve esses mesmos eventos e a rota só os emoldura como SSE; falha, recusa (`ai_refused`) ou corte (`ai_truncated`) chegam como `error`. O prompt inclui um bloco `<dados_do_aluno>` com tópicos pendentes, próximas aulas e prazos e, se houver diagnóstico, o modelo de estudo e o plano de hoje (limites e `clean()` contra injeção de prompt) |
 | Aulas | 🔒 `GET /api/lessons?from&to&subjectId` · `GET /api/assignments` · `PATCH /api/assignments/:id` | `List<Lesson>` · `List<Assignment>` · `{ weight }` → `Assignment` (só o peso é do aluno; o resto é somente leitura) |

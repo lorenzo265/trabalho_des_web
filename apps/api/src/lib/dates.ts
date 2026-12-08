@@ -33,9 +33,17 @@ export function daysBetween(from: string, to: string): string[] {
 /** Fuso padrão do app (briefing D7), usado quando o cliente não informa a data local. */
 export const APP_TIMEZONE = 'America/Sao_Paulo';
 
+// Criar um Intl.DateTimeFormat custa ~80 µs (medido); a Situação do aluno chama dateInZone uma vez por tópico concluído.
+const zoneFormats = new Map<string, Intl.DateTimeFormat>();
+
 /** Data de calendário (AAAA-MM-DD) de um instante num fuso IANA. */
 export function dateInZone(d: Date, timeZone: string = APP_TIMEZONE): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  let fmt = zoneFormats.get(timeZone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+    zoneFormats.set(timeZone, fmt);
+  }
+  return fmt.format(d);
 }
 
 /** Dias de `from` até `to` (negativo se `to` for anterior). */

@@ -10,7 +10,7 @@ import {
 import { computeProjection } from '../src/modules/grades/calc';
 import { assignmentBuffer, buildPlan, checkAdjustment, subjectPriorities } from '../src/modules/plan/engine';
 import { defaultProfile, deriveProfile } from '../src/modules/plan/profile';
-import type { SituationSubject, SituationTopic, StudentSituation } from '../src/modules/plan/snapshot';
+import type { SituationSubject, SituationTopic, StudentSituation } from '../src/modules/situation';
 
 // 2026-10-23 é sexta-feira.
 const TODAY = '2026-10-23';
@@ -216,8 +216,8 @@ describe('buildPlan', () => {
     const plan = buildPlan(
       situation({
         lessons: [
-          { subjectId: 2, date: '2026-10-22', topic: 'Revolução Francesa' },
-          { subjectId: 2, date: '2026-10-23', topic: null },
+          { subjectId: 2, date: '2026-10-22', start: '19:00', end: '20:30', topic: 'Revolução Francesa', room: null },
+          { subjectId: 2, date: '2026-10-23', start: '19:00', end: '20:30', topic: null, room: null },
         ],
       }),
       profile(),

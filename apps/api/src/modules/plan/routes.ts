@@ -11,13 +11,13 @@ import {
 import type { Ctx } from '../../context';
 import { all, one } from '../../db/db';
 import { HttpError, notFound } from '../../lib/errors';
-import { addDays, dateInZone } from '../../lib/dates';
+import { addDays } from '../../lib/dates';
 import { assertRealDate, intParam, parseBody, qsDate } from '../../lib/http';
 import { requireAuth } from '../../middleware/auth';
 import { insertGoal } from '../goals/repo';
 import { activeAdjustments, addAdjustment, removeAdjustment } from './adjustments';
 import { loadStudyProfile, planFor, saveStudyProfile } from './repo';
-import { loadStudentSituation } from './snapshot';
+import { loadStudentSituation, studentToday } from '../situation';
 
 /** Diagnóstico de estudo (perfil) e Plano de estudos dos próximos 7 dias. */
 export function planRoutes(ctx: Ctx): Router {
@@ -47,14 +47,14 @@ export function planRoutes(ctx: Ctx): Router {
   });
 
   r.get('/study-plan', (req, res) => {
-    const today = qsDate(req, 'today') ?? dateInZone(ctx.clock());
+    const today = studentToday(qsDate(req, 'today'), ctx.clock());
     assertRealDate(today);
     res.json(planFor(db, req.auth!.user.id, today));
   });
 
   // Ajustes da semana (prova, tempo, trabalho pronto, foco): o aluno declara, o motor aplica. Só os que ainda valem.
   const todayOf = (req: Request) => {
-    const today = qsDate(req, 'today') ?? dateInZone(ctx.clock());
+    const today = studentToday(qsDate(req, 'today'), ctx.clock());
     assertRealDate(today);
     return today;
   };

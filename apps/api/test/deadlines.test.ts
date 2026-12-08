@@ -69,11 +69,11 @@ describe('prazos: Tutor e plano enxergam o mesmo trabalho', () => {
     for (const scope of [null, subject.id]) {
       const d = loadStudyData(t.db, user.id, scope, TODAY);
       expect(d.assignments.map((a) => a.title)).toEqual(['Prova final']);
-      expect(renderStudyContext(d)).toContain('Prova final — prazo 2026-11-07 (amanhã), pendente');
+      expect(renderStudyContext(d)).toContain('Prova final — prazo 2026-11-07 (amanhã), a fazer');
       expect(summarizeStudy(d).nextDue).toEqual({ title: 'Prova final', dueDate: '2026-11-07' });
       // Os antigos não voltam à lista; o Tutor só fica sabendo quantos são.
       expect(d.staleAssignments).toBe(8);
-      expect(renderStudyContext(d)).toContain('8 trabalhos antigos ainda constam como pendentes');
+      expect(renderStudyContext(d)).toContain('8 trabalhos antigos ainda constam como a fazer');
       expect(renderStudyContext(d)).not.toContain('Lista antiga');
     }
   });

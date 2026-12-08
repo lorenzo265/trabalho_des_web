@@ -2,12 +2,12 @@ import type { ChatEvent, StudyLevel } from '@edumind/contracts';
 import type { Clock } from '../../clock';
 import { all, insert, one, run, type Db } from '../../db/db';
 import type { MessageRow, ThreadRow } from '../../db/rows';
-import { dateInZone } from '../../lib/dates';
 import { toMessage } from '../../lib/mappers';
 import { searchMaterials, type MaterialHit } from '../materials/search';
 import { studyPlanContext } from '../plan/repo';
 import { LlmError, type LlmClient, type TutorRequest } from './llm';
-import { loadStudyData } from './study-context';
+import { loadStudentSituation, studentToday } from '../situation';
+import { studyDataFrom } from './study-context';
 
 /**
  * Um turno do Professor Tutor: o aluno pergunta, o Tutor responde.
@@ -94,9 +94,10 @@ export async function* runTutorTurn(deps: TutorTurnDeps, input: TutorTurnInput):
 /** Os fatos do turno: situação de estudos + plano, trechos dos materiais e a janela do histórico. */
 function buildRequest(db: Db, input: TutorTurnInput, clock: Clock): TutorRequest {
   const { student, thread } = input;
-  const today = input.today ?? dateInZone(clock());
-  const study = loadStudyData(db, student.id, thread.subject_id, today);
-  const plan = studyPlanContext(db, student.id, thread.subject_id, today);
+  // Uma leitura da Situação do aluno por turno: o contexto do Tutor e o plano de hoje usam a mesma.
+  const situation = loadStudentSituation(db, student.id, studentToday(input.today, clock()));
+  const study = studyDataFrom(situation, thread.subject_id);
+  const plan = studyPlanContext(db, student.id, thread.subject_id, situation);
   if (plan) study.plan = plan;
   // Falha na busca dos materiais não derruba o turno (segue sem trechos).
   let materials: MaterialHit[] = [];

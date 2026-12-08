@@ -9,7 +9,7 @@ import { all, insert, one, run, type Db } from '../../db/db';
 import { HttpError } from '../../lib/errors';
 import { addDays, dayMonth, weekdayName } from '../../lib/dates';
 import { checkAdjustment } from './engine';
-import type { StudentSituation } from './snapshot';
+import type { StudentSituation } from '../situation';
 
 /**
  * Ajustes do plano que o aluno declarou (prova, tempo, trabalho pronto, foco), guardados na tabela `plan_adjustments`.

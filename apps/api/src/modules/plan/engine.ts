@@ -15,7 +15,15 @@ import {
   type TechniqueId,
 } from '@edumind/contracts';
 import { addDays, dayMonth, diffDays, isRealDate, weekdayOf } from '../../lib/dates';
-import type { SituationAssignment, SituationSubject, SituationTopic, StudentSituation } from './snapshot';
+import {
+  isActionable,
+  isOpenTopic,
+  isToDo,
+  type SituationAssignment,
+  type SituationSubject,
+  type SituationTopic,
+  type StudentSituation,
+} from '../situation';
 
 /**
  * Motor do plano de estudos (puro): Situação do aluno + perfil → plano dos próximos 7 dias.
@@ -167,7 +175,7 @@ export function subjectPriorities(s: StudentSituation, profile: StudyProfile, ad
     }
 
     const pending = s.assignments.filter(
-      (a) => a.subjectId === sub.id && a.status === 'pendente' && !adj.done.has(a.id) && a.dueDate >= s.today && a.dueDate <= deadlineEnd,
+      (a) => a.subjectId === sub.id && isToDo(a) && !adj.done.has(a.id) && a.dueDate >= s.today && a.dueDate <= deadlineEnd,
     );
     for (const a of pending) {
       const days = diffDays(s.today, a.dueDate);
@@ -191,7 +199,7 @@ export function subjectPriorities(s: StudentSituation, profile: StudyProfile, ad
       reasons.push(`Você pediu foco até ${dayMonth(focusUntil)}`);
     }
 
-    const open = sub.topics.filter((t) => t.status !== 'concluido').length;
+    const open = sub.topics.filter(isOpenTopic).length;
     if (open > 0) {
       score += Math.min(2, 0.25 * open);
       reasons.push(open === 1 ? '1 tópico em aberto' : `${open} tópicos em aberto`);
@@ -289,8 +297,8 @@ export function buildPlan(s: StudentSituation, profile: StudyProfile, personaliz
   // 2. Tarefas com data certa.
   for (const a of s.assignments) {
     const sub = subjectById.get(a.subjectId);
-    if (!sub || a.status !== 'pendente' || adj.done.has(a.id)) continue;
-    // Mesma janela dos lembretes, do painel e do Tutor (packages/contracts): atrasado só até 7 dias.
+    if (!sub || !isActionable(a, s.today) || adj.done.has(a.id)) continue;
+    // As regras da Situação do aluno (e, por baixo, packages/contracts) dizem o que ainda conta: atrasado só até 7 dias.
     const due = describeDeadline(a.dueDate, s.today);
     if (due.urgency === 'overdue') addOverdue(b, sub, a);
     else if (due.daysLeft >= 0 && due.daysLeft <= ASSIGNMENT_LOOKAHEAD) addAssignmentStages(b, sub, a, profile);
@@ -298,7 +306,7 @@ export function buildPlan(s: StudentSituation, profile: StudyProfile, personaliz
   for (const e of adj.exams) addExamPrep(b, subjectById.get(e.subjectId)!, e, block);
   for (const sub of s.subjects) {
     for (const t of sub.topics) {
-      if (t.status !== 'concluido' && t.dueDate && t.dueDate >= s.today && t.dueDate <= b.end) addTopicDeadline(b, sub, t, block);
+      if (isOpenTopic(t) && t.dueDate && t.dueDate >= s.today && t.dueDate <= b.end) addTopicDeadline(b, sub, t, block);
       if (t.status === 'concluido' && t.doneDate) addSpacedReviews(b, sub, t, block);
     }
   }
@@ -672,7 +680,7 @@ function nextActivity(
 ): Omit<PlanItem, 'minutes'> {
   const { profile, date } = ctx;
   // Tópicos com prazo dentro do plano já têm a véspera marcada (addTopicDeadline). Os de prazo vencido vêm primeiro.
-  const late = (t: SituationTopic) => t.status !== 'concluido' && t.dueDate !== null && t.dueDate < ctx.today;
+  const late = (t: SituationTopic) => isOpenTopic(t) && t.dueDate !== null && t.dueDate < ctx.today;
   const free = (t: SituationTopic) => !t.dueDate || t.dueDate > ctx.planEnd;
   const open = [
     ...sub.topics.filter(late),

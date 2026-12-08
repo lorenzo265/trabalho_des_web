@@ -5,6 +5,7 @@ import { all, insert, one } from '../../db/db';
 import { addDays, daysBetween, mondayOf } from '../../lib/dates';
 import { assertRealDate, parseBody, qsDate } from '../../lib/http';
 import { requireAuth } from '../../middleware/auth';
+import { studentToday } from '../situation';
 import { requireSubject } from '../subjects/repo';
 
 export function studyRoutes(ctx: Ctx): Router {
@@ -32,10 +33,10 @@ export function studyRoutes(ctx: Ctx): Router {
     res.status(201).json(body);
   });
 
-  // Semana de segunda a domingo. `today` = data local do aluno (padrão: hoje em UTC).
+  // Semana de segunda a domingo. `today` = data local do aluno (padrão: o mesmo "hoje" do Plano e do Tutor, no fuso do app).
   r.get('/stats/week', (req, res) => {
     const { user } = req.auth!;
-    const today = qsDate(req, 'today') ?? ctx.now().slice(0, 10);
+    const today = studentToday(qsDate(req, 'today'), ctx.clock());
     const weekStart = mondayOf(qsDate(req, 'weekStart') ?? today);
     const weekEnd = addDays(weekStart, 6);
 

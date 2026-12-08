@@ -4,9 +4,12 @@ import { addDays, dateInZone } from '../../lib/dates';
 import { computeProjection, type GradeInput } from '../grades/calc';
 
 /**
- * Situação do aluno: tudo o que o plano precisa saber, lido de uma vez (disciplinas com a projeção de nota,
- * tópicos, trabalhos, aulas próximas, tempo estudado recente e pastas de materiais). Só leitura; o motor do plano
- * (`engine.ts`) é puro e recebe este objeto, então os testes do motor não precisam de banco.
+ * Situação do aluno: o que o aluno tem para estudar numa data, lido de uma vez (disciplinas com a projeção de nota,
+ * tópicos, trabalhos, aulas próximas, tempo estudado recente e pastas de materiais). Só leitura e só do próprio aluno.
+ * Quem lê (motor do Plano, contexto do Tutor) recebe este objeto e não conhece tabelas nem joins; as definições
+ * ("a fazer", "em aberto", "hoje") ficam em `rules.ts`, puras, sobre estes tipos.
+ *
+ * Custo: 7 consultas, sempre as mesmas, qualquer que seja o leitor.
  */
 
 export interface SituationTopic {
@@ -37,7 +40,10 @@ export interface SituationAssignment {
 export interface SituationLesson {
   subjectId: number;
   date: string;
+  start: string;
+  end: string;
   topic: string | null;
+  room: string | null;
 }
 
 export interface SituationSubject {
@@ -57,13 +63,15 @@ export interface StudentSituation {
   today: string;
   weeklyGoalMinutes: number;
   subjects: SituationSubject[];
-  /** Todos os trabalhos (pendentes e entregues), por prazo. */
+  /** Todos os trabalhos (a fazer, aguardando nota e corrigidos), por prazo. */
   assignments: SituationAssignment[];
-  /** Aulas de `today − 3` a `today + 14`. */
+  /** Aulas de `today − 3` a `today + 14`, por data e horário. */
   lessons: SituationLesson[];
 }
 
 const RECENT_DAYS = 14;
+export const LESSONS_BACK_DAYS = 3;
+export const LESSONS_AHEAD_DAYS = 14;
 const MAX_FOLDERS = 4;
 
 export function loadStudentSituation(db: Db, userId: number, today: string): StudentSituation {
@@ -85,10 +93,11 @@ export function loadStudentSituation(db: Db, userId: number, today: string): Stu
     'select id, subject_id, title, due_date, status, grade, weight, weight_informed from assignments where user_id = ? order by due_date, id',
     userId,
   );
-  const lessons = all<{ subject_id: number; date: string; topic: string | null }>(
+  const lessons = all<{ subject_id: number; date: string; start_time: string; end_time: string; topic: string | null; room: string | null }>(
     db,
-    'select subject_id, date, topic from lessons where user_id = ? and date between ? and ? order by date, start_time, id',
-    userId, addDays(today, -3), addDays(today, 14),
+    `select subject_id, date, start_time, end_time, topic, room from lessons
+     where user_id = ? and date between ? and ? order by date, start_time, id`,
+    userId, addDays(today, -LESSONS_BACK_DAYS), addDays(today, LESSONS_AHEAD_DAYS),
   );
   const minutes = all<{ subject_id: number; minutes: number }>(
     db,
@@ -147,6 +156,6 @@ export function loadStudentSituation(db: Db, userId: number, today: string): Stu
       share: shareOf.get(a.id) ?? 0,
       defaultWeight: !weighted.has(a.subject_id),
     })),
-    lessons: lessons.map((l) => ({ subjectId: l.subject_id, date: l.date, topic: l.topic })),
+    lessons: lessons.map((l) => ({ subjectId: l.subject_id, date: l.date, start: l.start_time, end: l.end_time, topic: l.topic, room: l.room })),
   };
 }

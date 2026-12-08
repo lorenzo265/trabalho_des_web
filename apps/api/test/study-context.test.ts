@@ -59,7 +59,7 @@ describe('renderStudyContext (puro)', () => {
     expect(text).toContain('- Normalização (estudando) — prazo 2026-11-10');
     expect(text).toContain('- Índices (pendente)');
     expect(text).toContain('- 2026-11-09 19:00–20:30 — Joins (Lab 2)');
-    expect(text).toContain('- Projeto — prazo 2026-11-06 (hoje), pendente');
+    expect(text).toContain('- Projeto — prazo 2026-11-06 (hoje), a fazer');
     expect(text).toContain('- Lista 1 — corrigido, nota 8,5');
   });
 
@@ -70,14 +70,14 @@ describe('renderStudyContext (puro)', () => {
     ['2026-11-01', 'venceu há 5 dias'],
   ])('rótulo do prazo %s → %s', (dueDate, label) => {
     const text = renderStudyContext(base({ assignments: [{ title: 'T', dueDate, status: 'pendente', grade: null }] }))!;
-    expect(text).toContain(`(${label}), pendente`);
+    expect(text).toContain(`(${label}), a fazer`);
   });
 
   it('só a contagem dos trabalhos antigos vai ao Tutor, sem títulos', () => {
     const one = renderStudyContext(base({ staleAssignments: 1, topics: [{ title: 'Joins', status: 'pendente', dueDate: null }] }))!;
-    expect(one).toContain('1 trabalho antigo ainda consta como pendente');
+    expect(one).toContain('1 trabalho antigo ainda consta como a fazer');
     const many = renderStudyContext(base({ staleAssignments: 3, topics: [{ title: 'Joins', status: 'pendente', dueDate: null }] }))!;
-    expect(many).toContain('3 trabalhos antigos ainda constam como pendentes');
+    expect(many).toContain('3 trabalhos antigos ainda constam como a fazer');
     expect(renderStudyContext(base({ topics: [{ title: 'Joins', status: 'pendente', dueDate: null }] }))).not.toContain('antigos');
   });
 
@@ -89,7 +89,7 @@ describe('renderStudyContext (puro)', () => {
       }),
     )!;
     expect(text).toContain('Tópicos em aberto por disciplina: IA (3); Redes (1).');
-    expect(text).toContain('- [IA] Trabalho A* — prazo 2026-11-08 (em 2 dias), pendente');
+    expect(text).toContain('- [IA] Trabalho A* — prazo 2026-11-08 (em 2 dias), a fazer');
   });
 
   it('neutraliza texto vindo do portal: sem quebra de linha, sem as marcas do delimitador, com limite', () => {
@@ -260,5 +260,22 @@ describe('POST /chats/:id/messages com contexto', () => {
     const done = parseSse(res.body as string).at(-1)!;
     expect(done.event).toBe('done');
     expect(done.data.content).toContain('você tem **2** tópico(s) em aberto');
+  });
+});
+
+describe('dateInZone (formatador guardado por fuso)', () => {
+  it('dá o mesmo resultado na 1ª e na 2ª chamada, em cada fuso, também na virada do dia', () => {
+    const instants = ['2026-11-06T01:30:00.000Z', '2026-11-06T02:59:59.000Z', '2026-11-06T03:00:00.000Z', '2026-12-31T23:59:59.000Z'].map((x) => new Date(x));
+    const expected = {
+      'America/Sao_Paulo': ['2026-11-05', '2026-11-05', '2026-11-06', '2026-12-31'],
+      'America/Manaus': ['2026-11-05', '2026-11-05', '2026-11-05', '2026-12-31'],
+      UTC: ['2026-11-06', '2026-11-06', '2026-11-06', '2026-12-31'],
+    } as const;
+    for (const round of [1, 2]) {
+      for (const [zone, days] of Object.entries(expected)) {
+        expect(instants.map((d) => dateInZone(d, zone)), `${zone}, rodada ${round}`).toEqual(days);
+      }
+      expect(dateInZone(instants[0]!)).toBe('2026-11-05'); // padrão = America/Sao_Paulo
+    }
   });
 });
