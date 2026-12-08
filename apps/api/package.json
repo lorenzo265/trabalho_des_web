@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "@edumind/contracts": "*",
     "@edumind/scraper": "*",
     "better-sqlite3": "^12.0.0",

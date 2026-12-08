@@ -77,7 +77,7 @@ flowchart LR
 | Validação | **zod** (em `contracts`) | Mesmo schema no front, na API e no scraper | — |
 | Banco | **SQLite** via **better-sqlite3** (um arquivo, sem servidor) | Zero instalação; SQL explícito | Postgres 16 |
 | Senhas / sessão | `crypto.scrypt` (nativo) + **cookie de sessão opaco**, hash no banco | Sem dependência; permite encerrar sessão e registrar logout | OAuth/Google, MFA |
-| Tutor IA | **OpenRouter** via `fetch` + **SSE**; **modo demonstração** sem chave | Streaming real; funciona sem custo para demonstrar | Cotas, RAG |
+| Tutor IA | Um turno (`runTutorTurn`) com um pedido único (`TutorRequest`) e três modelos atrás de `LlmClient`: **Claude** (SDK oficial `@anthropic-ai/sdk`, com `TUTOR_ANTHROPIC_API_KEY`), **OpenRouter** via `fetch` e **modo demonstração** (padrão, sem chave); resposta por **SSE** | Streaming real; cache de prompt, recusa e corte no Claude; funciona sem custo para demonstrar | Cotas, RAG |
 | Scraper | **Playwright** (`playwright-core`, Chromium) | Lê páginas com login e JavaScript | Worker + fila (pg-boss) |
 | Testes | **Vitest** (+ Supertest na API, Testing Library no web) | Rápido, mesmo runner | CI |
 | Execução | `npm run dev` (concurrently: api + web + portal mock) | "Um comando" | Docker/PaaS |
@@ -196,7 +196,7 @@ paginadas: `{ "items": [...], "total": n }`. Rotas marcadas 🔒 exigem sessão;
 | Núcleo | 🔒 `POST /api/study-sessions` | `StudySessionInput` → 201 `StudySession` (1 a `LIMITS.studyMinutesMax` = 720 min; o cronômetro que passa disso abre o registro manual já com 720) |
 | Núcleo | 🔒 `GET /api/stats/week?weekStart=&today=` | `WeekStats` |
 | Núcleo | 🔒 `GET /api/chats?subjectId=` · `POST /api/chats` · `GET /api/chats/:id/messages` · `DELETE /api/chats/:id` | `List<Thread>` · `ThreadInput` → 201 `Thread` · `ThreadWithMessages` · 204 |
-| Núcleo | 🔒 `POST /api/chats/:id/messages` | `MessageInput` (`content`, `today?` AAAA-MM-DD local) → **SSE** (união `chatEventSchema` em `contracts/src/chat.ts`: `user`, `token`, `done`, `error`, e já previstos `changed` e `proposal`; o servidor só emite os quatro primeiros hoje). O prompt inclui um bloco `<dados_do_aluno>` com tópicos pendentes, próximas aulas e prazos e, se houver diagnóstico, o modelo de estudo e o plano de hoje (limites e `clean()` contra injeção de prompt) |
+| Núcleo | 🔒 `POST /api/chats/:id/messages` | `MessageInput` (`content`, `today?` AAAA-MM-DD local) → **SSE** (união `chatEventSchema` em `contracts/src/chat.ts`: `user`, `token`, `done`, `error`, e já previstos `changed` e `proposal`; o servidor só emite os quatro primeiros hoje). `runTutorTurn` (`chat/turn.ts`) devolve esses mesmos eventos e a rota só os emoldura como SSE; falha, recusa (`ai_refused`) ou corte (`ai_truncated`) chegam como `error`. O prompt inclui um bloco `<dados_do_aluno>` com tópicos pendentes, próximas aulas e prazos e, se houver diagnóstico, o modelo de estudo e o plano de hoje (limites e `clean()` contra injeção de prompt) |
 | Aulas | 🔒 `GET /api/lessons?from&to&subjectId` · `GET /api/assignments` · `PATCH /api/assignments/:id` | `List<Lesson>` · `List<Assignment>` · `{ weight }` → `Assignment` (só o peso é do aluno; o resto é somente leitura) |
 | Aulas | 🔒 `GET /api/changes?limit` · `POST /api/changes/seen` | `{ items: ChangeEvent[], unseen }` (mais recentes primeiro; `unseen` conta todas) · 204 |
 | Aulas | 🔒 `GET /api/calendar.ics?from&to` | arquivo `text/calendar` (download; aulas com `TZID=America/Sao_Paulo`, prazos como evento de dia inteiro, `UID` estável) |
@@ -298,7 +298,7 @@ liberado no acesso de rede do ambiente.
 | D1 | Qual é a plataforma da faculdade (Moodle, LEX, portal próprio)? | Desconhecida → **portal mock**; o adaptador real entra depois do reconhecimento |
 | D2 | Login da faculdade tem MFA/captcha? | Assumido usuário/senha simples; credenciais só por variável de ambiente local |
 | D3 | Login com Google (previsto no PDF) | Fora do PoC; botão aparece desabilitado ("em breve"). **Feito no trabalho final (03/12):** OAuth no servidor com PKCE, ligado por `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` ([deploy](../../deploy.md#login-com-google)) |
-| D4 | IA real no tutor | Sem `OPENROUTER_API_KEY` → **modo demonstração**, rotulado na tela |
+| D4 | IA real no tutor | Sem `TUTOR_ANTHROPIC_API_KEY` nem `OPENROUTER_API_KEY` → **modo demonstração**, rotulado na tela. Com as duas, vale a da Anthropic (com aviso no log). Custo do Claude ainda não medido com chave real |
 | D5 | Web em vez de app móvel (PDF cita Android/iOS) | Web **mobile-first**; confirmar com o professor |
 
 ## 10. Caminho de escala (depois do PoC)

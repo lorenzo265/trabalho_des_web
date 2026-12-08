@@ -4,9 +4,8 @@ import { systemClock, MINUTE } from './clock';
 import type { ScrapeFn } from './context';
 import { openDb } from './db/db';
 import { bootstrapAdmin } from './modules/auth/users';
-import { DemoLlm } from './modules/chat/demo';
 import type { LlmClient } from './modules/chat/llm';
-import { OpenRouterLlm } from './modules/chat/openrouter';
+import { pickLlm } from './modules/chat/select';
 import { recoverStaleSyncs } from './modules/sync/import';
 
 const config = loadConfig();
@@ -17,9 +16,7 @@ if (problems.length) {
 }
 const db = openDb(config.dbPath);
 
-const llm: LlmClient = config.openRouterApiKey
-  ? new OpenRouterLlm({ apiKey: config.openRouterApiKey, model: config.llmModel, baseUrl: config.openRouterBaseUrl })
-  : new DemoLlm();
+const llm: LlmClient = pickLlm(config);
 
 // O scraper (Playwright) só é carregado quando o sync é disparado: a API sobe sem ele.
 const scrape: ScrapeFn = async (opts) => {

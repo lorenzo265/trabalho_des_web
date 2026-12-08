@@ -177,7 +177,7 @@ await new Promise((ok) => lexServer.listen(LEX_PORT, ok));
 
 // ------------------------------------------------------------------ API do EduMind (build de produção), em modo LEX
 const env = { ...process.env };
-for (const k of Object.keys(env)) if (/^(GOOGLE_|PUBLIC_URL|OPENROUTER_|PORT$|LEX_|PORTAL_|SCRAPER_|MATERIALS_)/.test(k)) delete env[k];
+for (const k of Object.keys(env)) if (/^(GOOGLE_|PUBLIC_URL|OPENROUTER_|TUTOR_|PORT$|LEX_|PORTAL_|SCRAPER_|MATERIALS_)/.test(k)) delete env[k];
 const apiProc = spawn(join(ROOT, 'node_modules', '.bin', 'tsx'), ['apps/api/src/server.ts'], {
   cwd: ROOT,
   env: {

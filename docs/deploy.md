@@ -37,10 +37,13 @@ Limites conhecidos:
 | `PORTAL_URL=https://lex.lasalle.edu.br` | já é o padrão da imagem | tem de ser `https://` |
 | `LEX_SESSION_KEY` | **sim** | cifra as sessões; mín. 16 caracteres; **se trocar, todos reconectam**. Sem ela a API não sobe |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | recomendado | cria/promove o administrador ao subir (senha com 8+ caracteres) |
-| `OPENROUTER_API_KEY` | opcional | tutor de IA real; sem ela roda em modo demonstração |
+| `TUTOR_ANTHROPIC_API_KEY` | opcional | Professor Tutor com Claude, pela API da Anthropic (SDK oficial, com cache de prompt). Tem prioridade sobre `OPENROUTER_API_KEY` (se as duas estiverem definidas, o log avisa e vale a da Anthropic). **O nome não é `ANTHROPIC_API_KEY` de propósito:** quem usa ferramentas da Anthropic costuma ter essa variável no terminal, e o app ligaria a IA paga sem querer. Sem chave, o Claude fica desligado |
+| `TUTOR_ANTHROPIC_MODEL` | opcional | modelo do Claude (padrão `claude-opus-5-5`; trocar por um mais barato é decisão de custo, e o pedido só serve a modelos atuais, com raciocínio adaptativo) |
+| `TUTOR_ANTHROPIC_EFFORT` | opcional | quanto o modelo raciocina antes de responder: `low` (padrão), `medium`, `high`, `xhigh` ou `max`. Valor fora da lista impede a API de subir. Mais alto custa mais e demora mais |
+| `OPENROUTER_API_KEY` | opcional | tutor de IA real pelo OpenRouter; sem esta e sem `TUTOR_ANTHROPIC_API_KEY` roda em modo demonstração (o padrão) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | opcional (juntos) | login com Google; sem eles o botão fica "em breve" (veja abaixo) |
 | `PUBLIC_URL` | recomendado em PaaS | endereço público (`https://seu.dominio`): retorno do Google e origem aceita nos formulários, mesmo se o proxy trocar o `Host` |
-| `LLM_MODEL` | opcional | modelo do tutor (padrão `anthropic/claude-haiku-4.5`) |
+| `LLM_MODEL` | opcional | modelo do tutor no OpenRouter (padrão `anthropic/claude-haiku-4.5`) |
 | `DB_PATH`, `WEB_DIST`, `PORT`, `TRUST_PROXY`, `COOKIE_SECURE` | já definidos na imagem | `/data/edumind.db`, `/app/apps/web/dist`, `3000`, `true`, `true` |
 | `MATERIALS_DIR` | não (padrão `/data/materials`) | onde ficam os arquivos que os alunos enviam na aba Materiais; fica no mesmo volume do banco |
 | `MATERIALS_QUOTA_MB`, `MATERIALS_UPLOAD_MAX_MB` | não | cota por aluno (padrão `1024`) e maior .zip aceito por envio (padrão `300`). O volume precisa ter espaço para os materiais |
@@ -57,7 +60,7 @@ Precisa de um domínio apontando para a VPS e das portas 80 e 443 abertas.
 
 ```bash
 git clone https://github.com/lorenzo265/trabalho_des_web && cd trabalho_des_web
-cp .env.example .env     # preencha DOMAIN, LEX_SESSION_KEY, ADMIN_EMAIL, ADMIN_PASSWORD (e OPENROUTER_API_KEY, se quiser)
+cp .env.example .env     # preencha DOMAIN, LEX_SESSION_KEY, ADMIN_EMAIL, ADMIN_PASSWORD (e TUTOR_ANTHROPIC_API_KEY ou OPENROUTER_API_KEY, se quiser)
 docker compose up -d --build
 ```
 
@@ -96,7 +99,8 @@ já vem com HTTPS, então não precisa comprar domínio.
    ADMIN_EMAIL=<e-mail do administrador>
    ADMIN_PASSWORD=<senha forte, 8+ caracteres>
    LEX_SESSION_KEY=<gerada com o comando da seção "Variáveis de ambiente">
-   OPENROUTER_API_KEY=<opcional: tutor de IA real>
+   TUTOR_ANTHROPIC_API_KEY=<opcional: tutor de IA real com Claude>
+   OPENROUTER_API_KEY=<opcional: tutor de IA real pelo OpenRouter>
    GOOGLE_CLIENT_ID=<opcional: login com Google>
    GOOGLE_CLIENT_SECRET=<opcional: login com Google>
    ```
@@ -109,7 +113,7 @@ já vem com HTTPS, então não precisa comprar domínio.
      navegador e só existe no `npm run dev` (o sintoma é *Navegador do scraper não encontrado* ao sincronizar).
    - O Railway guarda as mudanças de variáveis como **pendentes**: clique em **Deploy** (ou **Apply changes**) para valerem.
 6. **Conferir:** abra `https://<nome>.up.railway.app/api/health` (`{"ok":true}`) e `/api/config`: precisa mostrar
-   `"scraperSource":"portal"`, `"googleEnabled":true` (se configurou o Google) e `"aiMode":"openrouter"` (se pôs a chave). Entre com o administrador. Em **Perfil → Dispositivos conectados**, confira se aparece o **seu IP**
+   `"scraperSource":"portal"`, `"googleEnabled":true` (se configurou o Google) e `"aiMode":"anthropic"` ou `"aiMode":"openrouter"` (conforme a chave que pôs). Entre com o administrador. Em **Perfil → Dispositivos conectados**, confira se aparece o **seu IP**
    (e não um IP interno: se for interno, o limite de tentativas por IP vira um só para todos; avise para ajustarmos o `TRUST_PROXY`).
    No celular Android, abra o endereço no Chrome e instale pelo **Perfil → Instalar app**.
 7. **Google:** com o endereço pronto, crie o cliente OAuth (seção [Login com Google](#login-com-google)) com o retorno
@@ -175,10 +179,19 @@ que o código deixa de usá-la (assim dá para voltar ao deploy anterior), e pre
 
 ## Antes de abrir para os alunos
 
-- **Cadastro aberto:** qualquer pessoa com o endereço pode criar conta, e o tutor de IA gasta a sua chave do OpenRouter. Se o
+- **Cadastro aberto:** qualquer pessoa com o endereço pode criar conta, e o tutor de IA gasta a sua chave (Anthropic ou OpenRouter). Se o
   endereço for público, avalie limitar o acesso (rede da faculdade, convite) ou deixar o tutor em modo demonstração.
 - **Privacidade (LGPD):** a sessão do LEX equivale a uma senha enquanto vale. Informe os alunos do que é guardado e que podem
-  desconectar a qualquer momento.
+  desconectar a qualquer momento. Com o Tutor em IA real (Claude ou OpenRouter), cada pergunta envia ao provedor: primeiro nome, nível,
+  disciplina, tópicos, aulas, trabalhos **com as notas**, plano de hoje, **trechos dos materiais** da disciplina e as últimas 12 mensagens;
+  e-mail, sobrenome e senha não vão. A tela do Tutor mostra esse aviso ao aluno (`AI_NOTICE`, em `apps/web/src/lib/help.ts`): mantenha-o
+  igual ao pedido montado em `apps/api/src/modules/chat/turn.ts`. Confira nos termos do provedor escolhido a retenção dos dados da API.
+- **Custo do Tutor com Claude (estimativa, não medida):** com `claude-opus-5-5` e `effort` `low`, cerca de US$ 0,02 a 0,04 por pergunta
+  (US$ 24 a 44 por mil), de 3 a 6 vezes o padrão atual do OpenRouter (Haiku). A estimativa vem de uma amostra de prompt de ~3.700 tokens de
+  entrada e ~600 a 1.400 de saída, a preços da lista de novembro de 2026. **A medição com chave real está pendente para o grupo:** antes de
+  abrir para os alunos, com uma chave de teste e orçamento aprovado, confira `usage.cache_read_input_tokens` (o cache de prompt deve acertar
+  a partir do segundo turno), o custo por pergunta e a qualidade das respostas, e então decida modelo e `TUTOR_ANTHROPIC_EFFORT`. O teto de
+  cada resposta é 8192 tokens (resposta maior sai marcada como cortada).
 - **Termos de uso da faculdade (D10):** confirme que ler a própria conta do aluno é permitido. O EduMind só faz GET, com
   identificação própria no `User-Agent`, e espera entre requisições.
 - Troque as senhas de demonstração (`admin12345`, `aluno12345`): o `npm run seed` **não** deve ser rodado em produção.

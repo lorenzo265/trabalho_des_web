@@ -17,6 +17,16 @@ export interface ApiConfig {
   adminName: string;
   openRouterApiKey?: string;
   llmModel: string;
+  /**
+   * Professor Tutor na API da Anthropic (SDK oficial); tem prioridade sobre o OpenRouter. O nome é `TUTOR_ANTHROPIC_API_KEY`
+   * (e não `ANTHROPIC_API_KEY`) de propósito: quem usa ferramentas da Anthropic costuma ter essa variável no terminal, e o
+   * `npm run dev` ligaria a IA paga sem querer.
+   */
+  anthropicApiKey?: string;
+  /** Modelo do Claude (padrão `claude-opus-5-5`). */
+  anthropicModel: string;
+  /** Profundidade do raciocínio (padrão `low`): `low`, `medium`, `high`, `xhigh` ou `max`. */
+  anthropicEffort: string;
   openRouterBaseUrl: string;
   scraperSource: 'mock' | 'portal';
   portalUrl: string;
@@ -57,6 +67,9 @@ const parseUrl = (s: string): URL | null => {
 /** Raiz do repositório (apps/api/src → ../../..). Caminhos relativos do .env partem daqui. */
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
+/** Níveis de `effort` aceitos pelo Claude (ver anthropic.ts). */
+export const CLAUDE_EFFORTS: readonly string[] = ['low', 'medium', 'high', 'xhigh', 'max'];
+
 /** Erros de configuração que impedem subir em produção (a API não deve iniciar meio configurada). */
 export function configProblems(c: ApiConfig): string[] {
   const out: string[] = [];
@@ -75,6 +88,9 @@ export function configProblems(c: ApiConfig): string[] {
     if (!u || !/^https?:$/.test(u.protocol) || u.pathname !== '/' || u.search || u.hash) {
       out.push('PUBLIC_URL deve ser só o endereço do site, sem caminho (ex.: https://edumind.exemplo.com).');
     }
+  }
+  if (!CLAUDE_EFFORTS.includes(c.anthropicEffort)) {
+    out.push(`TUTOR_ANTHROPIC_EFFORT deve ser um de: ${CLAUDE_EFFORTS.join(', ')} (recebi "${c.anthropicEffort}").`);
   }
   for (const [name, value] of [['GOOGLE_AUTH_URL', c.googleAuthUrl], ['GOOGLE_TOKEN_URL', c.googleTokenUrl]] as const) {
     const u = parseUrl(value);
@@ -110,6 +126,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     openRouterApiKey: str('OPENROUTER_API_KEY'),
     llmModel: str('LLM_MODEL') ?? 'anthropic/claude-haiku-4.5',
     openRouterBaseUrl: (str('OPENROUTER_BASE_URL') ?? 'https://openrouter.ai/api/v1').replace(/\/+$/, ''),
+    anthropicApiKey: str('TUTOR_ANTHROPIC_API_KEY'),
+    anthropicModel: str('TUTOR_ANTHROPIC_MODEL') ?? 'claude-opus-5-5',
+    anthropicEffort: (str('TUTOR_ANTHROPIC_EFFORT') ?? 'low').toLowerCase(),
     scraperSource: str('SCRAPER_SOURCE') === 'portal' ? 'portal' : 'mock',
     portalUrl: str('PORTAL_URL') ?? 'http://localhost:4010',
     portalUser: str('PORTAL_USER') ?? 'aluno@portal.local',

@@ -19,7 +19,13 @@ describe('TutorPage — conversa nova', () => {
     stubApi(base());
     open();
     expect(await screen.findByText('Olá! Sou o seu Professor Tutor')).toBeInTheDocument();
-    expect(await screen.findByText(/Modo demonstração/)).toBeInTheDocument();
+    const banner = await screen.findByText(/Modo demonstração/);
+    expect(banner).toBeInTheDocument();
+    // o aviso cita as variáveis certas (a chave do Claude tem nome próprio) e, em demonstração, nada sai do servidor
+    expect(banner.closest('.demo-banner')).toHaveTextContent('TUTOR_ANTHROPIC_API_KEY');
+    expect(banner.closest('.demo-banner')).toHaveTextContent('OPENROUTER_API_KEY');
+    expect(banner.closest('.demo-banner')).not.toHaveTextContent(/(^|[^_])ANTHROPIC_API_KEY/);
+    expect(screen.queryByText('O que o Tutor envia ao serviço de IA')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Explique com um exemplo simples' }));
     expect(composer()).toHaveValue('Explique com um exemplo simples');
   });
@@ -134,6 +140,47 @@ describe('TutorPage — falhas e interrupção', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('recusa no meio da resposta: o texto parcial sai da tela e fica só o aviso (nada que pareça resposta completa)', async () => {
+    const api = stubApi(
+      failing([
+        { event: 'user', data: fakeMessage({ id: 40, threadId: 3, role: 'user', content: 'Oi' }) },
+        { event: 'token', data: { t: 'Começo da explicação que será descartada' } },
+        { event: 'error', data: { code: 'ai_refused', message: 'O Professor Tutor não pode ajudar com esse pedido.' } },
+      ]),
+    );
+    open('/tutor/3');
+    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'Oi{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('O Professor Tutor não pode ajudar com esse pedido.');
+    expect(screen.queryByText(/Começo da explicação/)).not.toBeInTheDocument();
+    // sem resposta em andamento: o campo volta a aceitar uma nova pergunta
+    expect(screen.getByRole('button', { name: 'Enviar pergunta' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Parar resposta' })).not.toBeInTheDocument();
+    expect(api.called('POST /api/chats/3/messages')).toHaveLength(1);
+  });
+
+  it('o texto parcial também não volta se o aluno tenta de novo e a resposta falha de novo', async () => {
+    stubApi(
+      failing([
+        { event: 'token', data: { t: 'Parte da resposta' } },
+        { event: 'error', data: { code: 'ai_truncated', message: 'A resposta ficou longa demais e foi cortada.' } },
+      ]),
+    );
+    open('/tutor/3');
+    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'Oi{Enter}');
+    await screen.findByRole('alert');
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('A resposta ficou longa demais e foi cortada.');
+    expect(screen.queryByText('Parte da resposta')).not.toBeInTheDocument();
+  });
+
+  it('conexão que acaba no meio da resposta, sem "done" nem "error", também vira aviso (não deixa texto pela metade)', async () => {
+    stubApi(failing([{ event: 'token', data: { t: 'Metade de uma resposta' } }]));
+    open('/tutor/3');
+    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'Oi{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('A resposta foi interrompida antes do fim.');
+    expect(screen.queryByText('Metade de uma resposta')).not.toBeInTheDocument();
+  });
+
   it('limite do servidor (429) antes de abrir o stream também vira mensagem amigável', async () => {
     stubApi(
       base({
@@ -160,6 +207,18 @@ describe('TutorPage — falhas e interrupção', () => {
     await userEvent.click(stop);
     expect(await screen.findByRole('button', { name: 'Enviar pergunta' }, { timeout: 2000 })).toBeInTheDocument();
     expect(api.called('POST /api/chats/3/messages')).toHaveLength(1);
+  });
+});
+
+describe('TutorPage — aviso do que vai ao serviço de IA', () => {
+  it.each(['anthropic', 'openrouter'])('com a IA real (%s) o aviso lista o que é enviado: notas e trechos dos materiais incluídos', async (aiMode) => {
+    stubApi(base({ 'GET /api/config': { ...CONFIG, aiMode } }));
+    open();
+    const summary = await screen.findByText('O que o Tutor envia ao serviço de IA');
+    expect(summary.closest('details')).toHaveTextContent(/seus trabalhos com as notas/);
+    expect(summary.closest('details')).toHaveTextContent(/trechos dos materiais/);
+    expect(summary.closest('details')).toHaveTextContent(/e-mail, seu sobrenome e sua senha não são enviados/);
+    expect(screen.queryByText(/Modo demonstração/)).not.toBeInTheDocument();
   });
 });
 

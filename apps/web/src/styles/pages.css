@@ -56,6 +56,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .chat { display: flex; flex-direction: column; padding: 0; overflow: hidden; height: calc(100dvh - var(--topbar-h) - var(--nav-h) - 40px - env(safe-area-inset-bottom)); min-height: 420px; }
 @media (min-width: 900px) { .chat { height: calc(100dvh - 150px); } }
 .demo-banner { display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--warning-soft); color: var(--warning); font-size: .8125rem; }
+.ai-notice { padding: 6px 14px; border-bottom: 1px solid var(--border); background: var(--surface-2); color: var(--text-muted); font-size: .8125rem; }
+.ai-notice summary { cursor: pointer; font-weight: 600; }
+.ai-notice p { margin: 6px 0 2px; line-height: 1.45; }
 .chat-context { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); color: var(--text-muted); background: var(--surface-2); }
 .chat-scroll { flex: 1; overflow-y: auto; padding: 16px 14px; display: flex; flex-direction: column; gap: 12px; }
 .bubble-row { display: flex; }

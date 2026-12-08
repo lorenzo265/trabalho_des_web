@@ -10,7 +10,7 @@ import { Modal } from '../components/ui/Modal';
 import { Empty, ErrorState, SkeletonList } from '../components/ui/bits';
 import { useToast } from '../components/ui/Toast';
 import { relativeTime } from '../lib/dates';
-import { HELP } from '../lib/help';
+import { AI_NOTICE, HELP } from '../lib/help';
 import { useConfig, useInvalidateDomains, useSubjects, useThread, useThreadMutations, useThreads } from '../lib/queries';
 import { streamChat } from '../lib/sse';
 
@@ -138,26 +138,37 @@ export function TutorPage() {
       const ctrl = new AbortController();
       abortRef.current = ctrl;
       let failed = false;
+      let finished = false;
       await streamChat(
         tid,
         clean,
         {
           onUserMessage: (m) => setStreaming((s) => s && { ...s, userId: m.id }),
           onToken: (t) => setStreaming((s) => s && { ...s, assistant: s.assistant + t }),
-          onDone: (m) => setStreaming((s) => s && { ...s, doneId: m.id }),
+          onDone: (m) => {
+            finished = true;
+            setStreaming((s) => s && { ...s, doneId: m.id });
+          },
           // o turno mexeu em dados do aluno (ex.: meta criada pela IA): Início, Progresso e Plano recarregam
           onChanged: (domains) => void changed(domains),
+          // Erro no meio da resposta (recusa, corte, falha): o texto parcial sai da tela, para não parecer uma resposta
+          // completa. Só fica o aviso; o que o servidor guardou (marcado como interrompido) volta ao recarregar a conversa.
           onError: (e) => {
             failed = true;
-            setStreaming((s) => s && { ...s, error: e.message });
+            setStreaming((s) => s && { ...s, assistant: '', error: e.message });
           },
         },
         ctrl.signal,
       );
       await changed(['chat']);
-      if (!failed) setStreaming(null);
+      if (!failed && !finished && !ctrl.signal.aborted) {
+        // A conexão acabou sem a resposta completa e sem aviso do servidor: mesmo tratamento de erro.
+        setStreaming((s) => s && { ...s, assistant: '', error: 'A resposta foi interrompida antes do fim. Tente de novo.' });
+      } else if (!failed) {
+        setStreaming(null);
+      }
     } catch (e) {
-      setStreaming((s) => s && { ...s, error: e instanceof Error ? e.message : 'Não foi possível enviar.' });
+      setStreaming((s) => s && { ...s, assistant: '', error: e instanceof Error ? e.message : 'Não foi possível enviar.' });
     }
   }
 
@@ -230,8 +241,14 @@ export function TutorPage() {
         <section className="card chat" aria-label="Conversa com o Professor Tutor">
           {config.data?.aiMode === 'demo' && (
             <div className="demo-banner" role="note">
-              <Sparkles size={16} aria-hidden /> Modo demonstração: respostas simuladas. Defina <code>OPENROUTER_API_KEY</code> para usar a IA real.
+              <Sparkles size={16} aria-hidden /> Modo demonstração: respostas simuladas. Defina <code>TUTOR_ANTHROPIC_API_KEY</code> (Claude) ou <code>OPENROUTER_API_KEY</code> para usar a IA real.
             </div>
+          )}
+          {config.data && config.data.aiMode !== 'demo' && (
+            <details className="ai-notice">
+              <summary>O que o Tutor envia ao serviço de IA</summary>
+              <p>{AI_NOTICE}</p>
+            </details>
           )}
 
           <div className="chat-context">

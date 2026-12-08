@@ -76,6 +76,8 @@ export const HELP: Record<string, HelpContent> = {
       'Escolha a disciplina antes de começar para a explicação ficar no contexto certo.',
       'A resposta aparece aos poucos, em tempo real. Você pode interromper com "Parar".',
       'O Tutor orienta o caminho e explica; confira sempre o conteúdo com seu material de aula.',
+      'Se a resposta for cortada ou o Tutor não puder ajudar, aparece um aviso no lugar do texto. Toque em "Tentar de novo" ou reformule a pergunta.',
+      'Com a IA real ligada, o que o Tutor envia ao serviço de IA fica descrito no aviso no topo da conversa.',
     ],
   },
   progress: {
@@ -105,3 +107,12 @@ export const HELP: Record<string, HelpContent> = {
     ],
   },
 };
+
+/**
+ * O que sai do app quando o Tutor usa uma IA real (Claude ou OpenRouter). Mantenha igual ao pedido montado em
+ * `apps/api/src/modules/chat/turn.ts` e `study-context.ts`; no modo demonstração nada sai do servidor.
+ */
+export const AI_NOTICE =
+  'Para responder, o Tutor envia ao serviço de IA: seu primeiro nome e nível de estudo, a disciplina da conversa, seus tópicos, aulas e prazos, ' +
+  'seus trabalhos com as notas, o plano de estudos de hoje, trechos dos materiais da disciplina que se parecem com a sua pergunta e as últimas mensagens da conversa. ' +
+  'Seu e-mail, seu sobrenome e sua senha não são enviados.';
