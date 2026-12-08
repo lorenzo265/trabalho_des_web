@@ -203,6 +203,23 @@ describe('ajustes do plano (/study-plan/adjustments)', () => {
     expect(plan.priorities.find((p) => p.subjectId === ia.id)!.reasons.join(' ')).toContain('Prova 1 em 30/10 (você informou)');
   });
 
+  it('prova: o texto não repete "Prova:" nem a disciplina quando o título já diz isso', async () => {
+    const t = makeApp();
+    const { agent, subjects } = await student(t);
+    const ia = subjects.find((s) => s.name === 'Inteligência Artificial')!;
+    const labelOf = async (title: string, date: string) => {
+      const res = await agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'prova', subjectId: ia.id, date, title });
+      expect(res.status).toBe(201);
+      return planAdjustmentItemSchema.parse(res.body).label;
+    };
+    expect(await labelOf('Prova de Inteligência Artificial', '2026-10-30')).toBe('Prova de Inteligência Artificial, sexta 30/10');
+    expect(await labelOf('prova de inteligencia artificial', '2026-10-29')).toBe('prova de inteligencia artificial, quinta 29/10');
+    expect(await labelOf('Prova de Redes', '2026-10-28')).toBe('Prova de Redes (Inteligência Artificial), quarta 28/10');
+    expect(await labelOf('Simulado de Inteligência Artificial', '2026-10-27')).toBe('Prova: Simulado de Inteligência Artificial, terça 27/10');
+    expect(await labelOf('Prova final', '2026-10-25')).toBe('Prova: Prova final (Inteligência Artificial), domingo 25/10');
+    expect(await labelOf('Simulado final', '2026-10-26')).toBe('Prova: Simulado final (Inteligência Artificial), segunda 26/10');
+  });
+
   it('trabalho pronto tira as etapas do plano; tempo e foco também mudam o plano', async () => {
     const t = makeApp();
     const { agent, subjects } = await student(t);

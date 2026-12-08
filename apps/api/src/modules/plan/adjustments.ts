@@ -42,12 +42,21 @@ export function adjustmentEndsOn(s: StudentSituation, a: PlanAdjustment): string
   }
 }
 
+/** Minúsculas e sem acento, para comparar títulos com o nome da disciplina. */
+const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
 /** Texto para o aluno, montado com os nomes que estão nos dados dele. */
 export function adjustmentLabel(s: StudentSituation, a: PlanAdjustment): string {
   const subjectName = (id: number) => s.subjects.find((x) => x.id === id)?.name ?? 'disciplina';
   switch (a.kind) {
-    case 'prova':
-      return `Prova: ${a.title} (${subjectName(a.subjectId)}), ${dayLabel(a.date)}`;
+    case 'prova': {
+      // "Prova 1" ganha o prefixo e a disciplina; "Prova de Banco de Dados" já se explica sozinho.
+      const name = subjectName(a.subjectId);
+      const title = fold(a.title.trim());
+      const prefix = /^prova (de|do|da|dos|das)\b/.test(title) ? '' : 'Prova: ';
+      const suffix = title.includes(fold(name)) ? '' : ` (${name})`;
+      return `${prefix}${a.title.trim()}${suffix}, ${dayLabel(a.date)}`;
+    }
     case 'tempo':
       return `${hoursLabel(a.weeklyMinutes)} por semana, de ${dayMonth(a.from)} a ${dayMonth(a.until)}`;
     case 'trabalho_pronto': {

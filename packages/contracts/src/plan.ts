@@ -318,7 +318,7 @@ export const READY_ASSIGNMENT_GRACE_DAYS = 7;
 export const planAdjustmentItemSchema = z.object({
   id: z.number().int(),
   adjustment: planAdjustmentSchema,
-  /** Ex.: "Prova: Prova 1 (Redes), sexta 30/10". */
+  /** Ex.: "Prova: Prova 1 (Redes), sexta 30/10" ou "Prova de Banco de Dados, sexta 11/12" (o título já diz "prova" e a disciplina). */
   label: z.string(),
   /** Último dia em que o ajuste vale. */
   endsOn: dateOnly,

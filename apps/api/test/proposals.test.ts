@@ -159,6 +159,7 @@ describe('propostas: criar', () => {
   it('ajuste do plano: valida com as regras do plano (data, janela de 60 dias) e não repete um ajuste que já vale', () => {
     const w = world();
     expect(create(w, w.a, exam(w.a)).details).toEqual(['Ajuste do plano: Prova: Prova 1 (Banco de Dados), sexta 30/10.']);
+    expect(create(w, w.a, exam(w.a, { date: '2026-10-29', title: 'Prova de Banco de Dados' })).details).toEqual(['Ajuste do plano: Prova de Banco de Dados, quinta 29/10.']);
     invalid(() => create(w, w.a, exam(w.a, { date: '2026-10-20' })), /já passou/);
     invalid(() => create(w, w.a, exam(w.a, { date: '2027-03-01' })), /60 dias/);
     invalid(() => create(w, w.a, { kind: 'plan_adjustment', input: { summary: 'x', adjustment: { kind: 'tempo', weeklyMinutes: 60, from: '2026-10-23', until: '2026-12-31' } } }), /até 14 dias/);
