@@ -1,0 +1,908 @@
+diff --git a/apps/api/src/modules/chat/routes.ts b/apps/api/src/modules/chat/routes.ts
+index 9121b3b..1df9eb6 100644
+--- a/apps/api/src/modules/chat/routes.ts
++++ b/apps/api/src/modules/chat/routes.ts
+@@ -1,5 +1,5 @@
+ import { Router, type Response } from 'express';
+-import { messageInputSchema, threadInputSchema } from '@edumind/contracts';
++import { messageInputSchema, threadInputSchema, type ChatEvent } from '@edumind/contracts';
+ import type { Ctx } from '../../context';
+ import { all, insert, one, run } from '../../db/db';
+ import type { MessageRow, ThreadRow } from '../../db/rows';
+@@ -119,8 +119,9 @@ export function chatRoutes(ctx: Ctx): Router {
+     res.flushHeaders();
+     res.socket?.setNoDelay(true);
+ 
+-    const send = (event: string, data: unknown) => {
+-      if (!res.writableEnded && !res.destroyed) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
++    // Só eventos do contrato (`chatEventSchema`): um evento novo nasce lá e o compilador cobra os dois lados.
++    const send = (ev: ChatEvent) => {
++      if (!res.writableEnded && !res.destroyed) res.write(`event: ${ev.event}\ndata: ${JSON.stringify(ev.data)}\n\n`);
+     };
+     const abort = new AbortController();
+     res.on('close', () => {
+@@ -130,7 +131,7 @@ export function chatRoutes(ctx: Ctx): Router {
+     let text = '';
+     let failure: LlmError | null = null;
+     try {
+-      send('user', toMessage(userMessage));
++      send({ event: 'user', data: toMessage(userMessage) });
+       const firstName = user.name.split(/\s+/)[0] ?? user.name;
+       const today = input.today ?? dateInZone(ctx.clock());
+       const study = loadStudyData(db, user.id, thread.subject_id, today);
+@@ -164,7 +165,7 @@ export function chatRoutes(ctx: Ctx): Router {
+       });
+       for await (const piece of stream) {
+         text += piece;
+-        send('token', { t: piece });
++        send({ event: 'token', data: { t: piece } });
+       }
+     } catch (e) {
+       failure =
+@@ -180,11 +181,11 @@ export function chatRoutes(ctx: Ctx): Router {
+         if (text) addMessage(thread.id, 'assistant', text + INTERRUPTED);
+       } else if (failure) {
+         if (text) addMessage(thread.id, 'assistant', text + INTERRUPTED);
+-        send('error', { code: failure.code, message: failure.message });
++        send({ event: 'error', data: { code: failure.code, message: failure.message } });
+       } else if (!text.trim()) {
+-        send('error', { code: 'ai_empty', message: 'O Professor Tutor não retornou resposta. Tente reformular a pergunta.' });
++        send({ event: 'error', data: { code: 'ai_empty', message: 'O Professor Tutor não retornou resposta. Tente reformular a pergunta.' } });
+       } else {
+-        send('done', toMessage(addMessage(thread.id, 'assistant', text)));
++        send({ event: 'done', data: toMessage(addMessage(thread.id, 'assistant', text)) });
+       }
+     } finally {
+       ctx.activeStreams.delete(user.id);
+diff --git a/apps/web/src/lib/invalidation.test.tsx b/apps/web/src/lib/invalidation.test.tsx
+new file mode 100644
+index 0000000..bd63208
+--- /dev/null
++++ b/apps/web/src/lib/invalidation.test.tsx
+@@ -0,0 +1,105 @@
++import { DOMAINS } from '@edumind/contracts';
++import { QueryClientProvider } from '@tanstack/react-query';
++import { act, renderHook, waitFor } from '@testing-library/react';
++import type { ReactNode } from 'react';
++import { vi } from 'vitest';
++import { makeQueryClient } from '../app/providers';
++import { fakeChange, fakeGoal, fakePlan, fakeSubject, fakeUser, stubApi } from '../test/utils';
++import {
++  invalidateDomains,
++  queriesReading,
++  QUERY_READS,
++  refreshAfterSync,
++  useChanges,
++  useGoalMutations,
++  useGoals,
++  useStudyPlan,
++  useSubjectMutations,
++  useUpdateProfile,
++} from './queries';
++
++/**
++ * "Ficou desatualizado": uma escrita que esquece de recarregar uma consulta que está NA TELA.
++ * Usa o QueryClient de produção (staleTime 15 s, sem recarregar ao focar a janela): sem invalidação, o dado velho
++ * continua na tela até outro gatilho.
++ */
++function mount<T>(hook: () => T) {
++  const client = makeQueryClient();
++  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
++  return { client, ...renderHook(hook, { wrapper }) };
++}
++
++describe('escritas recarregam o que leem o mesmo dado (bugs de dado velho encontrados)', () => {
++  it('excluir uma disciplina recarrega as novidades do menu (change_events some em cascata)', async () => {
++    const api = stubApi({
++      'GET /api/changes': { items: [fakeChange({ subjectId: 1 })], unseen: 1 },
++      'DELETE /api/subjects/1': null,
++    });
++    // useChanges fica montado no AppShell (selo de novidades no menu), em qualquer tela.
++    const { result } = mount(() => ({ changes: useChanges(), subjects: useSubjectMutations() }));
++    await waitFor(() => expect(result.current.changes.data?.unseen).toBe(1));
++
++    await act(() => result.current.subjects.remove.mutateAsync(1));
++    await waitFor(() => expect(api.called('GET /api/changes')).toHaveLength(2));
++  });
++
++  it('mudar a meta semanal recarrega o Plano de estudos (sem diagnóstico, o plano usa a meta semanal)', async () => {
++    const api = stubApi({
++      'GET /api/study-plan': fakePlan(),
++      'PATCH /api/me': { user: fakeUser({ weeklyGoalMinutes: 300 }) },
++    });
++    const { result } = mount(() => ({ plan: useStudyPlan('2026-11-06'), profile: useUpdateProfile() }));
++    await waitFor(() => expect(result.current.plan.data).toBeDefined());
++
++    await act(() => result.current.profile.mutateAsync({ weeklyGoalMinutes: 300 }));
++    await waitFor(() => expect(api.called('GET /api/study-plan')).toHaveLength(2));
++  });
++
++  it('renomear uma disciplina recarrega as metas do dia (que mostram o nome da disciplina)', async () => {
++    const api = stubApi({
++      'GET /api/goals': { items: [fakeGoal({ subjectName: 'Banco de Dados' })] },
++      'PATCH /api/subjects/1': fakeSubject({ name: 'Banco de Dados II' }),
++    });
++    const { result } = mount(() => ({ goals: useGoals('2026-11-06'), subjects: useSubjectMutations() }));
++    await waitFor(() => expect(result.current.goals.data).toHaveLength(1));
++
++    await act(() => result.current.subjects.update.mutateAsync({ id: 1, patch: { name: 'Banco de Dados II' } }));
++    await waitFor(() => expect(api.called('GET /api/goals')).toHaveLength(2));
++  });
++
++  it('o fim de um sync recarrega as metas do dia (o sync pode renomear a disciplina)', async () => {
++    const api = stubApi({ 'GET /api/goals': { items: [fakeGoal()] } });
++    const { result, client } = mount(() => useGoals('2026-11-06'));
++    await waitFor(() => expect(result.current.data).toHaveLength(1));
++
++    act(() => refreshAfterSync(client));
++    await waitFor(() => expect(api.called('GET /api/goals')).toHaveLength(2));
++  });
++});
++
++describe('mapa domínio → consultas (QUERY_READS)', () => {
++  it('meta alterada recarrega as metas do dia e o progresso da semana, e só isso', () => {
++    expect(queriesReading(['goals'])).toEqual(['goals', 'stats']);
++  });
++
++  it('todo domínio do contrato é lido por pelo menos uma consulta (domínio novo sem leitor não passa)', () => {
++    for (const d of DOMAINS) expect(queriesReading([d]).length, d).toBeGreaterThan(0);
++  });
++
++  it('o Plano de estudos lê tudo o que o servidor usa para montá-lo (plan/snapshot.ts)', () => {
++    expect([...QUERY_READS['study-plan']].sort()).toEqual(['assignments', 'lessons', 'materials', 'profile', 'studyProfile', 'studySessions', 'subjects', 'topics']);
++  });
++
++  it('mutação local e evento do servidor usam o mesmo caminho: as mesmas chaves são invalidadas', async () => {
++    stubApi({ 'POST /api/goals': fakeGoal() });
++    const { result, client } = mount(() => useGoalMutations());
++    const spy = vi.spyOn(client, 'invalidateQueries');
++    await act(() => result.current.create.mutateAsync({ subjectId: 1, goalDate: '2026-11-06', description: 'Revisar joins' }));
++    const local = spy.mock.calls.map(([f]) => (f as { queryKey: unknown[] }).queryKey);
++    spy.mockClear();
++    await invalidateDomains(client, ['goals']); // o que o Tutor faz ao receber `changed: ["goals"]`
++    const fromServer = spy.mock.calls.map(([f]) => (f as { queryKey: unknown[] }).queryKey);
++    expect(local).toEqual([['goals'], ['stats']]);
++    expect(fromServer).toEqual(local);
++  });
++});
+diff --git a/apps/web/src/lib/materials.ts b/apps/web/src/lib/materials.ts
+index ebef32d..7ec5865 100644
+--- a/apps/web/src/lib/materials.ts
++++ b/apps/web/src/lib/materials.ts
+@@ -1,6 +1,7 @@
+ import { materialsResponseSchema, materialsUploadSchema, type MaterialsResponse, type MaterialsUpload } from '@edumind/contracts';
+ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+ import { api, ApiError, errorFromResponse, networkMessage } from './api';
++import { invalidateDomains } from './queries';
+ 
+ const key = (subjectId: number) => ['materials', subjectId] as const;
+ 
+@@ -34,7 +35,7 @@ export function useUploadMaterials(subjectId: number) {
+       if (!parsed.success) throw new ApiError(res.status, 'contract_mismatch', 'O servidor respondeu em um formato inesperado.');
+       return parsed.data;
+     },
+-    onSettled: () => void qc.invalidateQueries({ queryKey: key(subjectId) }),
++    onSettled: () => void invalidateDomains(qc, ['materials']),
+   });
+ }
+ 
+@@ -42,7 +43,7 @@ export function useDeleteMaterial(subjectId: number) {
+   const qc = useQueryClient();
+   return useMutation({
+     mutationFn: (id: number) => api.del(`/materials/${id}`),
+-    onSettled: () => void qc.invalidateQueries({ queryKey: key(subjectId) }),
++    onSettled: () => void invalidateDomains(qc, ['materials']),
+   });
+ }
+ 
+@@ -50,6 +51,6 @@ export function useDeleteAllMaterials(subjectId: number) {
+   const qc = useQueryClient();
+   return useMutation({
+     mutationFn: () => api.del(`/subjects/${subjectId}/materials`),
+-    onSettled: () => void qc.invalidateQueries({ queryKey: key(subjectId) }),
++    onSettled: () => void invalidateDomains(qc, ['materials']),
+   });
+ }
+diff --git a/apps/web/src/lib/queries.ts b/apps/web/src/lib/queries.ts
+index 7cdda57..d57acf9 100644
+--- a/apps/web/src/lib/queries.ts
++++ b/apps/web/src/lib/queries.ts
+@@ -25,6 +25,7 @@ import {
+   topicSchema,
+   weekStatsSchema,
+   type AdminUserPatch,
++  type Domain,
+   type GoalInput,
+   type ScrapeResult,
+   type StudyAnswersInput,
+@@ -36,10 +37,56 @@ import {
+   type TopicInput,
+   type TopicPatch,
+ } from '@edumind/contracts';
+-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+-import { useEffect, useRef } from 'react';
++import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
++import { useCallback, useEffect, useRef } from 'react';
+ import { api, qs } from './api';
+ 
++/* ---------- O que cada escrita afeta: invalidação por domínio ---------- */
++/**
++ * Para cada consulta (1º elemento da queryKey), os domínios que o servidor LÊ para respondê-la (confira no SQL da
++ * rota GET). É o único lugar que responde "o que esta mudança afeta?": uma consulta nova declara aqui o que lê, e
++ * uma escrita (mutação local, evento do chat, sync) só diz QUAIS domínios mudou, com `invalidateDomains`.
++ * Consultas de infraestrutura (config, sync, lex, admin, sessões) ficam fora: ninguém as altera por domínio.
++ */
++export const QUERY_READS = {
++  subjects: ['subjects', 'topics'], // contagem de tópicos por disciplina
++  subject: ['subjects', 'topics'],
++  topics: ['topics'],
++  goals: ['goals', 'subjects'], // join: nome e cor da disciplina
++  stats: ['goals', 'studySessions', 'subjects', 'topics', 'profile'], // meta semanal vem de users
++  lessons: ['lessons', 'subjects'],
++  assignments: ['assignments', 'subjects'],
++  grades: ['assignments', 'subjects'], // média-alvo + notas e pesos
++  changes: ['changes', 'subjects'],
++  threads: ['chat', 'subjects'],
++  thread: ['chat', 'subjects'],
++  materials: ['materials'],
++  'study-profile': ['studyProfile'],
++  // plan/snapshot.ts + repo.ts: sem diagnóstico, o plano usa a meta semanal (users.weekly_goal_minutes)
++  'study-plan': ['subjects', 'topics', 'assignments', 'lessons', 'studySessions', 'materials', 'profile', 'studyProfile'],
++  me: ['profile'],
++} as const satisfies Record<string, readonly Domain[]>;
++export type DomainQueryRoot = keyof typeof QUERY_READS;
++
++/** Raízes de consulta que leem pelo menos um dos domínios. */
++export function queriesReading(domains: readonly Domain[]): DomainQueryRoot[] {
++  const changed = new Set<Domain>(domains);
++  return (Object.keys(QUERY_READS) as DomainQueryRoot[]).filter((root) => QUERY_READS[root].some((d: Domain) => changed.has(d)));
++}
++
++/** Recarrega (se estão na tela) ou marca como velhas as consultas que leem os domínios alterados. */
++export async function invalidateDomains(qc: QueryClient, domains: readonly Domain[]): Promise<void> {
++  await Promise.all(queriesReading(domains).map((root) => qc.invalidateQueries({ queryKey: [root] })));
++}
++
++export function useInvalidateDomains(): (domains: readonly Domain[]) => Promise<void> {
++  const qc = useQueryClient();
++  return useCallback((domains) => invalidateDomains(qc, domains), [qc]);
++}
++
++/** Apagar uma disciplina apaga em cascata (schema.sql: on delete cascade) tudo o que pertence a ela. */
++const SUBJECT_CASCADE: Domain[] = ['subjects', 'topics', 'goals', 'studySessions', 'assignments', 'lessons', 'changes', 'chat', 'materials'];
++
+ /* ---------- Config ---------- */
+ export const useConfig = () =>
+   useQuery({ queryKey: ['config'], queryFn: () => api.get('/config', appConfigSchema), staleTime: Infinity });
+@@ -52,14 +99,8 @@ export const useSubject = (id: number) =>
+   useQuery({ queryKey: ['subject', id], queryFn: () => api.get(`/subjects/${id}`, subjectSchema) });
+ 
+ export function useSubjectMutations() {
+-  const qc = useQueryClient();
+-  const refresh = () => {
+-    void qc.invalidateQueries({ queryKey: ['subjects'] });
+-    void qc.invalidateQueries({ queryKey: ['subject'] });
+-    void qc.invalidateQueries({ queryKey: ['stats'] });
+-    void qc.invalidateQueries({ queryKey: ['grades'] });
+-    void qc.invalidateQueries({ queryKey: ['study-plan'] });
+-  };
++  const changed = useInvalidateDomains();
++  const refresh = () => void changed(['subjects']);
+   return {
+     create: useMutation({
+       mutationFn: (input: SubjectInput) => api.post('/subjects', input, subjectSchema),
+@@ -71,13 +112,7 @@ export function useSubjectMutations() {
+     }),
+     remove: useMutation({
+       mutationFn: (id: number) => api.del(`/subjects/${id}`),
+-      onSuccess: () => {
+-        refresh();
+-        void qc.invalidateQueries({ queryKey: ['goals'] });
+-        void qc.invalidateQueries({ queryKey: ['threads'] });
+-        void qc.invalidateQueries({ queryKey: ['lessons'] });
+-        void qc.invalidateQueries({ queryKey: ['assignments'] });
+-      },
++      onSuccess: () => void changed(SUBJECT_CASCADE),
+     }),
+   };
+ }
+@@ -89,15 +124,8 @@ export const useTopics = (subjectId: number) =>
+   });
+ 
+ export function useTopicMutations(subjectId: number) {
+-  const qc = useQueryClient();
+-  const refresh = () =>
+-    Promise.all([
+-      qc.invalidateQueries({ queryKey: ['topics', subjectId] }),
+-      qc.invalidateQueries({ queryKey: ['subjects'] }),
+-      qc.invalidateQueries({ queryKey: ['subject', subjectId] }),
+-      qc.invalidateQueries({ queryKey: ['stats'] }),
+-      qc.invalidateQueries({ queryKey: ['study-plan'] }),
+-    ]);
++  const changed = useInvalidateDomains();
++  const refresh = () => changed(['topics']);
+   return {
+     create: useMutation({
+       mutationFn: (input: TopicInput) => api.post(`/subjects/${subjectId}/topics`, input, topicSchema),
+@@ -119,8 +147,8 @@ export const useGoals = (date: string) =>
+   });
+ 
+ export function useGoalMutations() {
+-  const qc = useQueryClient();
+-  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ['goals'] }), qc.invalidateQueries({ queryKey: ['stats'] })]);
++  const changed = useInvalidateDomains();
++  const refresh = () => changed(['goals']);
+   return {
+     create: useMutation({ mutationFn: (i: GoalInput) => api.post('/goals', i, goalSchema), onSuccess: refresh }),
+     update: useMutation({
+@@ -139,13 +167,10 @@ export const useWeekStats = (weekStart: string, today: string) =>
+   });
+ 
+ export function useLogStudySession() {
+-  const qc = useQueryClient();
++  const changed = useInvalidateDomains();
+   return useMutation({
+     mutationFn: (i: StudySessionInput) => api.post('/study-sessions', i, studySessionSchema),
+-    onSuccess: () => {
+-      void qc.invalidateQueries({ queryKey: ['stats'] });
+-      void qc.invalidateQueries({ queryKey: ['study-plan'] });
+-    },
++    onSuccess: () => void changed(['studySessions']),
+   });
+ }
+ 
+@@ -208,8 +233,10 @@ export function useImportLex() {
+ }
+ 
+ /** Depois que um sync termina, recarrega o que ele pode ter alterado. */
+-export function refreshAfterSync(qc: ReturnType<typeof useQueryClient>) {
+-  for (const key of ['subjects', 'subject', 'lessons', 'assignments', 'stats', 'changes', 'grades', 'lex', 'study-plan']) void qc.invalidateQueries({ queryKey: [key] });
++export function refreshAfterSync(qc: QueryClient) {
++  // sync/import.ts cria e renomeia disciplinas, grava aulas, trabalhos e novidades
++  void invalidateDomains(qc, ['subjects', 'lessons', 'assignments', 'changes']);
++  void qc.invalidateQueries({ queryKey: ['lex'] });
+ }
+ 
+ /**
+@@ -242,12 +269,13 @@ export const useStudyProfile = () =>
+ 
+ export function useSaveStudyProfile() {
+   const qc = useQueryClient();
++  const changed = useInvalidateDomains();
+   return useMutation({
+     mutationFn: (answers: StudyAnswersInput) => api.put('/study-profile', answers, studyProfileResponseSchema),
+     onSuccess: (data) => {
+       qc.setQueryData(['study-profile'], data);
+-      // a meta semanal passa a ser o tempo informado no diagnóstico
+-      for (const key of ['study-plan', 'stats', 'me']) void qc.invalidateQueries({ queryKey: [key] });
++      // a meta semanal passa a ser o tempo informado no diagnóstico (plan/repo.ts: grava em users)
++      void changed(['studyProfile', 'profile']);
+     },
+   });
+ }
+@@ -260,13 +288,10 @@ export const useStudyPlan = (today: string) =>
+   });
+ 
+ export function useApplyPlanDay() {
+-  const qc = useQueryClient();
++  const changed = useInvalidateDomains();
+   return useMutation({
+     mutationFn: (input: { today: string; date: string }) => api.post('/study-plan/apply', input, applyPlanDayResultSchema),
+-    onSuccess: () => {
+-      void qc.invalidateQueries({ queryKey: ['goals'] });
+-      void qc.invalidateQueries({ queryKey: ['stats'] });
+-    },
++    onSuccess: () => void changed(['goals']),
+   });
+ }
+ 
+@@ -275,14 +300,10 @@ export const useGrades = (subjectId: number) =>
+   useQuery({ queryKey: ['grades', subjectId], queryFn: () => api.get(`/subjects/${subjectId}/grades`, gradeProjectionSchema) });
+ 
+ export function useSetAssignmentWeight() {
+-  const qc = useQueryClient();
++  const changed = useInvalidateDomains();
+   return useMutation({
+     mutationFn: ({ id, weight }: { id: number; weight: number }) => api.patch(`/assignments/${id}`, { weight }, assignmentSchema),
+-    onSuccess: () => {
+-      void qc.invalidateQueries({ queryKey: ['grades'] });
+-      void qc.invalidateQueries({ queryKey: ['assignments'] });
+-      void qc.invalidateQueries({ queryKey: ['study-plan'] });
+-    },
++    onSuccess: () => void changed(['assignments']),
+   });
+ }
+ 
+@@ -290,10 +311,10 @@ export function useSetAssignmentWeight() {
+ export const useChanges = () => useQuery({ queryKey: ['changes'], queryFn: () => api.get('/changes', changesSchema) });
+ 
+ export function useMarkChangesSeen() {
+-  const qc = useQueryClient();
++  const changed = useInvalidateDomains();
+   return useMutation({
+     mutationFn: () => api.post('/changes/seen'),
+-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['changes'] }),
++    onSuccess: () => void changed(['changes']),
+   });
+ }
+ 
+@@ -310,14 +331,18 @@ export const useThread = (id: number | null) =>
+ 
+ export function useThreadMutations() {
+   const qc = useQueryClient();
++  const changed = useInvalidateDomains();
+   return {
+     create: useMutation({
+       mutationFn: (i: ThreadInput) => api.post('/chats', i, threadSchema),
+-      onSuccess: () => void qc.invalidateQueries({ queryKey: ['threads'] }),
++      onSuccess: () => void changed(['chat']),
+     }),
+     remove: useMutation({
+       mutationFn: (id: number) => api.del(`/chats/${id}`),
+-      onSuccess: () => void qc.invalidateQueries({ queryKey: ['threads'] }),
++      onSuccess: (_, id) => {
++        qc.removeQueries({ queryKey: ['thread', id] }); // não há o que recarregar: a conversa sumiu
++        void changed(['chat']);
++      },
+     }),
+   };
+ }
+@@ -346,12 +371,13 @@ export function useRevokeMySession() {
+ 
+ export function useUpdateProfile() {
+   const qc = useQueryClient();
++  const changed = useInvalidateDomains();
+   return useMutation({
+     mutationFn: (patch: { name?: string; level?: 'medio' | 'superior' | 'concurso'; weeklyGoalMinutes?: number }) =>
+       api.patch('/me', patch, authResponseSchema),
+     onSuccess: (data) => {
+       qc.setQueryData(['me'], data.user);
+-      void qc.invalidateQueries({ queryKey: ['stats'] });
++      void changed(['profile']);
+     },
+   });
+ }
+diff --git a/apps/web/src/lib/sse.test.ts b/apps/web/src/lib/sse.test.ts
+index 1192f23..d9b4a62 100644
+--- a/apps/web/src/lib/sse.test.ts
++++ b/apps/web/src/lib/sse.test.ts
+@@ -1,5 +1,5 @@
+ import { vi } from 'vitest';
+-import { streamChat, parseSse } from './sse';
++import { streamChat, parseSse, toChatEvent } from './sse';
+ import { todayLocal } from './dates';
+ 
+ describe('parseSse', () => {
+@@ -52,3 +52,54 @@ describe('streamChat', () => {
+     expect(done).toBe('Oi');
+   });
+ });
++
++describe('toChatEvent (eventos pelo contrato chatEventSchema)', () => {
++  const msg = { id: 1, threadId: 7, role: 'assistant', content: 'Oi', createdAt: '2026-10-23T15:00:00.000Z' };
++
++  it('os quatro eventos de hoje continuam valendo, com os mesmos dados', () => {
++    expect(toChatEvent({ event: 'user', data: JSON.stringify({ ...msg, role: 'user' }) })).toEqual({ event: 'user', data: { ...msg, role: 'user' } });
++    expect(toChatEvent({ event: 'token', data: '{"t":"Oi"}' })).toEqual({ event: 'token', data: { t: 'Oi' } });
++    expect(toChatEvent({ event: 'done', data: JSON.stringify(msg) })).toEqual({ event: 'done', data: msg });
++    expect(toChatEvent({ event: 'error', data: '{"code":"x","message":"Falhou."}' })).toEqual({ event: 'error', data: { code: 'x', message: 'Falhou.' } });
++  });
++
++  it('"changed" traz a lista de domínios alterados', () => {
++    expect(toChatEvent({ event: 'changed', data: '{"domains":["goals"]}' })).toEqual({ event: 'changed', data: { domains: ['goals'] } });
++  });
++
++  it('ignora evento desconhecido, domínio fora da lista e JSON quebrado (front antigo em cache não quebra)', () => {
++    expect(toChatEvent({ event: 'action_proposed', data: '{"id":"p1"}' })).toBeNull();
++    expect(toChatEvent({ event: 'changed', data: '{"domains":["notas"]}' })).toBeNull();
++    expect(toChatEvent({ event: 'changed', data: '{"domains":[]}' })).toBeNull();
++    expect(toChatEvent({ event: 'token', data: '{"t":' })).toBeNull();
++  });
++
++  it('erro fora do formato ainda vira erro, com a mensagem padrão', () => {
++    expect(toChatEvent({ event: 'error', data: '{"oops":1}' })).toEqual({
++      event: 'error',
++      data: { code: 'ai_unavailable', message: 'O Professor Tutor não está disponível agora.' },
++    });
++  });
++
++  it('streamChat entrega "changed" a onChanged, na ordem em que chega', async () => {
++    const enc = new TextEncoder();
++    const body = new ReadableStream<Uint8Array>({
++      start(c) {
++        c.enqueue(enc.encode('event: token\ndata: {"t":"Criei a meta."}\n\n'));
++        c.enqueue(enc.encode('event: changed\ndata: {"domains":["goals"]}\n\nevent: novo\ndata: {}\n\n'));
++        c.enqueue(enc.encode(`event: done\ndata: ${JSON.stringify(msg)}\n\n`));
++        c.close();
++      },
++    });
++    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status: 200 })));
++    const seen: string[] = [];
++    await streamChat(7, 'Cria uma meta?', {
++      onToken: () => seen.push('token'),
++      onChanged: (d) => seen.push(`changed:${d.join(',')}`),
++      onDone: () => seen.push('done'),
++      onError: () => seen.push('error'),
++    });
++    expect(seen).toEqual(['token', 'changed:goals', 'done']);
++    vi.unstubAllGlobals();
++  });
++});
+diff --git a/apps/web/src/lib/sse.ts b/apps/web/src/lib/sse.ts
+index 35cf504..2262b7a 100644
+--- a/apps/web/src/lib/sse.ts
++++ b/apps/web/src/lib/sse.ts
+@@ -1,4 +1,4 @@
+-import { messageSchema, sseErrorSchema, sseTokenSchema, type Message } from '@edumind/contracts';
++import { chatEventSchema, type ChatEvent, type Domain, type Message } from '@edumind/contracts';
+ import { ApiError, errorFromResponse } from './api';
+ import { todayLocal } from './dates';
+ 
+@@ -31,6 +31,8 @@ export interface ChatStreamHandlers {
+   onToken: (text: string) => void;
+   onDone: (m: Message) => void;
+   onError: (e: { code: string; message: string }) => void;
++  /** O turno alterou dados do aluno (ex.: uma meta criada pela IA): quem chama recarrega o que lê esses domínios. */
++  onChanged?: (domains: Domain[]) => void;
+ }
+ 
+ /** Envia a pergunta e entrega a resposta do tutor em streaming (POST + leitura incremental do corpo). */
+@@ -76,24 +78,43 @@ export async function streamChat(
+   }
+ }
+ 
+-function dispatch(ev: SseEvent, h: ChatStreamHandlers) {
+-  let json: unknown;
++const FALLBACK_ERROR = { code: 'ai_unavailable', message: 'O Professor Tutor não está disponível agora.' };
++
++/**
++ * Lê um evento SSE pelo contrato (`chatEventSchema`). Devolve `null` para o que deve ser ignorado: JSON quebrado,
++ * evento desconhecido (servidor mais novo que o front em cache do PWA) ou dados fora do formato. Exceção: um
++ * `error` com dados inválidos ainda vira erro, com a mensagem padrão.
++ */
++export function toChatEvent(ev: SseEvent): ChatEvent | null {
++  let data: unknown;
+   try {
+-    json = JSON.parse(ev.data);
++    data = JSON.parse(ev.data);
+   } catch {
+-    return;
++    return null;
+   }
+-  if (ev.event === 'token') {
+-    const t = sseTokenSchema.safeParse(json);
+-    if (t.success) h.onToken(t.data.t);
+-  } else if (ev.event === 'user') {
+-    const m = messageSchema.safeParse(json);
+-    if (m.success) h.onUserMessage?.(m.data);
+-  } else if (ev.event === 'done') {
+-    const m = messageSchema.safeParse(json);
+-    if (m.success) h.onDone(m.data);
+-  } else if (ev.event === 'error') {
+-    const e = sseErrorSchema.safeParse(json);
+-    h.onError(e.success ? e.data : { code: 'ai_unavailable', message: 'O Professor Tutor não está disponível agora.' });
++  const parsed = chatEventSchema.safeParse({ event: ev.event, data });
++  if (parsed.success) return parsed.data;
++  return ev.event === 'error' ? { event: 'error', data: FALLBACK_ERROR } : null;
++}
++
++function dispatch(raw: SseEvent, h: ChatStreamHandlers) {
++  const ev = toChatEvent(raw);
++  if (!ev) return;
++  switch (ev.event) {
++    case 'user':
++      return h.onUserMessage?.(ev.data);
++    case 'token':
++      return h.onToken(ev.data.t);
++    case 'done':
++      return h.onDone(ev.data);
++    case 'error':
++      return h.onError(ev.data);
++    case 'changed':
++      return h.onChanged?.(ev.data.domains);
++    default: {
++      // Evento novo no contrato sem tratamento aqui: erro de compilação, não silêncio.
++      const unhandled: never = ev;
++      return unhandled;
++    }
+   }
+ }
+diff --git a/apps/web/src/pages/Tutor.test.tsx b/apps/web/src/pages/Tutor.test.tsx
+index 938a0d2..ee2861e 100644
+--- a/apps/web/src/pages/Tutor.test.tsx
++++ b/apps/web/src/pages/Tutor.test.tsx
+@@ -1,6 +1,7 @@
+ import { screen, waitFor, within } from '@testing-library/react';
+ import userEvent from '@testing-library/user-event';
+-import { fakeMessage, fakeSubject, fakeThread, jsonError, renderWithProviders, sseResponse, stubApi } from '../test/utils';
++import { useGoals, useLessons, useWeekStats } from '../lib/queries';
++import { fakeGoal, fakeLesson, fakeMessage, fakeSubject, fakeThread, fakeWeekStats, jsonError, renderWithProviders, sseResponse, stubApi } from '../test/utils';
+ import { TutorPage } from './Tutor';
+ 
+ const CONFIG = { appName: 'EduMind', aiMode: 'demo', googleEnabled: false, scraperSource: 'mock' };
+@@ -228,3 +229,133 @@ describe('TutorPage — conversa existente e histórico', () => {
+     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/tutor$/));
+   });
+ });
++
++describe('TutorPage — o turno alterou dados do aluno (evento "changed")', () => {
++  /** O que o Início mostra (metas do dia, progresso da semana, aulas), montado junto com o Tutor. */
++  function InicioProbe() {
++    useGoals('2026-11-06');
++    useWeekStats('2026-11-02', '2026-11-06');
++    useLessons('2026-11-06', '2026-11-12');
++    return null;
++  }
++
++  it('changed ["goals"] recarrega as metas e o progresso da semana do Início, e não as aulas', async () => {
++    const api = stubApi(
++      base({
++        'GET /api/goals': { items: [fakeGoal()] },
++        'GET /api/stats/week': fakeWeekStats(),
++        'GET /api/lessons': { items: [fakeLesson()] },
++        'GET /api/chats/3/messages': { thread: fakeThread({ id: 3 }), items: [] },
++        'POST /api/chats/3/messages': () =>
++          sseResponse([
++            { event: 'token', data: { t: 'Criei a meta "Revisar joins" para hoje.' } },
++            { event: 'changed', data: { domains: ['goals'] } },
++            { event: 'done', data: fakeMessage({ id: 2, threadId: 3, role: 'assistant', content: 'Criei a meta "Revisar joins" para hoje.' }) },
++          ]),
++      }),
++    );
++    renderWithProviders(
++      <>
++        <TutorPage />
++        <InicioProbe />
++      </>,
++      { route: '/tutor/3', path: '/tutor/:threadId?' },
++    );
++    await waitFor(() => expect(api.called('GET /api/goals')).toHaveLength(1));
++    await waitFor(() => expect(api.called('GET /api/stats/week')).toHaveLength(1));
++
++    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'Cria uma meta de revisar joins hoje{Enter}');
++    await waitFor(() => expect(api.called('GET /api/goals')).toHaveLength(2));
++    await waitFor(() => expect(api.called('GET /api/stats/week')).toHaveLength(2));
++    expect(api.called('GET /api/lessons')).toHaveLength(1);
++  });
++});
++
++describe('TutorPage — streaming, interrupção e troca de conversa (rede de proteção para extrair o stream da página)', () => {
++  /** O `AbortSignal` que a página passou ao `fetch` do POST da pergunta. */
++  const postSignal = (api: ReturnType<typeof stubApi>, threadId: number) => {
++    const call = api.fn.mock.calls.find(([url, init]) => String(url) === `/api/chats/${threadId}/messages` && init?.method === 'POST');
++    return call?.[1]?.signal as AbortSignal | undefined;
++  };
++
++  it('"Parar" cancela a requisição do stream (o servidor grava a parte que já saiu)', async () => {
++    const api = stubApi(
++      base({
++        'GET /api/chats/3/messages': { thread: fakeThread({ id: 3 }), items: [] },
++        'POST /api/chats/3/messages': () => sseResponse([{ event: 'token', data: { t: 'Vou explicar…' } }], { hang: true }),
++      }),
++    );
++    open('/tutor/3');
++    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'Explique{Enter}');
++    await screen.findByText('Vou explicar…');
++    expect(postSignal(api, 3)?.aborted).toBe(false);
++    await userEvent.click(screen.getByRole('button', { name: 'Parar resposta' }));
++    expect(postSignal(api, 3)?.aborted).toBe(true);
++  });
++
++  it('trocar de conversa no meio da resposta cancela o stream e não leva a resposta para a outra conversa', async () => {
++    const api = stubApi(
++      base({
++        'GET /api/chats': { items: [fakeThread({ id: 3, title: 'Normalização' }), fakeThread({ id: 4, title: 'Dúvida geral' })] },
++        'GET /api/chats/3/messages': { thread: fakeThread({ id: 3 }), items: [] },
++        'GET /api/chats/4/messages': { thread: fakeThread({ id: 4 }), items: [] },
++        'POST /api/chats/3/messages': () => sseResponse([{ event: 'token', data: { t: 'Vou explicar…' } }], { hang: true }),
++      }),
++    );
++    open('/tutor/3');
++    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'Explique{Enter}');
++    await screen.findByText('Vou explicar…');
++    const aside = within(screen.getByRole('complementary', { name: 'Histórico de conversas' }));
++    await userEvent.click(aside.getByRole('button', { name: /^Dúvida geral/ }));
++    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/tutor/4'));
++    expect(postSignal(api, 3)?.aborted).toBe(true);
++    expect(screen.queryByText('Vou explicar…')).not.toBeInTheDocument();
++    expect(screen.getByRole('button', { name: 'Enviar pergunta' })).toBeInTheDocument();
++  });
++
++  it('conversa nova: a resposta aparece em pedaços mesmo depois de navegar para /tutor/:id', async () => {
++    stubApi(
++      base({
++        'POST /api/chats': fakeThread({ id: 8, title: null }),
++        'GET /api/chats/8/messages': { thread: fakeThread({ id: 8 }), items: [] },
++        'POST /api/chats/8/messages': () => sseResponse([{ event: 'token', data: { t: 'Primeiro pedaço…' } }], { hang: true }),
++      }),
++    );
++    open('/tutor');
++    await userEvent.type(await screen.findByLabelText('Sua dúvida'), 'Oi{Enter}');
++    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/tutor/8'));
++    expect(await screen.findByText('Primeiro pedaço…')).toBeInTheDocument();
++    expect(screen.getByRole('button', { name: 'Parar resposta' })).toBeInTheDocument();
++  });
++
++  it('ao terminar, a conversa é recarregada do servidor e a resposta gravada continua na tela', async () => {
++    let sent = false;
++    const api = stubApi(
++      base({
++        'GET /api/chats/3/messages': () => ({
++          thread: fakeThread({ id: 3 }),
++          items: sent
++            ? [fakeMessage({ id: 20, threadId: 3, role: 'user', content: 'Explique' }), fakeMessage({ id: 21, threadId: 3, role: 'assistant', content: 'Resposta gravada.' })]
++            : [],
++        }),
++        'POST /api/chats/3/messages': () => {
++          sent = true;
++          return sseResponse([
++            { event: 'user', data: fakeMessage({ id: 20, threadId: 3, role: 'user', content: 'Explique' }) },
++            { event: 'token', data: { t: 'Resposta gravada.' } },
++            { event: 'done', data: fakeMessage({ id: 21, threadId: 3, role: 'assistant', content: 'Resposta gravada.' }) },
++          ]);
++        },
++      }),
++    );
++    open('/tutor/3');
++    await screen.findByText('Olá! Sou o seu Professor Tutor');
++    await userEvent.type(screen.getByLabelText('Sua dúvida'), 'Explique{Enter}');
++    await waitFor(() => expect(api.called('GET /api/chats/3/messages')).toHaveLength(2));
++    await screen.findByRole('button', { name: 'Enviar pergunta' }); // stream terminou
++    const chat = within(screen.getByRole('region', { name: 'Conversa com o Professor Tutor' }));
++    expect(chat.getAllByText('Resposta gravada.')).toHaveLength(1);
++    expect(chat.getAllByText('Explique')).toHaveLength(1);
++    expect(api.called('GET /api/chats').length).toBeGreaterThanOrEqual(2); // título novo no histórico
++  });
++});
+diff --git a/apps/web/src/pages/Tutor.tsx b/apps/web/src/pages/Tutor.tsx
+index b27337f..971e642 100644
+--- a/apps/web/src/pages/Tutor.tsx
++++ b/apps/web/src/pages/Tutor.tsx
+@@ -1,5 +1,4 @@
+ import type { Message, Thread } from '@edumind/contracts';
+-import { useQueryClient } from '@tanstack/react-query';
+ import { Bot, History, MessageSquarePlus, Send, Sparkles, Square, Trash2, TriangleAlert } from 'lucide-react';
+ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+@@ -12,7 +11,7 @@ import { Empty, ErrorState, SkeletonList } from '../components/ui/bits';
+ import { useToast } from '../components/ui/Toast';
+ import { relativeTime } from '../lib/dates';
+ import { HELP } from '../lib/help';
+-import { useConfig, useSubjects, useThread, useThreadMutations, useThreads } from '../lib/queries';
++import { useConfig, useInvalidateDomains, useSubjects, useThread, useThreadMutations, useThreads } from '../lib/queries';
+ import { streamChat } from '../lib/sse';
+ 
+ interface Streaming {
+@@ -81,7 +80,7 @@ export function TutorPage() {
+   const threadId = params.threadId ? Number(params.threadId) : null;
+   const [search] = useSearchParams();
+   const navigate = useNavigate();
+-  const qc = useQueryClient();
++  const changed = useInvalidateDomains();
+   const toast = useToast();
+   const confirm = useConfirm();
+   const config = useConfig();
+@@ -146,6 +145,8 @@ export function TutorPage() {
+           onUserMessage: (m) => setStreaming((s) => s && { ...s, userId: m.id }),
+           onToken: (t) => setStreaming((s) => s && { ...s, assistant: s.assistant + t }),
+           onDone: (m) => setStreaming((s) => s && { ...s, doneId: m.id }),
++          // o turno mexeu em dados do aluno (ex.: meta criada pela IA): Início, Progresso e Plano recarregam
++          onChanged: (domains) => void changed(domains),
+           onError: (e) => {
+             failed = true;
+             setStreaming((s) => s && { ...s, error: e.message });
+@@ -153,7 +154,7 @@ export function TutorPage() {
+         },
+         ctrl.signal,
+       );
+-      await Promise.all([qc.invalidateQueries({ queryKey: ['thread', tid] }), qc.invalidateQueries({ queryKey: ['threads'] })]);
++      await changed(['chat']);
+       if (!failed) setStreaming(null);
+     } catch (e) {
+       setStreaming((s) => s && { ...s, error: e instanceof Error ? e.message : 'Não foi possível enviar.' });
+@@ -163,8 +164,7 @@ export function TutorPage() {
+   function stop() {
+     abortRef.current?.abort();
+     // O servidor guarda a resposta parcial; recarrega a conversa.
+-    if (threadId !== null) void qc.invalidateQueries({ queryKey: ['thread', threadId] });
+-    void qc.invalidateQueries({ queryKey: ['threads'] });
++    void changed(['chat']);
+     setTimeout(() => setStreaming(null), 300);
+   }
+ 
+diff --git a/packages/contracts/src/chat.ts b/packages/contracts/src/chat.ts
+index d990f0d..1891e99 100644
+--- a/packages/contracts/src/chat.ts
++++ b/packages/contracts/src/chat.ts
+@@ -1,5 +1,6 @@
+ import { z } from 'zod';
+ import { dateOnly, isoDateTime, LIMITS } from './common';
++import { changedDomainsSchema } from './domains';
+ 
+ export const threadSchema = z.object({
+   id: z.number().int(),
+@@ -42,12 +43,25 @@ export const threadWithMessagesSchema = z.object({
+ });
+ export type ThreadWithMessages = z.infer<typeof threadWithMessagesSchema>;
+ 
+-/**
+- * Contrato SSE de `POST /api/chats/:id/messages` (corpo `{content, today?}`):
+- *   event: user   data: Message            (mensagem do aluno já gravada)
+- *   event: token  data: {"t":"texto"}      (pedaços da resposta)
+- *   event: done   data: Message            (resposta completa gravada)
+- *   event: error  data: {"code","message"} (falha da IA; mensagem amigável)
+- */
+ export const sseTokenSchema = z.object({ t: z.string() });
+ export const sseErrorSchema = z.object({ code: z.string(), message: z.string() });
++
++/**
++ * Contrato SSE de `POST /api/chats/:id/messages` (corpo `{content, today?}`). Cada evento vira, no fio,
++ * `event: <event>\ndata: <JSON de data>\n\n`. A união é a fonte da verdade dos dois lados (API e web).
++ *   user     Message            mensagem do aluno já gravada
++ *   token    {t}                pedaço da resposta
++ *   done     Message            resposta completa gravada
++ *   error    {code, message}    falha da IA; mensagem amigável
++ *   changed  {domains}          o turno alterou dados do aluno; o front recarrega o que lê esses domínios
++ * Regra de compatibilidade: quem recebe IGNORA evento que não conhece (o PWA pode estar com um front antigo em cache).
++ */
++export const chatEventSchema = z.discriminatedUnion('event', [
++  z.object({ event: z.literal('user'), data: messageSchema }),
++  z.object({ event: z.literal('token'), data: sseTokenSchema }),
++  z.object({ event: z.literal('done'), data: messageSchema }),
++  z.object({ event: z.literal('error'), data: sseErrorSchema }),
++  z.object({ event: z.literal('changed'), data: changedDomainsSchema }),
++]);
++export type ChatEvent = z.infer<typeof chatEventSchema>;
++export type ChatEventName = ChatEvent['event'];
+diff --git a/packages/contracts/src/domains.ts b/packages/contracts/src/domains.ts
+new file mode 100644
+index 0000000..c1dfb99
+--- /dev/null
++++ b/packages/contracts/src/domains.ts
+@@ -0,0 +1,34 @@
++import { z } from 'zod';
++
++/**
++ * Domínios: as partes dos dados do aluno que uma escrita pode alterar. Quem escreve (rota, ação da IA, sync) diz
++ * QUAIS domínios mudaram; quem mostra (o front) sabe quais consultas leem cada domínio e recarrega só essas.
++ * O servidor nunca conhece chaves de cache do front, e o front nunca adivinha o que uma escrita mexeu.
++ *
++ *  subjects      disciplinas (nome, cor, média-alvo)          topics        tópicos do plano de ensino
++ *  goals         metas do dia                                  studySessions tempo estudado (cronômetro)
++ *  assignments   trabalhos (status, nota, peso)                lessons       aulas
++ *  changes       novidades do sync                             profile       conta do aluno (meta semanal, nível)
++ *  studyProfile  diagnóstico de estudo                         chat          conversas e mensagens do Tutor
++ *  materials     materiais enviados para o Tutor
++ */
++export const DOMAINS = [
++  'subjects',
++  'topics',
++  'goals',
++  'studySessions',
++  'assignments',
++  'lessons',
++  'changes',
++  'profile',
++  'studyProfile',
++  'chat',
++  'materials',
++] as const;
++
++export const domainSchema = z.enum(DOMAINS);
++export type Domain = z.infer<typeof domainSchema>;
++
++/** "Estes domínios mudaram": vai no SSE do chat e, depois, na resposta das ações de estudo. */
++export const changedDomainsSchema = z.object({ domains: z.array(domainSchema).min(1) });
++export type ChangedDomains = z.infer<typeof changedDomainsSchema>;
+diff --git a/packages/contracts/src/index.ts b/packages/contracts/src/index.ts
+index 4cb35e1..bbb31db 100644
+--- a/packages/contracts/src/index.ts
++++ b/packages/contracts/src/index.ts
+@@ -3,6 +3,7 @@ export * from './auth';
+ export * from './access';
+ export * from './subjects';
+ export * from './study';
++export * from './domains';
+ export * from './chat';
+ export * from './lessons';
+ export * from './grades';

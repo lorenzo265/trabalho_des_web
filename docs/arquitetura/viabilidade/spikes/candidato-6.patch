@@ -1,0 +1,443 @@
+diff --git a/apps/api/src/lib/dates.ts b/apps/api/src/lib/dates.ts
+index 0ec4c53..c02621c 100644
+--- a/apps/api/src/lib/dates.ts
++++ b/apps/api/src/lib/dates.ts
+@@ -49,14 +49,5 @@ export const weekdayName = (date: string): string => WEEKDAYS_PT[parse(date).get
+ /** Dia da semana de `date` (0 = domingo … 6 = sábado). */
+ export const weekdayOf = (date: string): number => parse(date).getUTCDay();
+ 
+-/** Prazo relativo em português: "hoje", "amanhã", "em 3 dias", "venceu ontem", "venceu há 2 dias". */
+-export function dueLabel(dueDate: string, today: string): string {
+-  const n = diffDays(today, dueDate);
+-  if (n === 0) return 'hoje';
+-  if (n === 1) return 'amanhã';
+-  if (n > 1) return `em ${n} dias`;
+-  return n === -1 ? 'venceu ontem' : `venceu há ${-n} dias`;
+-}
+-
+ /** "2026-10-23" → "23/10". */
+ export const dayMonth = (date: string): string => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+diff --git a/apps/api/src/modules/chat/study-context.ts b/apps/api/src/modules/chat/study-context.ts
+index aebe12a..b87184a 100644
+--- a/apps/api/src/modules/chat/study-context.ts
++++ b/apps/api/src/modules/chat/study-context.ts
+@@ -1,5 +1,6 @@
++import { describeDeadline, openDeadlines } from '@edumind/contracts';
+ import { all, one, type Db } from '../../db/db';
+-import { dueLabel, weekdayName } from '../../lib/dates';
++import { weekdayName } from '../../lib/dates';
+ 
+ /**
+  * Contexto de estudo que o Professor Tutor recebe junto do prompt: tópicos pendentes, próximas aulas
+@@ -102,18 +103,23 @@ export function loadStudyData(db: Db, userId: number, subjectId: number | null,
+      order by x.date, x.start_time, x.id limit ?`,
+     ...params(userId, today), MAX_LESSONS,
+   );
+-  const pending = all<{ subject_name: string; title: string; due_date: string; status: 'pendente'; grade: number | null }>(
+-    db,
+-    `select s.name as subject_name, x.title, x.due_date, x.status, x.grade
+-     from assignments x join subjects s on s.id = x.subject_id
+-     where x.user_id = ? and x.status = 'pendente' ${subjectFilter}
+-     order by x.due_date, x.id limit ?`,
+-    ...params(userId), MAX_PENDING_ASSIGNMENTS,
+-  );
++  // Quais prazos importam hoje é regra de `packages/contracts` (a mesma dos lembretes, do painel e do plano):
++  // trabalho "Em atraso" do LEX que venceu há meses não pode tomar o lugar do que vence amanhã.
++  const pending = openDeadlines(
++    all<{ subject_name: string; title: string; dueDate: string; status: 'pendente'; grade: number | null }>(
++      db,
++      `select s.name as subject_name, x.title, x.due_date as dueDate, x.status, x.grade
++       from assignments x join subjects s on s.id = x.subject_id
++       where x.user_id = ? and x.status = 'pendente' ${subjectFilter}
++       order by x.due_date, x.id`,
++      ...params(userId),
++    ),
++    today,
++  ).slice(0, MAX_PENDING_ASSIGNMENTS);
+   const graded = scoped
+-    ? all<{ subject_name: string; title: string; due_date: string; status: 'corrigido'; grade: number | null }>(
++    ? all<{ subject_name: string; title: string; dueDate: string; status: 'corrigido'; grade: number | null }>(
+         db,
+-        `select s.name as subject_name, x.title, x.due_date, x.status, x.grade
++        `select s.name as subject_name, x.title, x.due_date as dueDate, x.status, x.grade
+          from assignments x join subjects s on s.id = x.subject_id
+          where x.user_id = ? and x.status = 'corrigido' and x.grade is not null ${subjectFilter}
+          order by x.due_date desc, x.id desc limit ?`,
+@@ -143,7 +149,7 @@ export function loadStudyData(db: Db, userId: number, subjectId: number | null,
+     subject: sub && counts ? { name: sub.name, topicTotal: counts.total, topicDone: counts.done } : null,
+     topics: topics.map((r) => ({ ...withName(r), title: r.title, status: r.status, dueDate: r.due_date })),
+     lessons: lessons.map((r) => ({ ...withName(r), date: r.date, start: r.start_time, end: r.end_time, topic: r.topic, room: r.room })),
+-    assignments: [...pending, ...graded].map((r) => ({ ...withName(r), title: r.title, dueDate: r.due_date, status: r.status, grade: r.grade })),
++    assignments: [...pending, ...graded].map((r) => ({ ...withName(r), title: r.title, dueDate: r.dueDate, status: r.status, grade: r.grade })),
+     openTopicsBySubject: bySubject,
+   };
+ }
+@@ -183,7 +189,7 @@ export function renderStudyContext(d: StudyData): string | null {
+     for (const a of d.assignments) {
+       lines.push(
+         a.status === 'pendente'
+-          ? `- ${tag(a.subject)}${clean(a.title)} — prazo ${a.dueDate} (${dueLabel(a.dueDate, d.today)}), pendente`
++          ? `- ${tag(a.subject)}${clean(a.title)} — prazo ${a.dueDate} (${describeDeadline(a.dueDate, d.today).label}), pendente`
+           : `- ${tag(a.subject)}${clean(a.title)} — ${a.status}${a.grade !== null ? `, nota ${fmtGrade(a.grade)}` : ''}`,
+       );
+     }
+diff --git a/apps/api/src/modules/plan/engine.ts b/apps/api/src/modules/plan/engine.ts
+index f40f210..a1de7c5 100644
+--- a/apps/api/src/modules/plan/engine.ts
++++ b/apps/api/src/modules/plan/engine.ts
+@@ -1,4 +1,5 @@
+ import {
++  describeDeadline,
+   PLAN_HORIZON_DAYS,
+   type PlanDay,
+   type PlanItem,
+@@ -9,7 +10,7 @@ import {
+   type SubjectPriority,
+   type TechniqueId,
+ } from '@edumind/contracts';
+-import { addDays, dayMonth, diffDays, dueLabel, weekdayOf } from '../../lib/dates';
++import { addDays, dayMonth, diffDays, weekdayOf } from '../../lib/dates';
+ import type { SituationAssignment, SituationSubject, SituationTopic, StudentSituation } from './snapshot';
+ 
+ /**
+@@ -32,7 +33,6 @@ const REVIEW_OFFSETS = [1, 3, 7, 14, 30];
+ const DEADLINE_WINDOW = 14;
+ const STAGE_WINDOW = 10;
+ const ASSIGNMENT_LOOKAHEAD = 30;
+-const OVERDUE_LOOKBACK = 7;
+ const KIND_ORDER: Record<PlanItemKind, number> = { revisao: 0, trabalho: 1, estudo: 2, pratica: 3 };
+ 
+ const clip = (s: string, max = MAX_TITLE): string => {
+@@ -77,7 +77,7 @@ export function subjectPriorities(s: StudentSituation, profile: StudyProfile): S
+     }
+     if (pending[0]) {
+       const a = pending[0];
+-      reasons.push(`Trabalho ${quote(a.title)} vence ${dueLabel(a.dueDate, s.today)}${a.share > 0 ? ` (${fmtShare(a.share)} da média)` : ''}`);
++      reasons.push(`Trabalho ${quote(a.title)} vence ${describeDeadline(a.dueDate, s.today).label}${a.share > 0 ? ` (${fmtShare(a.share)} da média)` : ''}`);
+     }
+ 
+     const open = sub.topics.filter((t) => t.status !== 'concluido').length;
+@@ -154,11 +154,10 @@ export function buildPlan(
+   for (const a of s.assignments) {
+     const sub = subjectById.get(a.subjectId);
+     if (!sub || a.status !== 'pendente') continue;
+-    if (a.dueDate < s.today) {
+-      if (diffDays(a.dueDate, s.today) <= OVERDUE_LOOKBACK) addOverdue(b, sub, a, block);
+-    } else if (diffDays(s.today, a.dueDate) <= ASSIGNMENT_LOOKAHEAD) {
+-      addAssignmentStages(b, sub, a, profile, capacity);
+-    }
++    // Mesma janela dos lembretes e do Tutor (packages/contracts): atrasado só até 7 dias.
++    const due = describeDeadline(a.dueDate, s.today);
++    if (due.urgency === 'overdue') addOverdue(b, sub, a, block);
++    else if (due.daysLeft >= 0 && due.daysLeft <= ASSIGNMENT_LOOKAHEAD) addAssignmentStages(b, sub, a, profile, capacity);
+   }
+   for (const sub of s.subjects) {
+     for (const t of sub.topics) {
+@@ -261,7 +260,7 @@ function addAssignmentStages(b: Builder, sub: SituationSubject, a: SituationAssi
+       ? spreadStages(b, workDays, blocks.map((x) => x * profile.blockMinutes), capacity, profile.blockMinutes)
+       : STAGES.map((_, k) => workDays[Math.floor((k * n) / STAGES.length)]!);
+   const reason =
+-    `Prazo ${dayMonth(a.dueDate)} (${dueLabel(a.dueDate, b.today)}); prazo interno ${dayMonth(internal)}` +
++    `Prazo ${dayMonth(a.dueDate)} (${describeDeadline(a.dueDate, b.today).label}); prazo interno ${dayMonth(internal)}` +
+     (a.share > 0 ? `; vale ${fmtShare(a.share)} da média.` : '.');
+ 
+   // Etapas no mesmo dia viram uma tarefa só.
+@@ -329,7 +328,7 @@ function addOverdue(b: Builder, sub: SituationSubject, a: SituationAssignment, b
+     minutes: 2 * block,
+     title: `Resolver o trabalho atrasado — ${a.title}`,
+     detail: 'Pergunte ao professor se ainda aceita a entrega. Se aceitar, faça hoje a versão mais completa que conseguir e entregue. Se já entregou, marque como entregue no app.',
+-    reason: `O prazo ${dueLabel(a.dueDate, b.today)} (${dayMonth(a.dueDate)}) e o trabalho ainda consta como pendente.`,
++    reason: `O prazo ${describeDeadline(a.dueDate, b.today).label} (${dayMonth(a.dueDate)}) e o trabalho ainda consta como pendente.`,
+     assignmentId: a.id,
+     topicId: null,
+     tutorPrompt: null,
+@@ -356,10 +355,10 @@ function addTopicDeadline(b: Builder, sub: SituationSubject, t: SituationTopic,
+     minutes: block,
+     title: `Preparar o tópico: ${t.title}`,
+     detail: 'Estude o tópico e termine testando-se: feche o material, responda sem consultar e confira o que errou.',
+-    reason: `O tópico tem prazo ${dueLabel(due, b.today)} (${dayMonth(due)}).`,
++    reason: `O tópico tem prazo ${describeDeadline(due, b.today).label} (${dayMonth(due)}).`,
+     assignmentId: null,
+     topicId: t.id,
+-    tutorPrompt: `Tenho ${quote(t.title)} de ${sub.name} ${dueLabel(due, b.today)}. Me faça perguntas, uma de cada vez, e só corrija depois que eu responder.`,
++    tutorPrompt: `Tenho ${quote(t.title)} de ${sub.name} ${describeDeadline(due, b.today).label}. Me faça perguntas, uma de cada vez, e só corrija depois que eu responder.`,
+   });
+ }
+ 
+diff --git a/apps/api/test/deadlines.test.ts b/apps/api/test/deadlines.test.ts
+new file mode 100644
+index 0000000..fa9eb8e
+--- /dev/null
++++ b/apps/api/test/deadlines.test.ts
+@@ -0,0 +1,87 @@
++import { describe, expect, it } from 'vitest';
++import { daysUntil, deadlineUrgency, describeDeadline, dueLabel, openDeadlines } from '@edumind/contracts';
++import { loadStudyData, renderStudyContext, summarizeStudy } from '../src/modules/chat/study-context';
++import { planFor } from '../src/modules/plan/repo';
++import { makeApp, signup } from './helpers';
++
++/** Regras puras de prazo (packages/contracts/src/deadlines.ts): as mesmas no front e na API. */
++describe('prazos (contrato puro)', () => {
++  it('daysUntil conta dias de calendário, inclusive na virada de mês e de ano', () => {
++    expect(daysUntil('2026-11-07', '2026-11-06')).toBe(1);
++    expect(daysUntil('2026-11-06', '2026-11-06')).toBe(0);
++    expect(daysUntil('2026-10-30', '2026-11-06')).toBe(-7);
++    expect(daysUntil('2026-03-02', '2026-02-27')).toBe(3);
++    expect(daysUntil('2027-01-01', '2026-12-31')).toBe(1);
++  });
++
++  it.each([
++    [-8, 'stale'], [-7, 'overdue'], [-1, 'overdue'], [0, 'today'], [1, 'tomorrow'], [2, 'soon'], [3, 'soon'], [4, 'later'], [30, 'later'],
++  ] as const)('%i dias → %s', (days, urgency) => expect(deadlineUrgency(days)).toBe(urgency));
++
++  it.each([
++    [0, 'hoje'], [1, 'amanhã'], [5, 'em 5 dias'], [-1, 'venceu ontem'], [-5, 'venceu há 5 dias'],
++  ] as const)('rótulo para %i → %s', (days, label) => expect(dueLabel(days)).toBe(label));
++
++  it('describeDeadline junta os três', () => {
++    expect(describeDeadline('2026-11-04', '2026-11-06')).toEqual({ daysLeft: -2, urgency: 'overdue', label: 'venceu há 2 dias' });
++  });
++
++  it('openDeadlines: pendentes, sem os vencidos há mais de 7 dias, do prazo mais próximo ao mais distante', () => {
++    const a = (id: number, dueDate: string, status = 'pendente') => ({ id, dueDate, status });
++    const list = openDeadlines(
++      [a(1, '2026-12-20'), a(2, '2026-09-01'), a(3, '2026-11-07'), a(4, '2026-10-30'), a(5, '2026-10-29'), a(6, '2026-11-06', 'entregue')],
++      '2026-11-06',
++    );
++    expect(list.map((x) => x.id)).toEqual([4, 3, 1]);
++  });
++});
++
++/**
++ * Tutor, plano e lembretes precisam concordar sobre quais prazos importam hoje.
++ * Caso real do LEX: trabalhos "Em atraso"/"Não enviado" chegam como `pendente` e ficam assim para sempre.
++ */
++describe('prazos: Tutor e plano enxergam o mesmo trabalho', () => {
++  const TODAY = '2026-11-06';
++
++  async function seed(extra: [string, string][] = []) {
++    const t = makeApp();
++    const { agent, user } = await signup(t.app);
++    const subject = (await agent.post('/api/subjects').send({ name: 'Banco de Dados', color: '#2563EB' })).body;
++    const insert = t.db.prepare(
++      `insert into assignments (user_id, subject_id, external_id, title, due_date, status, grade, updated_at)
++       values (?, ?, ?, ?, ?, 'pendente', null, 'x')`,
++    );
++    for (let i = 1; i <= 8; i++) insert.run(user.id, subject.id, `old-${i}`, `Lista antiga ${i}`, `2026-09-0${i}`);
++    insert.run(user.id, subject.id, 'next', 'Prova final', '2026-11-07');
++    for (const [title, due] of extra) insert.run(user.id, subject.id, title, title, due);
++    return { t, user, subject };
++  }
++
++  const planTitles = (t: ReturnType<typeof makeApp>, userId: number) => planFor(t.db, userId, TODAY).days.flatMap((d) => d.items).map((i) => i.title);
++
++  it('8 trabalhos perdidos há 2 meses não escondem o que vence amanhã', async () => {
++    const { t, user, subject } = await seed();
++
++    // O plano já via o trabalho de amanhã.
++    expect(planTitles(t, user.id).some((title) => title.includes('Prova final'))).toBe(true);
++
++    // O Tutor (visão geral e conversa da disciplina) passa a ver o mesmo trabalho.
++    for (const scope of [null, subject.id]) {
++      const d = loadStudyData(t.db, user.id, scope, TODAY);
++      expect(d.assignments.map((a) => a.title)).toEqual(['Prova final']);
++      expect(renderStudyContext(d)).toContain('Prova final — prazo 2026-11-07 (amanhã), pendente');
++      expect(summarizeStudy(d).nextDue).toEqual({ title: 'Prova final', dueDate: '2026-11-07' });
++    }
++  });
++
++  it('na borda dos 7 dias de atraso, plano e Tutor decidem igual', async () => {
++    const { t, user } = await seed([['Atrasado 7', '2026-10-30'], ['Atrasado 8', '2026-10-29']]);
++    const plan = planTitles(t, user.id);
++    const tutor = loadStudyData(t.db, user.id, null, TODAY).assignments.map((a) => a.title);
++
++    expect(plan).toContain('Resolver o trabalho atrasado — Atrasado 7');
++    expect(tutor).toContain('Atrasado 7');
++    expect(plan.some((x) => x.includes('Atrasado 8'))).toBe(false);
++    expect(tutor).not.toContain('Atrasado 8');
++  });
++});
+diff --git a/apps/web/src/lib/reminders.ts b/apps/web/src/lib/reminders.ts
+index 1efcbed..5d0af7d 100644
+--- a/apps/web/src/lib/reminders.ts
++++ b/apps/web/src/lib/reminders.ts
+@@ -1,5 +1,4 @@
+-import type { Assignment } from '@edumind/contracts';
+-import { diffDays } from './dates';
++import { daysUntil, deadlineUrgency, dueLabel, type Assignment } from '@edumind/contracts';
+ import { storage } from './storage';
+ 
+ /**
+@@ -10,9 +9,6 @@ import { storage } from './storage';
+ 
+ export type ReminderLevel = 'overdue' | 'today' | 'tomorrow' | 'soon';
+ 
+-export const SOON_DAYS = 3;
+-export const OVERDUE_DAYS = 7;
+-
+ export interface Reminder {
+   /** Muda quando a urgência muda: é o que permite "dispensar" sem esconder o próximo nível. */
+   key: string;
+@@ -22,20 +18,15 @@ export interface Reminder {
+   label: string;
+ }
+ 
++/** Janelas de `packages/contracts` (as mesmas do plano e do Tutor): `stale` (venceu há mais de 7 dias) e `later` ficam de fora. */
+ export function levelFor(daysLeft: number): ReminderLevel | null {
+-  if (daysLeft < -OVERDUE_DAYS) return null;
+-  if (daysLeft < 0) return 'overdue';
+-  if (daysLeft === 0) return 'today';
+-  if (daysLeft === 1) return 'tomorrow';
+-  if (daysLeft <= SOON_DAYS) return 'soon';
+-  return null;
++  const u = deadlineUrgency(daysLeft);
++  return u === 'stale' || u === 'later' ? null : u;
+ }
+ 
++/** O rótulo do contrato com o verbo no futuro: "vence amanhã", "venceu ontem". */
+ export function reminderLabel(daysLeft: number): string {
+-  if (daysLeft === 0) return 'vence hoje';
+-  if (daysLeft === 1) return 'vence amanhã';
+-  if (daysLeft > 1) return `vence em ${daysLeft} dias`;
+-  return daysLeft === -1 ? 'venceu ontem' : `venceu há ${-daysLeft} dias`;
++  return daysLeft >= 0 ? `vence ${dueLabel(daysLeft)}` : dueLabel(daysLeft);
+ }
+ 
+ /** Mais urgente primeiro (vencidos, depois hoje…); empate por título para a ordem ser estável. */
+@@ -43,7 +34,7 @@ export function buildReminders(assignments: readonly Assignment[], today: string
+   const out: Reminder[] = [];
+   for (const a of assignments) {
+     if (a.status !== 'pendente') continue;
+-    const daysLeft = diffDays(today, a.dueDate);
++    const daysLeft = daysUntil(a.dueDate, today);
+     const level = levelFor(daysLeft);
+     if (!level) continue;
+     out.push({ key: `${a.id}:${level}`, assignment: a, daysLeft, level, label: reminderLabel(daysLeft) });
+diff --git a/apps/web/src/pages/Dashboard.test.tsx b/apps/web/src/pages/Dashboard.test.tsx
+index dfc72f0..4b5e909 100644
+--- a/apps/web/src/pages/Dashboard.test.tsx
++++ b/apps/web/src/pages/Dashboard.test.tsx
+@@ -123,6 +123,17 @@ describe('DashboardPage', () => {
+     expect(due.getByText('Projeto final')).toBeInTheDocument();
+   });
+ 
++  it('prazos próximos e lembretes concordam: trabalhos perdidos há meses não escondem o que vence logo', async () => {
++    const old = [1, 2, 3, 4].map((n) => fakeAssignment({ id: 10 + n, title: `Lista antiga ${n}`, dueDate: `2026-09-0${n}` }));
++    stubApi(routes({ 'GET /api/assignments': { items: [...old, fakeAssignment({ id: 1, title: 'Lista de SQL', dueDate: '2026-11-08' })] } }));
++    renderWithProviders(<DashboardPage />);
++    const reminders = within(await screen.findByRole('region', { name: /Lembretes/ }));
++    expect(reminders.getByText('Lista de SQL')).toBeInTheDocument();
++    const due = within(screen.getByRole('region', { name: 'Prazos próximos' }));
++    expect(due.getByText('Lista de SQL')).toBeInTheDocument();
++    expect(due.queryByText('Lista antiga 1')).not.toBeInTheDocument(); // venceu há 2 meses: fica na tela de Aulas, não aqui
++  });
++
+   it('avisa das novidades da faculdade quando há não vistas', async () => {
+     stubApi(routes({ 'GET /api/changes': { items: [], unseen: 3 } }));
+     renderWithProviders(<DashboardPage />);
+diff --git a/apps/web/src/pages/Dashboard.tsx b/apps/web/src/pages/Dashboard.tsx
+index df29b88..a7f9e0d 100644
+--- a/apps/web/src/pages/Dashboard.tsx
++++ b/apps/web/src/pages/Dashboard.tsx
+@@ -1,4 +1,4 @@
+-import type { Goal, Subject } from '@edumind/contracts';
++import { openDeadlines, type Goal, type Subject } from '@edumind/contracts';
+ import { subjectProgress } from '../lib/subject';
+ import { BookOpen, CalendarDays, ClipboardList, Plus, Trash2 } from 'lucide-react';
+ import { useState } from 'react';
+@@ -121,7 +121,8 @@ export function DashboardPage() {
+   const [goalOpen, setGoalOpen] = useState(false);
+ 
+   const nextLessons = (lessons.data ?? []).slice(0, 3);
+-  const dueSoon = (assignments.data ?? []).filter((a) => a.status === 'pendente').sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 3);
++  // Mesma regra do Tutor e do plano: atrasados há mais de 7 dias ficam só na tela de Aulas.
++  const dueSoon = openDeadlines(assignments.data ?? [], today).slice(0, 3);
+   const doneGoals = (goals.data ?? []).filter((g) => g.done).length;
+ 
+   return (
+diff --git a/packages/contracts/src/deadlines.ts b/packages/contracts/src/deadlines.ts
+new file mode 100644
+index 0000000..c1309d9
+--- /dev/null
++++ b/packages/contracts/src/deadlines.ts
+@@ -0,0 +1,71 @@
++/**
++ * Prazos dos trabalhos: regras puras usadas pelo front (lembretes, painel) e pela API (Tutor, plano de estudos).
++ *
++ * Sem relógio e sem fuso: `today` é sempre parâmetro. O front passa a data local do aluno; a API, a que o front
++ * mandou (ou a do fuso do app). A conta de dias usa UTC só como aritmética de calendário, então dá o mesmo
++ * resultado no navegador e no servidor, em qualquer fuso.
++ */
++
++/** Um trabalho atrasado há até 7 dias ainda pede ação (lembrete, tarefa no plano, Tutor); depois disso sai das listas de prazos. */
++export const DEADLINE_OVERDUE_DAYS = 7;
++/** "Em breve" = vence em até 3 dias. */
++export const DEADLINE_SOON_DAYS = 3;
++
++/**
++ * - `stale`: venceu há mais de 7 dias (não entra em lembretes, plano nem "prazos próximos");
++ * - `overdue`: venceu há 1 a 7 dias;
++ * - `today` / `tomorrow`;
++ * - `soon`: em 2 a 3 dias;
++ * - `later`: em 4 dias ou mais.
++ */
++export type DeadlineUrgency = 'stale' | 'overdue' | 'today' | 'tomorrow' | 'soon' | 'later';
++
++export interface Deadline {
++  /** Dias de calendário de `today` até o prazo (negativo = já venceu). */
++  daysLeft: number;
++  urgency: DeadlineUrgency;
++  /** "hoje", "amanhã", "em 3 dias", "venceu ontem", "venceu há 2 dias". */
++  label: string;
++}
++
++const dayNumber = (date: string): number => {
++  const [y, m, d] = date.split('-').map(Number);
++  return Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1) / 86_400_000;
++};
++
++/** Dias de `today` até `dueDate` (datas AAAA-MM-DD); negativo se o prazo já passou. */
++export function daysUntil(dueDate: string, today: string): number {
++  return Math.round(dayNumber(dueDate) - dayNumber(today));
++}
++
++export function deadlineUrgency(daysLeft: number): DeadlineUrgency {
++  if (daysLeft < -DEADLINE_OVERDUE_DAYS) return 'stale';
++  if (daysLeft < 0) return 'overdue';
++  if (daysLeft === 0) return 'today';
++  if (daysLeft === 1) return 'tomorrow';
++  if (daysLeft <= DEADLINE_SOON_DAYS) return 'soon';
++  return 'later';
++}
++
++/** Prazo relativo em português, sem verbo para o futuro ("amanhã") e com verbo para o passado ("venceu ontem"). */
++export function dueLabel(daysLeft: number): string {
++  if (daysLeft === 0) return 'hoje';
++  if (daysLeft === 1) return 'amanhã';
++  if (daysLeft > 1) return `em ${daysLeft} dias`;
++  return daysLeft === -1 ? 'venceu ontem' : `venceu há ${-daysLeft} dias`;
++}
++
++export function describeDeadline(dueDate: string, today: string): Deadline {
++  const daysLeft = daysUntil(dueDate, today);
++  return { daysLeft, urgency: deadlineUrgency(daysLeft), label: dueLabel(daysLeft) };
++}
++
++/**
++ * Trabalhos que ainda pedem ação hoje: pendentes, futuros ou atrasados há até 7 dias, do prazo mais próximo ao mais
++ * distante (empate: a ordem de entrada). É a lista que o Tutor, o plano e o painel ("Prazos próximos") enxergam.
++ */
++export function openDeadlines<T extends { status: string; dueDate: string }>(items: readonly T[], today: string): T[] {
++  return items
++    .filter((a) => a.status === 'pendente' && deadlineUrgency(daysUntil(a.dueDate, today)) !== 'stale')
++    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
++}
+diff --git a/packages/contracts/src/index.ts b/packages/contracts/src/index.ts
+index 4cb35e1..24b8a5e 100644
+--- a/packages/contracts/src/index.ts
++++ b/packages/contracts/src/index.ts
+@@ -12,3 +12,4 @@ export * from './lex';
+ export * from './admin';
+ export * from './materials';
+ export * from './plan';
++export * from './deadlines';
