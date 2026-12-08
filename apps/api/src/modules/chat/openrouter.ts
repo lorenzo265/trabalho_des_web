@@ -17,7 +17,10 @@ const FRIENDLY: Record<number, [string, string]> = {
 };
 const UNAVAILABLE = 'O Professor Tutor não conseguiu responder agora. Tente novamente em instantes.';
 
-/** Cliente da OpenRouter (API compatível com OpenAI) com streaming SSE. */
+/**
+ * Cliente da OpenRouter (API compatível com OpenAI) com streaming SSE. Só texto: sem ferramentas, então o Tutor por aqui
+ * nunca PROPÕE mudanças (só o Claude e a demonstração propõem); as regras mandam dizer ao aluno onde fazer a mudança.
+ */
 export class OpenRouterLlm implements LlmClient {
   readonly mode = 'openrouter' as const;
   constructor(private readonly o: OpenRouterOptions) {}

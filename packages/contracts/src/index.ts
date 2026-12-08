@@ -15,3 +15,4 @@ export * from './materials';
 export * from './plan';
 export * from './deadlines';
 export * from './actions';
+export * from './proposals';

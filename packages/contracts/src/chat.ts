@@ -53,13 +53,15 @@ export const sseErrorSchema = z.object({ code: z.string(), message: z.string() }
  *   token    {t}                pedaço da resposta
  *   done     Message            resposta completa gravada
  *   error    {code, message}    falha da IA; mensagem amigável
- *   changed  {domains}          o turno alterou dados do aluno; o front recarrega o que lê esses domínios
+ *   changed  {domains}          dados do aluno mudaram; o front recarrega o que lê esses domínios (o turno do Tutor não o emite: quem
+ *                               altera é a confirmação da proposta, que devolve `changed` na resposta do POST)
  *   proposal {id, kind, summary, expiresAt}  a IA propõe uma mudança; ela só vale se o aluno confirmar (POST comum)
  * Regra de compatibilidade: quem recebe IGNORA evento que não conhece (o PWA pode estar com um front antigo em cache).
  */
 /**
- * Só o formato: o servidor passa a emitir `proposal` quando as propostas da IA existirem. O texto de `summary` é o que
- * o cartão de confirmação mostra; os detalhes ficam gravados no servidor e a confirmação é `POST` pelo `id`.
+ * O servidor emite `proposal` depois de validar e gravar a proposta da IA (`proposals.ts`). `kind` é `study_actions` ou
+ * `plan_adjustment`. O texto de `summary` é o que a IA diz; o cartão mostra também as linhas `details` de
+ * `GET /api/chats/:id/proposals`, e a confirmação é `POST /api/proposals/:id/confirm` pelo `id`.
  */
 export const chatProposalSchema = z.object({
   id: z.number().int(),

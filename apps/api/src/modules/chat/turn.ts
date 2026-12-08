@@ -5,7 +5,9 @@ import type { MessageRow, ThreadRow } from '../../db/rows';
 import { toMessage } from '../../lib/mappers';
 import { searchMaterials, type MaterialHit } from '../materials/search';
 import { studyPlanContext } from '../plan/repo';
-import { LlmError, type LlmClient, type TutorRequest } from './llm';
+import { DomainError } from '../../lib/errors';
+import { LlmError, type LlmClient, type ProposalRequest, type TutorRequest } from './llm';
+import { createProposal, proposalRefs } from '../proposals';
 import { loadStudentSituation, studentToday } from '../situation';
 import { studyDataFrom } from './study-context';
 
@@ -13,7 +15,8 @@ import { studyDataFrom } from './study-context';
  * Um turno do Professor Tutor: o aluno pergunta, o Tutor responde.
  *
  * Os eventos são os do contrato SSE (`chatEventSchema`, packages/contracts): não há uma segunda lista de
- * tipos. Ordem: um `user` (pergunta gravada), zero ou mais `token`, e por fim um `done` (resposta
+ * tipos. Ordem: um `user` (pergunta gravada), zero ou mais `token`, no máximo um `proposal` (a IA pediu uma mudança: a
+ * proposta foi validada e gravada, e o aluno a confirma por um POST à parte) e por fim um `done` (resposta
  * gravada) OU um `error` (mensagem amigável). A rota só emoldura cada evento como SSE. Se o `signal` for cancelado, o turno
  * grava o parcial marcado como interrompido e termina sem evento final.
  * Falhas da IA nunca saem como exceção, só como `error`; erro de banco ao gravar a pergunta sobe.
@@ -38,6 +41,8 @@ export interface TutorTurnInput {
 export const HISTORY_SIZE = 12;
 export const INTERRUPTED = '\n\n_[resposta interrompida]_';
 const MATERIALS_LIMIT = 4;
+const PROPOSAL_MADE = 'Preparei uma proposta para você. Confira o cartão abaixo e confirme se estiver certo.';
+const PROPOSAL_REFUSED = 'Não consegui montar essa mudança. Você pode pedir de novo com outras palavras ou fazer a mudança direto pela tela.';
 const UNAVAILABLE = 'O Professor Tutor não conseguiu responder agora. Tente novamente em instantes.';
 
 const makeTitle = (text: string): string => {
@@ -63,9 +68,14 @@ export async function* runTutorTurn(deps: TutorTurnDeps, input: TutorTurnInput):
 
   let text = '';
   let failure: LlmError | null = null;
+  let proposalRequest: ProposalRequest | null = null;
   try {
     const request = buildRequest(db, input, clock);
     for await (const piece of llm.stream(request, signal)) {
+      if (typeof piece !== 'string') {
+        proposalRequest ??= piece.proposal; // no máximo uma proposta por turno
+        continue;
+      }
       text += piece;
       yield { event: 'token', data: { t: piece } };
     }
@@ -84,11 +94,37 @@ export async function* runTutorTurn(deps: TutorTurnDeps, input: TutorTurnInput):
     yield { event: 'error', data: { code: failure.code, message: failure.message } };
     return;
   }
+
+  // A IA pediu uma mudança: valida, grava como proposta e avisa o aluno (no texto e no evento `proposal`).
+  if (proposalRequest) {
+    const made = makeProposal(deps, input, proposalRequest);
+    const line = `${text.trim() ? '\n\n' : ''}_${made ? PROPOSAL_MADE : PROPOSAL_REFUSED}_`;
+    text += line;
+    yield { event: 'token', data: { t: line } };
+    if (made) yield { event: 'proposal', data: made };
+  }
   if (!text.trim()) {
     yield { event: 'error', data: { code: 'ai_empty', message: 'O Professor Tutor não retornou resposta. Tente reformular a pergunta.' } };
     return;
   }
   yield { event: 'done', data: toMessage(addMessage('assistant', text)) };
+}
+
+/** Cria a proposta do pedido da IA. Pedido inválido (ou que o aluno não pode ter) não vira proposta: só vai para o log. */
+function makeProposal(deps: TutorTurnDeps, input: TutorTurnInput, req: ProposalRequest): Extract<ChatEvent, { event: 'proposal' }>['data'] | null {
+  const now = deps.clock();
+  try {
+    const p = createProposal(
+      deps.db,
+      { userId: input.student.id, threadId: input.thread.id, kind: req.kind, input: req.input },
+      { today: studentToday(input.today, now), now: now.toISOString() },
+    );
+    return { id: p.id, kind: p.kind, summary: p.summary, expiresAt: p.expiresAt };
+  } catch (e) {
+    if (e instanceof DomainError) console.warn(`[api] proposta do tutor recusada (${req.kind}): ${e.message}`);
+    else console.error('[api] falha ao criar a proposta do tutor:', e);
+    return null;
+  }
 }
 
 /** Os fatos do turno: situação de estudos + plano, trechos dos materiais e a janela do histórico. */
@@ -117,5 +153,6 @@ function buildRequest(db: Db, input: TutorTurnInput, clock: Clock): TutorRequest
     study,
     materials,
     history,
+    refs: proposalRefs(db, student.id, situation, thread.subject_id),
   };
 }
