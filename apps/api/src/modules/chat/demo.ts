@@ -1,5 +1,7 @@
-import type { LlmClient, LlmRequest } from './llm';
+import type { LlmClient, TutorRequest } from './llm';
+import { sourceLabel } from './materials-context';
 import { levelLabel } from './prompt';
+import { summarizeStudy } from './study-context';
 
 const sleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve) => {
@@ -20,9 +22,8 @@ const TOM = {
 } as const;
 
 /** Mostra que o tutor enxerga a situação de estudos do aluno (mesmo sem IA real). */
-function demoStudyLine(req: LlmRequest): string[] {
-  const s = req.context.study;
-  if (!s) return [];
+function demoStudyLine(req: TutorRequest): string[] {
+  const s = summarizeStudy(req.study);
   const parts: string[] = [];
   if (s.openTopics > 0) parts.push(`você tem **${s.openTopics}** tópico(s) em aberto`);
   if (s.nextDue) parts.push(`o próximo prazo é **${excerpt(s.nextDue.title, 60)}** (${s.nextDue.dueDate})`);
@@ -34,9 +35,9 @@ function demoStudyLine(req: LlmRequest): string[] {
 }
 
 /** Mostra os trechos dos materiais do aluno que a busca encontrou. */
-function demoMaterialsLines(req: LlmRequest): string[] {
-  const m = req.context.materials;
-  if (!m?.length) return [];
+function demoMaterialsLines(req: TutorRequest): string[] {
+  const m = req.materials.slice(0, 2).map((h) => ({ source: sourceLabel(h), excerpt: h.text }));
+  if (!m.length) return [];
   return [
     '📎 **Nos seus materiais** encontrei:',
     '',
@@ -45,13 +46,13 @@ function demoMaterialsLines(req: LlmRequest): string[] {
 }
 
 /** Resposta didática determinística, claramente identificada como demonstração. */
-export function demoAnswer(req: LlmRequest): string {
+export function demoAnswer(req: TutorRequest): string {
   const question = excerpt(req.history.filter((t) => t.role === 'user').at(-1)?.content ?? '');
-  const tema = req.context.subjectName ?? 'o assunto';
+  const tema = req.subjectName ?? 'o assunto';
   return [
-    '> 🧪 **Modo demonstração** — esta resposta é simulada, não vem de uma IA. Configure `OPENROUTER_API_KEY` para conversar com o Professor Tutor de verdade.',
+    '> 🧪 **Modo demonstração** — esta resposta é simulada, não vem de uma IA. Configure `TUTOR_ANTHROPIC_API_KEY` (ou `OPENROUTER_API_KEY`) para conversar com o Professor Tutor de verdade.',
     '',
-    `Olá, ${req.context.firstName}! Vamos pensar juntos sobre **${tema}** (${levelLabel(req.context.level)}). ${TOM[req.context.level]}`,
+    `Olá, ${req.student.firstName}! Vamos pensar juntos sobre **${tema}** (${levelLabel(req.student.level)}). ${TOM[req.student.level]}`,
     '',
     ...demoStudyLine(req),
     ...demoMaterialsLines(req),
@@ -70,12 +71,12 @@ export class DemoLlm implements LlmClient {
   /** Atraso entre palavras (use 0 nos testes). */
   constructor(private readonly opts: { delayMs?: number } = {}) {}
 
-  async *stream(req: LlmRequest): AsyncGenerator<string> {
+  async *stream(req: TutorRequest, signal?: AbortSignal): AsyncGenerator<string> {
     // Palavras com o espaço/quebra de linha que vem depois, para preservar o Markdown.
     for (const piece of demoAnswer(req).match(/\S+\s*/g) ?? []) {
-      if (req.signal?.aborted) return;
+      if (signal?.aborted) return;
       yield piece;
-      await sleep(this.opts.delayMs ?? 25, req.signal);
+      await sleep(this.opts.delayMs ?? 25, signal);
     }
   }
 }

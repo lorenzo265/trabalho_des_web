@@ -4,21 +4,32 @@ import { chatEventSchema } from '@edumind/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MINUTE } from '../src/clock';
 import { DemoLlm } from '../src/modules/chat/demo';
-import { LlmError, type LlmClient, type LlmRequest } from '../src/modules/chat/llm';
-import { buildSystemPrompt } from '../src/modules/chat/prompt';
+import { LlmError, type LlmClient, type TutorRequest } from '../src/modules/chat/llm';
+import { renderTutorPrompt, toPlainChat } from '../src/modules/chat/prompt';
+import { summarizeStudy, type StudyData } from '../src/modules/chat/study-context';
 import { makeApp, parseSse, signup, sseParser, type TestApp } from './helpers';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+const emptyStudy: StudyData = { today: '2026-11-06', subject: null, topics: [], lessons: [], assignments: [], staleAssignments: 0, openTopicsBySubject: [] };
+const tutorRequest = (over: Partial<TutorRequest> = {}): TutorRequest => ({
+  student: { firstName: 'Ana', level: 'medio' },
+  subjectName: 'Estruturas de Dados',
+  study: emptyStudy,
+  materials: [],
+  history: [{ role: 'user', content: 'oi' }],
+  ...over,
+});
+
 /** IA falsa: emite os pedaços e, opcionalmente, falha no fim. */
 class ScriptedLlm implements LlmClient {
   readonly mode = 'demo' as const;
-  requests: LlmRequest[] = [];
+  requests: TutorRequest[] = [];
   constructor(private pieces: string[], private opts: { failWith?: LlmError; delayMs?: number } = {}) {}
-  async *stream(req: LlmRequest) {
+  async *stream(req: TutorRequest, signal?: AbortSignal) {
     this.requests.push(req);
     for (const p of this.pieces) {
-      if (req.signal?.aborted) return;
+      if (signal?.aborted) return;
       yield p;
       if (this.opts.delayMs) await sleep(this.opts.delayMs);
     }
@@ -124,17 +135,18 @@ describe('streaming SSE', () => {
     expect(last.history).toHaveLength(12);
     expect(last.history.at(-1)).toEqual({ role: 'user', content: 'pergunta 8' });
     expect(last.history[0]).toEqual({ role: 'assistant', content: 'resposta' }); // 16 msgs gravadas → 12 mais recentes
-    expect(last.system).toMatch(/Professor Tutor/);
-    expect(last.system).toMatch(/Gustavo/);
-    expect(last.system).toMatch(/Banco de Dados/);
-    expect(last.system).toMatch(/preparação para concursos/);
-    expect(last.system).toMatch(/português do Brasil/);
-    expect(last.context).toEqual({ firstName: 'Gustavo', subjectName: 'Banco de Dados', level: 'concurso', study: { openTopics: 0, nextDue: null } });
-    expect(last.system).not.toContain('<dados_do_aluno>'); // sem tópicos, aulas nem prazos: nada a contar
+    const { system } = toPlainChat(renderTutorPrompt(last));
+    expect(system).toMatch(/Professor Tutor/);
+    expect(system).toMatch(/Gustavo/);
+    expect(system).toMatch(/Banco de Dados/);
+    expect(system).toMatch(/preparação para concursos/);
+    expect(system).toMatch(/português do Brasil/);
+    expect({ ...last.student, subjectName: last.subjectName, study: summarizeStudy(last.study) }).toEqual({ firstName: 'Gustavo', subjectName: 'Banco de Dados', level: 'concurso', study: { openTopics: 0, nextDue: null } });
+    expect(renderTutorPrompt(last).situation).not.toContain('<dados_do_aluno>'); // sem tópicos, aulas nem prazos: nada a contar
   });
 
   it('prompt de sistema sem disciplina diz que é conversa geral', () => {
-    expect(buildSystemPrompt({ firstName: 'Ana', subjectName: null, level: 'superior' })).toMatch(/Conversa geral/);
+    expect(renderTutorPrompt(tutorRequest({ subjectName: null })).situation).toMatch(/Conversa geral/);
   });
 
   it('falha da IA: evento error amigável, sem resposta gravada; parcial vira "interrompida"', async () => {
@@ -269,10 +281,7 @@ describe('conexões reais (desconexão e 1 stream por usuário)', () => {
 describe('DemoLlm', () => {
   it('é determinístico e preserva quebras de linha do Markdown', async () => {
     const llm = new DemoLlm({ delayMs: 0 });
-    const req: LlmRequest = {
-      system: '', history: [{ role: 'user', content: 'O que é uma lista ligada?' }],
-      context: { firstName: 'Ana', subjectName: 'Estruturas de Dados', level: 'medio' },
-    };
+    const req = tutorRequest({ history: [{ role: 'user', content: 'O que é uma lista ligada?' }] });
     const collect = async () => { let s = ''; for await (const p of llm.stream(req)) s += p; return s; };
     const a = await collect();
     expect(a).toBe(await collect());

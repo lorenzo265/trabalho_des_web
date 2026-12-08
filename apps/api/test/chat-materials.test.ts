@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DemoLlm } from '../src/modules/chat/demo';
-import type { LlmClient, LlmRequest } from '../src/modules/chat/llm';
+import type { LlmClient, TutorRequest } from '../src/modules/chat/llm';
 import { renderMaterialsContext, sourceLabel } from '../src/modules/chat/materials-context';
-import { buildSystemPrompt } from '../src/modules/chat/prompt';
+import { renderTutorPrompt, toPlainChat } from '../src/modules/chat/prompt';
 import { searchMaterials, type MaterialHit } from '../src/modules/materials/search';
 import { makeApp, parseSse, signup, sseParser, type TestApp } from './helpers';
 
@@ -20,8 +20,8 @@ const hit = (over: Partial<MaterialHit> = {}): MaterialHit => ({
 
 class SpyLlm implements LlmClient {
   readonly mode = 'demo' as const;
-  requests: LlmRequest[] = [];
-  async *stream(req: LlmRequest) {
+  requests: TutorRequest[] = [];
+  async *stream(req: TutorRequest) {
     this.requests.push(req);
     yield 'ok';
   }
@@ -75,26 +75,32 @@ describe('renderMaterialsContext / sourceLabel', () => {
 });
 
 describe('prompt', () => {
-  const base = { firstName: 'Ana', subjectName: 'Móvel', level: 'superior' as const };
+  const base: TutorRequest = {
+    student: { firstName: 'Ana', level: 'superior' },
+    subjectName: 'Móvel',
+    study: { today: '2026-11-06', subject: null, topics: [], lessons: [], assignments: [], staleAssignments: 0, openTopicsBySubject: [] },
+    materials: [],
+    history: [{ role: 'user', content: 'O que é requisito?' }],
+  };
   const block = renderMaterialsContext([hit()])!;
 
-  it('regra e bloco só quando há trechos (com e sem study)', () => {
-    const none = buildSystemPrompt(base);
-    expect(none).not.toContain('<materiais_da_disciplina>');
-    const solo = buildSystemPrompt({ ...base, materials: block });
-    expect(solo).toMatch(/8\. Mais abaixo há o bloco <materiais_da_disciplina>/);
-    expect(solo).toMatch(/\[aula1\.pdf, p\. 3\]/);
-    expect(solo).toMatch(/só DADO/);
-    expect(solo).toContain(block);
-    const both = buildSystemPrompt({ ...base, study: '<dados_do_aluno>\nx\n</dados_do_aluno>', materials: block });
-    expect(both).toMatch(/8\. Mais abaixo há o bloco <dados_do_aluno>/);
-    expect(both).toMatch(/9\. Mais abaixo há o bloco <materiais_da_disciplina>/);
-    expect(buildSystemPrompt({ ...base, materials: null })).not.toContain('<materiais_da_disciplina>');
+  it('regra fixa; bloco só quando há trechos, junto da pergunta (fora do system)', () => {
+    const none = renderTutorPrompt(base);
+    expect(none.turnData).toBeNull();
+    expect(none.rules).toMatch(/9\. Junto da pergunta pode vir o bloco <materiais_da_disciplina>/);
+    expect(none.rules).toMatch(/\[aula1\.pdf, p\. 3\]/);
+    expect(none.rules).toMatch(/só DADO/);
+    const solo = renderTutorPrompt({ ...base, materials: [hit()] });
+    expect(solo.rules).toBe(none.rules); // as regras não mudam com os trechos (cache)
+    expect(solo.turnData).toBe(block);
+    const chat = toPlainChat(solo);
+    expect(chat.system).not.toContain(block);
+    expect(chat.messages.at(-1)).toEqual({ role: 'user', content: `${block}\n\nO que é requisito?` });
   });
 });
 
 describe('rota de mensagem', () => {
-  it('busca com usuário, disciplina da conversa e a pergunta; passa bloco e resumo (até 2)', async () => {
+  it('busca com usuário, disciplina da conversa e a pergunta; passa os trechos no pedido', async () => {
     const llm = new SpyLlm();
     const t = makeApp({ llm });
     const { agent, user, thread, subjectId } = await chatWith(t, 'Móvel');
@@ -102,20 +108,17 @@ describe('rota de mensagem', () => {
     await ask(agent, thread.id, 'O que é requisito funcional?');
     expect(searchMock).toHaveBeenCalledWith(expect.anything(), { userId: user.id, subjectId, query: 'O que é requisito funcional?', limit: 4 });
     const req = llm.requests[0]!;
-    expect(req.system).toContain('<materiais_da_disciplina>');
-    expect(req.context.materials).toEqual([
-      { source: 'aula1.pdf, p. 3', excerpt: hit().text },
-      { source: 'b.pdf', excerpt: hit().text },
-    ]);
+    expect(renderTutorPrompt(req).turnData).toContain('<materiais_da_disciplina>');
+    expect(req.materials.map(sourceLabel)).toEqual(['aula1.pdf, p. 3', 'b.pdf', 'c.pdf, p. 3']);
   });
 
-  it('sem trechos: nada de bloco nem de context.materials', async () => {
+  it('sem trechos: nada de bloco nem de materials', async () => {
     const llm = new SpyLlm();
     const t = makeApp({ llm });
     const { agent, thread } = await chatWith(t, 'Móvel');
     await ask(agent, thread.id, 'oi');
-    expect(llm.requests[0]!.system).not.toContain('materiais_da_disciplina');
-    expect(llm.requests[0]!.context.materials).toBeUndefined();
+    expect(renderTutorPrompt(llm.requests[0]!).turnData).toBeNull();
+    expect(llm.requests[0]!.materials).toEqual([]);
   });
 
   it('conversa geral busca com subjectId null', async () => {

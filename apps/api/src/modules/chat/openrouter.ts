@@ -1,4 +1,5 @@
-import { LlmError, type LlmClient, type LlmRequest } from './llm';
+import { LlmError, type LlmClient, type TutorRequest } from './llm';
+import { renderTutorPrompt, toPlainChat } from './prompt';
 
 export interface OpenRouterOptions {
   apiKey: string;
@@ -21,9 +22,10 @@ export class OpenRouterLlm implements LlmClient {
   readonly mode = 'openrouter' as const;
   constructor(private readonly o: OpenRouterOptions) {}
 
-  async *stream(req: LlmRequest): AsyncGenerator<string> {
+  async *stream(req: TutorRequest, userSignal?: AbortSignal): AsyncGenerator<string> {
     const timeout = AbortSignal.timeout(this.o.timeoutMs ?? 90_000);
-    const signal = req.signal ? AbortSignal.any([req.signal, timeout]) : timeout;
+    const signal = userSignal ? AbortSignal.any([userSignal, timeout]) : timeout;
+    const chat = toPlainChat(renderTutorPrompt(req));
 
     let res: Response;
     try {
@@ -41,11 +43,11 @@ export class OpenRouterLlm implements LlmClient {
           stream: true,
           temperature: 0.4,
           max_tokens: 700,
-          messages: [{ role: 'system', content: req.system }, ...req.history],
+          messages: [{ role: 'system', content: chat.system }, ...chat.messages],
         }),
       });
     } catch {
-      if (req.signal?.aborted) return;
+      if (userSignal?.aborted) return;
       throw new LlmError('ai_unavailable', UNAVAILABLE);
     }
 
@@ -80,7 +82,7 @@ export class OpenRouterLlm implements LlmClient {
         }
       }
     } catch (e) {
-      if (req.signal?.aborted) return;
+      if (userSignal?.aborted) return;
       if (e instanceof LlmError) throw e;
       throw new LlmError('ai_unavailable', UNAVAILABLE);
     }

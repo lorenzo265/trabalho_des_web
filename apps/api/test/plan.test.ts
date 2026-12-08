@@ -7,7 +7,9 @@ import {
   studyProfileResponseSchema,
   type StudyAnswersInput,
 } from '@edumind/contracts';
-import type { LlmClient, LlmRequest } from '../src/modules/chat/llm';
+import type { LlmClient, TutorRequest } from '../src/modules/chat/llm';
+import { renderTutorPrompt, toPlainChat } from '../src/modules/chat/prompt';
+import { summarizeStudy } from '../src/modules/chat/study-context';
 import { makeApp, sseParser, signup, type TestApp } from './helpers';
 
 // Relógio dos testes: 2026-10-23 (sexta-feira), 12h em São Paulo.
@@ -40,8 +42,8 @@ async function student(t: TestApp) {
 
 class RecordingLlm implements LlmClient {
   readonly mode = 'demo' as const;
-  requests: LlmRequest[] = [];
-  async *stream(req: LlmRequest) {
+  requests: TutorRequest[] = [];
+  async *stream(req: TutorRequest) {
     this.requests.push(req);
     yield 'ok';
   }
@@ -359,7 +361,7 @@ describe('ajustes do plano (/study-plan/adjustments)', () => {
     // o Tutor recebe o mesmo plano que o aluno vê (com as sessões da prova)
     const thread = (await agent.post('/api/chats').send({})).body;
     await agent.post(`/api/chats/${thread.id}/messages`).send({ content: 'por onde começo?', today: TODAY }).buffer(true).parse(sseParser);
-    expect(llm.requests[0]!.system).toMatch(/Simulado com tempo — Prova 1/);
+    expect(toPlainChat(renderTutorPrompt(llm.requests[0]!)).system).toMatch(/Simulado com tempo — Prova 1/);
   });
 });
 
@@ -389,18 +391,20 @@ describe('Tutor IA com o plano', () => {
     const ask = () => agent.post(`/api/chats/${thread.id}/messages`).send({ content: 'por onde começo?', today: TODAY }).buffer(true).parse(sseParser);
 
     await ask();
-    expect(llm.requests[0]!.context.study).not.toHaveProperty('planToday');
-    expect(llm.requests[0]!.system).not.toContain('Modelo de estudo do aluno');
+    const systemOf = (r: TutorRequest) => toPlainChat(renderTutorPrompt(r)).system;
+    expect(summarizeStudy(llm.requests[0]!.study)).not.toHaveProperty('planToday');
+    expect(systemOf(llm.requests[0]!)).not.toContain('Modelo de estudo do aluno');
 
     await agent.put('/api/study-profile').send(answers());
     t.clock.advance(10_000);
     await ask();
     const req = llm.requests[1]!;
-    expect(req.system).toContain('Modelo de estudo do aluno (diagnóstico): Blocos de 25 min');
-    expect(req.system).toContain('Plano de hoje:');
-    expect(req.system).toMatch(/Projeto G2/);
-    expect(req.context.study!.planToday!.length).toBeGreaterThan(0);
+    const system = systemOf(req);
+    expect(system).toContain('Modelo de estudo do aluno (diagnóstico): Blocos de 25 min');
+    expect(system).toContain('Plano de hoje:');
+    expect(system).toMatch(/Projeto G2/);
+    expect(summarizeStudy(req.study).planToday!.length).toBeGreaterThan(0);
     // o bloco de dados continua delimitado
-    expect(req.system.indexOf('Plano de hoje:')).toBeLessThan(req.system.indexOf('</dados_do_aluno>'));
+    expect(system.indexOf('Plano de hoje:')).toBeLessThan(system.indexOf('</dados_do_aluno>'));
   });
 });
