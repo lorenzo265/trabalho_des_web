@@ -164,6 +164,15 @@ docker compose cp app:/data/backup.db ./backup-$(date +%F).db
 
 Guarde também a `LEX_SESSION_KEY` (sem ela as sessões gravadas não são lidas; os alunos só precisam reconectar).
 
+**Cópia automática antes de migrar.** Quando um deploy traz migração nova, a API grava `/data/edumind.db.antes-da-vN` (N = primeira
+migração nova) antes de mexer no banco. Para voltar: pare o app, troque `edumind.db` por essa cópia, apague `edumind.db-wal` e
+`edumind.db-shm` e suba a versão anterior do app. O que foi gravado depois da migração se perde. Apague as cópias antigas quando
+o volume encher.
+
+**Regra das migrações.** Migração só acrescenta: tabela nova, coluna nova, índice novo. Não apague coluna ou tabela no mesmo deploy em
+que o código deixa de usá-la (assim dá para voltar ao deploy anterior), e prefira tabela nova a refazer uma tabela que tem filhas
+(`users`, `subjects`, `chat_threads`). O teste `apps/api/test/migrations.test.ts` confere a lista e a numeração.
+
 ## Antes de abrir para os alunos
 
 - **Cadastro aberto:** qualquer pessoa com o endereço pode criar conta, e o tutor de IA gasta a sua chave do OpenRouter. Se o

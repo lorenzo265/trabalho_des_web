@@ -226,7 +226,7 @@ describe('PATCH /subjects/:id (meta)', () => {
 
 describe('migração 003 em banco já existente', () => {
   it('adiciona as colunas com os padrões sem perder dados', async () => {
-    const { openDb, migrate } = await import('../src/db/db');
+    const { openDb, migrate, MIGRATIONS } = await import('../src/db/db');
     const Database = (await import('better-sqlite3')).default;
     const { readFileSync } = await import('node:fs');
     const db = new Database(':memory:');
@@ -238,7 +238,7 @@ describe('migração 003 em banco já existente', () => {
       insert into subjects (user_id, name, color, created_at) values (1, 'Velha', '#2563EB', '2026-01-01T00:00:00Z');
       insert into assignments (user_id, subject_id, external_id, title, due_date, updated_at) values (1, 1, 'e1', 'Antigo', '2026-02-02', 'x');`);
     migrate(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(7); // 003 + 004 (sessões do LEX) + 005 (Google) + 006 (materiais) + 007 (diagnóstico)
+    expect(db.pragma('user_version', { simple: true })).toBe(MIGRATIONS.length); // todas as seguintes também
     expect(db.prepare('select target_average t from subjects').get()).toEqual({ t: 7 });
     expect(db.prepare('select weight w, title from assignments').get()).toEqual({ w: 1, title: 'Antigo' });
     expect(() => db.exec("update assignments set weight = 0")).toThrow(); // check constraint

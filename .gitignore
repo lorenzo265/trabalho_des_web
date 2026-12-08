@@ -38,6 +38,7 @@ data/
 *.db
 *.db-shm
 *.db-wal
+*.db.antes-da-v*
 .env
 .env.*
 !.env.example
