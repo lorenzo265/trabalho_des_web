@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { vi } from 'vitest';
 import { makeQueryClient } from '../app/providers';
-import { fakeAdjustment, fakeChange, fakeGoal, fakePlan, fakeSubject, fakeUser, stubApi } from '../test/utils';
+import { fakeAdjustment, fakeChange, fakeGoal, fakePlan, fakeSubject, fakeUser, fakeWeekStats, stubApi } from '../test/utils';
 import { useDeleteMaterial, useUploadMaterials } from './materials';
 import {
   INFRASTRUCTURE_QUERIES,
@@ -18,8 +18,11 @@ import {
   usePlanAdjustmentMutations,
   usePlanAdjustments,
   useStudyPlan,
+  useStudySessionMutations,
+  useStudySessions,
   useSubjectMutations,
   useUpdateProfile,
+  useWeekStats,
 } from './queries';
 
 /**
@@ -78,6 +81,36 @@ describe('escritas recarregam o que leem o mesmo dado (bugs de dado velho encont
 
     act(() => refreshAfterSync(client));
     await waitFor(() => expect(api.called('GET /api/goals')).toHaveLength(2));
+  });
+});
+
+describe('corrigir ou apagar uma sessão de estudo recarrega o que lê o tempo estudado', () => {
+  it('o PATCH e o DELETE recarregam a lista, as estatísticas da semana e o plano', async () => {
+    const session = { id: 7, subjectId: 1, subjectName: 'Banco de Dados', subjectColor: '#2563EB', startedAt: '2026-11-05T20:00:00.000Z', day: '2026-11-05', minutes: 90 };
+    const api = stubApi({
+      'GET /api/study-sessions': { items: [session] },
+      'GET /api/stats/week': fakeWeekStats(),
+      'GET /api/study-plan': fakePlan(),
+      'PATCH /api/study-sessions/7': { ...session, minutes: 60 },
+      'DELETE /api/study-sessions/7': null,
+    });
+    const { result } = mount(() => ({
+      list: useStudySessions('2026-10-08'),
+      stats: useWeekStats('2026-11-02', '2026-11-06'),
+      plan: useStudyPlan('2026-11-06'),
+      mut: useStudySessionMutations(),
+    }));
+    await waitFor(() => expect(result.current.list.data && result.current.stats.data && result.current.plan.data).toBeTruthy());
+
+    await act(() => result.current.mut.update.mutateAsync({ id: 7, patch: { minutes: 60 } }));
+    await waitFor(() => expect(api.called('GET /api/study-sessions')).toHaveLength(2));
+    await waitFor(() => expect(api.called('GET /api/stats/week')).toHaveLength(2));
+    await waitFor(() => expect(api.called('GET /api/study-plan')).toHaveLength(2));
+
+    await act(() => result.current.mut.remove.mutateAsync(7));
+    await waitFor(() => expect(api.called('GET /api/study-sessions')).toHaveLength(3));
+    await waitFor(() => expect(api.called('GET /api/stats/week')).toHaveLength(3));
+    await waitFor(() => expect(api.called('GET /api/study-plan')).toHaveLength(3));
   });
 });
 

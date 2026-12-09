@@ -21,6 +21,7 @@ import {
   proposalRejectResponseSchema,
   studyPlanSchema,
   studyProfileResponseSchema,
+  studySessionItemSchema,
   studySessionSchema,
   subjectSchema,
   syncRunSchema,
@@ -37,6 +38,7 @@ import {
   type GoalPatch,
   type PlanAdjustment,
   type StudySessionInput,
+  type StudySessionPatch,
   type SubjectInput,
   type SubjectPatch,
   type ThreadInput,
@@ -61,6 +63,7 @@ export const QUERY_READS = {
   topics: ['topics'],
   goals: ['goals', 'subjects'], // join: nome e cor da disciplina
   stats: ['goals', 'study_sessions', 'subjects', 'topics', 'profile'], // meta semanal vem de users
+  'study-sessions': ['study_sessions', 'subjects'], // join: nome e cor da disciplina
   lessons: ['lessons', 'subjects'],
   assignments: ['assignments', 'subjects'],
   grades: ['assignments', 'subjects'], // média-alvo + notas e pesos
@@ -186,6 +189,26 @@ export function useLogStudySession() {
     mutationFn: (i: StudySessionInput) => api.post('/study-sessions', i, studySessionSchema),
     onSuccess: () => void changed(['study_sessions']),
   });
+}
+
+/** Sessões de estudo dos últimos dias (a lista "Sessões recentes" do Progresso); `from` = AAAA-MM-DD. */
+export const useStudySessions = (from: string) =>
+  useQuery({
+    queryKey: ['study-sessions', from],
+    queryFn: async () => (await api.get(`/study-sessions${qs({ from })}`, listOf(studySessionItemSchema))).items,
+  });
+
+/** Corrigir ou apagar uma sessão: recarrega a lista, as estatísticas da semana e o plano (lê o tempo estudado). */
+export function useStudySessionMutations() {
+  const changed = useInvalidateDomains();
+  const refresh = () => void changed(['study_sessions']);
+  return {
+    update: useMutation({
+      mutationFn: ({ id, patch }: { id: number; patch: StudySessionPatch }) => api.patch(`/study-sessions/${id}`, patch, studySessionItemSchema),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({ mutationFn: (id: number) => api.del(`/study-sessions/${id}`), onSuccess: refresh }),
+  };
 }
 
 /* ---------- Aulas (scrapers) ---------- */

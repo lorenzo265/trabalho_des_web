@@ -50,6 +50,21 @@ export const studySessionInputSchema = z.object({
 });
 export type StudySessionInput = z.infer<typeof studySessionInputSchema>;
 
+/** Sessão na lista "Sessões recentes": leva o nome e a cor da disciplina, que a tela não precisa buscar à parte. */
+export const studySessionItemSchema = studySessionSchema.extend({
+  subjectName: z.string(),
+  subjectColor: z.string(),
+});
+export type StudySessionItem = z.infer<typeof studySessionItemSchema>;
+
+/** Correção de uma sessão (minutos, dia ou disciplina). O instante de início, que veio do cronômetro, não muda. */
+export const studySessionPatchSchema = z.object({
+  subjectId: z.number().int().optional(),
+  day: dateOnly.optional(),
+  minutes: z.number().int().min(1).max(LIMITS.studyMinutesMax).optional(),
+});
+export type StudySessionPatch = z.input<typeof studySessionPatchSchema>;
+
 /** Estatísticas da semana (Tela 5 — Progresso & Estatísticas). */
 export const weekStatsSchema = z.object({
   /** Segunda-feira da semana (AAAA-MM-DD). */
