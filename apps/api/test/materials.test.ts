@@ -1,7 +1,8 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32, deflateRawSync } from 'node:zlib';
+import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { materialFile } from '../src/modules/materials/storage';
 import { makeApp, signup, type TestApp } from './helpers';
@@ -244,5 +245,33 @@ describe('materiais', () => {
     for (const i of items) expect(existsSync(materialFile(t.config, user.id, i.id))).toBe(false);
     expect((t.db.prepare('select count(*) n from material_chunks').get() as any).n).toBe(0);
     expect((t.db.prepare('select count(*) n from materials').get() as any).n).toBe(0);
+  });
+
+  it('descompactar um arquivo grande não trava o servidor e não deixa provisórios', async () => {
+    const { upload } = await setup();
+    // 150 MB de zeros: poucos KB no .zip, mas ~200 ms de inflate síncrono se o servidor travasse.
+    const zip = makeZip([{ name: 'Cálculo I/grande.bin', data: Buffer.alloc(150 * 1024 * 1024), deflate: true }]);
+    let worst = 0;
+    let last = performance.now();
+    const timer = setInterval(() => {
+      const now = performance.now();
+      worst = Math.max(worst, now - last - 10);
+      last = now;
+    }, 10);
+    let health = 0;
+    const pinger = setInterval(() => {
+      void request(t.app).get('/api/health').then((r) => (health += r.status === 200 ? 1 : 0));
+    }, 20);
+    try {
+      const res = await upload(zip);
+      expect(res.status).toBe(201);
+      expect(res.body).toEqual({ added: 1, replaced: 0, skipped: [] });
+    } finally {
+      clearInterval(timer);
+      clearInterval(pinger);
+    }
+    expect(health).toBeGreaterThan(0);
+    expect(worst).toBeLessThan(120);
+    expect(readdirSync(join(dir, 'tmp'))).toEqual([]);
   });
 });

@@ -43,14 +43,14 @@ const topic = (id: number, status: SituationTopic['status'], extra: Partial<Situ
 });
 
 function subject(id: number, name: string, topics: SituationTopic[], grades: Parameters<typeof computeProjection>[2] = []): SituationSubject {
-  return { id, name, color: '#2563EB', projection: computeProjection(id, 7, grades), topics, materialFolders: [], recentMinutes: 60 };
+  return { id, name, color: '#2563EB', projection: computeProjection(id, 7, grades, TODAY), topics, materialFolders: [], recentMinutes: 60 };
 }
 
 /** Cálculo: trabalho de 40% da média para daqui a 10 dias, 3 tópicos abertos e 2 concluídos ontem. História: em dia. */
 function situation(over: Partial<StudentSituation> = {}): StudentSituation {
   const calcGrades = [
-    { id: 11, title: 'Prova 1', dueDate: '2026-10-01', status: 'corrigido' as const, grade: 5, weight: 3 },
-    { id: 12, title: 'Projeto final', dueDate: '2026-11-02', status: 'pendente' as const, grade: null, weight: 2 },
+    { id: 11, title: 'Prova 1', dueDate: '2026-10-01', status: 'corrigido' as const, grade: 5, deliveredOutsideAt: null, leftLexAt: null, weight: 3 },
+    { id: 12, title: 'Projeto final', dueDate: '2026-11-02', status: 'pendente' as const, grade: null, deliveredOutsideAt: null, leftLexAt: null, weight: 2 },
   ];
   const calc = subject(
     1,
@@ -64,8 +64,8 @@ function situation(over: Partial<StudentSituation> = {}): StudentSituation {
     weeklyGoalMinutes: 600,
     subjects: [calc, hist],
     assignments: [
-      { id: 11, subjectId: 1, title: 'Prova 1', dueDate: '2026-10-01', status: 'corrigido', grade: 5, share: 60 },
-      { id: 12, subjectId: 1, title: 'Projeto final', dueDate: '2026-11-02', status: 'pendente', grade: null, share: 40 },
+      { id: 11, subjectId: 1, title: 'Prova 1', dueDate: '2026-10-01', status: 'corrigido', grade: 5, deliveredOutsideAt: null, leftLexAt: null, share: 60 },
+      { id: 12, subjectId: 1, title: 'Projeto final', dueDate: '2026-11-02', status: 'pendente', grade: null, deliveredOutsideAt: null, leftLexAt: null, share: 40 },
     ],
     lessons: [],
     ...over,
@@ -173,8 +173,8 @@ describe('buildPlan', () => {
   it('espalha as etapas de vários trabalhos para caber no tempo de cada dia', () => {
     const s = situation();
     s.assignments.push(
-      { id: 21, subjectId: 2, title: 'Resenha', dueDate: '2026-11-02', status: 'pendente', grade: null, share: 20 },
-      { id: 22, subjectId: 2, title: 'Seminário', dueDate: '2026-11-02', status: 'pendente', grade: null, share: 20 },
+      { id: 21, subjectId: 2, title: 'Resenha', dueDate: '2026-11-02', status: 'pendente', grade: null, deliveredOutsideAt: null, leftLexAt: null, share: 20 },
+      { id: 22, subjectId: 2, title: 'Seminário', dueDate: '2026-11-02', status: 'pendente', grade: null, deliveredOutsideAt: null, leftLexAt: null, share: 20 },
     );
     const plan = buildPlan(s, profile(), true);
     expect(plan.capacityMinutes).toBe(125);
@@ -240,8 +240,8 @@ describe('buildPlan', () => {
   it('trabalho atrasado há poucos dias vira tarefa de hoje; o muito antigo, não', () => {
     const s = situation();
     s.assignments.push(
-      { id: 13, subjectId: 1, title: 'Lista 3', dueDate: '2026-10-20', status: 'pendente', grade: null, share: 0 },
-      { id: 14, subjectId: 1, title: 'Lista 1', dueDate: '2026-09-01', status: 'pendente', grade: null, share: 0 },
+      { id: 13, subjectId: 1, title: 'Lista 3', dueDate: '2026-10-20', status: 'pendente', grade: null, deliveredOutsideAt: null, leftLexAt: null, share: 0 },
+      { id: 14, subjectId: 1, title: 'Lista 1', dueDate: '2026-09-01', status: 'pendente', grade: null, deliveredOutsideAt: null, leftLexAt: null, share: 0 },
     );
     const all = items(buildPlan(s, profile(), true));
     expect(all.filter((i) => i.assignmentId === 13)).toMatchObject([{ date: TODAY, title: 'Resolver o trabalho atrasado — Lista 3' }]);
@@ -292,10 +292,17 @@ describe('buildPlan · casos de borda', () => {
     expect(study[0]!.reason).toContain('20/10');
   });
 
+  it('o orçamento semanal é a meta da Situação, não o tempo do diagnóstico', () => {
+    const p = profile({ weeklyHours: 20 }); // 1200 min no diagnóstico
+    const plan = buildPlan(situation({ assignments: [], weeklyGoalMinutes: 150 }), p, true);
+    expect(plan.weeklyMinutes).toBe(150);
+    expect(plan.days.reduce((n, d) => n + d.capacityMinutes, 0)).toBeLessThanOrEqual(150);
+  });
+
   it('o tempo livre cabe nas horas por semana informadas, mesmo quando há menos blocos que dias', () => {
     // 3 h por semana, 7 dias, blocos de 50 min: cabem 3 blocos na semana (150 min), não 1 por dia (350 min)
     const p = profile({ weeklyHours: 3, days: [0, 1, 2, 3, 4, 5, 6], focus: 'muito_longo' });
-    const plan = buildPlan(situation({ assignments: [] }), p, true);
+    const plan = buildPlan(situation({ assignments: [], weeklyGoalMinutes: p.weeklyMinutes }), p, true);
     expect(plan.days.reduce((n, d) => n + d.capacityMinutes, 0)).toBe(150);
     expect(freeMinutes(plan)).toBeLessThanOrEqual(180);
     // e com 10 h em 5 dias de 25 min: 24 blocos (600 min), não 5 por dia (625)
@@ -322,6 +329,8 @@ describe('ajustes do plano (a IA ajusta, não inventa)', () => {
     expect(planAdjustmentSchema.safeParse(prova()).success).toBe(true);
     expect(planAdjustmentSchema.safeParse({ kind: 'nota', assignmentId: 12, grade: 10 }).success).toBe(false);
     expect(planAdjustmentSchema.safeParse({ kind: 'prazo', assignmentId: 12, dueDate: '2026-11-10' }).success).toBe(false);
+    // "Trabalho pronto" deixou de ser ajuste: virou a anotação "entreguei fora do LEX" no próprio trabalho.
+    expect(planAdjustmentSchema.safeParse({ kind: 'trabalho_pronto', assignmentId: 12 }).success).toBe(false);
     expect(planAdjustmentSchema.safeParse({ ...prova(), title: '' }).success).toBe(false);
     expect(planAdjustmentSchema.safeParse({ kind: 'tempo', weeklyMinutes: -10, from: TODAY, until: TODAY }).success).toBe(false);
   });
@@ -333,8 +342,6 @@ describe('ajustes do plano (a IA ajusta, não inventa)', () => {
     expect(checkAdjustment(s, prova({ date: '2026-10-22' }))).toMatchObject({ ok: false });
     expect(checkAdjustment(s, prova({ date: '2026-02-31' }))).toMatchObject({ ok: false });
     expect(checkAdjustment(s, prova({ date: '2027-03-01' }))).toMatchObject({ ok: false });
-    expect(checkAdjustment(s, { kind: 'trabalho_pronto', assignmentId: 11 })).toMatchObject({ ok: false }); // já corrigido
-    expect(checkAdjustment(s, { kind: 'trabalho_pronto', assignmentId: 404 })).toMatchObject({ ok: false });
     expect(checkAdjustment(s, { kind: 'tempo', weeklyMinutes: 180, from: TODAY, until: '2026-11-20' })).toMatchObject({ ok: false });
     expect(checkAdjustment(s, { kind: 'foco', subjectId: 2, until: '2026-10-22' })).toMatchObject({ ok: false });
   });
@@ -342,7 +349,7 @@ describe('ajustes do plano (a IA ajusta, não inventa)', () => {
   it('ajuste inválido é ignorado: o plano fica igual ao sem ajustes', () => {
     const base = buildPlan(situation(), profile(), true);
     const withBad = buildPlan(situation(), profile(), true, {
-      adjustments: [prova({ subjectId: 999 }), { kind: 'trabalho_pronto', assignmentId: 404 }],
+      adjustments: [prova({ subjectId: 999 }), { kind: 'foco', subjectId: 999, until: TODAY }],
     });
     expect(withBad).toEqual(base);
   });
@@ -380,12 +387,22 @@ describe('ajustes do plano (a IA ajusta, não inventa)', () => {
     expect(items(plan).filter((i) => i.assignmentId === 12).length).toBeGreaterThan(0);
   });
 
-  it('"já terminei o Projeto final": as etapas saem do plano, sem mudar a situação no LEX', () => {
+  it('"entreguei o Projeto final fora do LEX": as etapas saem do plano, sem mudar a situação no LEX', () => {
     const s = situation();
-    const plan = buildPlan(s, profile(), true, { adjustments: [{ kind: 'trabalho_pronto', assignmentId: 12 }] });
+    expect(items(buildPlan(s, profile(), true)).some((i) => i.assignmentId === 12)).toBe(true);
+    const delivered = situation({
+      assignments: s.assignments.map((a) => (a.id === 12 ? { ...a, deliveredOutsideAt: '2026-10-22T10:00:00.000Z' } : a)),
+    });
+    const plan = buildPlan(delivered, profile(), true);
     expect(items(plan).some((i) => i.assignmentId === 12)).toBe(false);
     expect(reasons(plan, 1).join(' ')).not.toContain('Projeto final');
-    expect(s.assignments.find((a) => a.id === 12)!.status).toBe('pendente');
+    expect(delivered.assignments.find((a) => a.id === 12)!.status).toBe('pendente');
+  });
+
+  it('trabalho que saiu do LEX também não entra no plano', () => {
+    const s = situation();
+    const left = situation({ assignments: s.assignments.map((a) => (a.id === 12 ? { ...a, leftLexAt: '2026-10-22T10:00:00.000Z' } : a)) });
+    expect(items(buildPlan(left, profile(), true)).some((i) => i.assignmentId === 12)).toBe(false);
   });
 
   it('"quero focar em História": mais prioridade e mais tempo livre para ela até a data pedida', () => {
@@ -395,21 +412,25 @@ describe('ajustes do plano (a IA ajusta, não inventa)', () => {
     expect(freeMinutes(plan, 2)).toBeGreaterThan(freeMinutes(base, 2));
   });
 
-  it('sobrecarga: três trabalhos para amanhã passam do dia; marcar um como pronto alivia o dia', () => {
+  it('sobrecarga: três trabalhos para amanhã passam do dia; marcar um como entregue fora do LEX alivia o dia', () => {
     const s = situation({
-      assignments: [1, 2, 3].map((n) => ({ id: 30 + n, subjectId: 1, title: `Lista ${n}`, dueDate: '2026-10-24', status: 'pendente' as const, grade: null, share: 30 })),
+      assignments: [1, 2, 3].map((n) => ({ id: 30 + n, subjectId: 1, title: `Lista ${n}`, dueDate: '2026-10-24', status: 'pendente' as const, grade: null, deliveredOutsideAt: null, leftLexAt: null, share: 30 })),
     });
     const today = (p: ReturnType<typeof buildPlan>) => p.days[0]!;
     const over = buildPlan(s, profile(), true);
     expect(today(over).minutes).toBeGreaterThan(today(over).capacityMinutes);
-    const relieved = buildPlan(s, profile(), true, { adjustments: [{ kind: 'trabalho_pronto', assignmentId: 31 }] });
+    const relieved = buildPlan(
+      { ...s, assignments: s.assignments.map((a) => (a.id === 31 ? { ...a, deliveredOutsideAt: '2026-10-22T10:00:00.000Z' } : a)) },
+      profile(),
+      true,
+    );
     expect(today(over).minutes - today(relieved).minutes).toBe(240);
   });
 
   describe('sobrecarga: etapas em minutos e dentro da capacidade do dia', () => {
     const lists = (n: number, dueDate: string, share: number) =>
       Array.from({ length: n }, (_, i) => ({
-        id: 40 + i, subjectId: 1, title: `Lista ${i + 1}`, dueDate, status: 'pendente' as const, grade: null, share,
+        id: 40 + i, subjectId: 1, title: `Lista ${i + 1}`, dueDate, status: 'pendente' as const, grade: null, deliveredOutsideAt: null, leftLexAt: null, share,
       }));
     const work = (p: ReturnType<typeof buildPlan>) => p.days.map((d) => d.items.filter((i) => i.kind === 'trabalho').reduce((n, i) => n + i.minutes, 0));
 
@@ -430,7 +451,7 @@ describe('ajustes do plano (a IA ajusta, não inventa)', () => {
 
     it('com dias livres antes do prazo, cada dia fica dentro da capacidade, com 4 dias ou menos', () => {
       // Prazo na terça 27/10 (4 dias): prazo interno segunda 26/10, então sexta e segunda recebem as 4 etapas de cada trabalho.
-      const plan = buildPlan(situation({ assignments: lists(2, '2026-10-27', 20) }), profile({ weeklyHours: 20 }), true);
+      const plan = buildPlan(situation({ assignments: lists(2, '2026-10-27', 20), weeklyGoalMinutes: 1200 }), profile({ weeklyHours: 20 }), true);
       const w = work(plan);
       plan.days.forEach((d, i) => expect(w[i]!).toBeLessThanOrEqual(d.capacityMinutes));
       expect(w[0]! + w[3]!).toBe(300); // 2 trabalhos de 150 min, todos antes do prazo interno
@@ -443,7 +464,7 @@ describe('ajustes do plano (a IA ajusta, não inventa)', () => {
     });
 
     it('com mais dias, o trabalho se espalha e nenhum dia passa de 1 trabalho pesado mais as revisões', () => {
-      const plan = buildPlan(situation({ assignments: lists(3, '2026-10-30', 20) }), profile({ focus: 'longo', weeklyHours: 15 }), true);
+      const plan = buildPlan(situation({ assignments: lists(3, '2026-10-30', 20), weeklyGoalMinutes: 900 }), profile({ focus: 'longo', weeklyHours: 15 }), true);
       const w = work(plan);
       plan.days.forEach((d, i) => expect(w[i]!).toBeLessThanOrEqual(d.capacityMinutes));
       expect(Math.max(...w)).toBeLessThan(400);
@@ -451,7 +472,7 @@ describe('ajustes do plano (a IA ajusta, não inventa)', () => {
   });
 
   it('a ordem dos ajustes não muda o plano', () => {
-    const adj: PlanAdjustment[] = [prova(), { kind: 'foco', subjectId: 1, until: '2026-10-27' }, { kind: 'trabalho_pronto', assignmentId: 12 }];
+    const adj: PlanAdjustment[] = [prova(), { kind: 'foco', subjectId: 1, until: '2026-10-27' }, { kind: 'tempo', weeklyMinutes: 180, from: TODAY, until: '2026-10-29' }];
     expect(buildPlan(situation(), profile(), true, { adjustments: [...adj].reverse() })).toEqual(
       buildPlan(situation(), profile(), true, { adjustments: adj }),
     );

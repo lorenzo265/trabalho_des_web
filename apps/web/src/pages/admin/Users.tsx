@@ -27,7 +27,7 @@ export function AdminUsersPage() {
   }
 
   async function del(u: AdminUserRow) {
-    const ok = await confirm({ title: 'Excluir usuário?', message: `A conta de ${u.name} e todos os dados dela serão apagados. O histórico de acessos é mantido.`, confirmLabel: 'Excluir', danger: true });
+    const ok = await confirm({ title: 'Excluir usuário?', message: `A conta de ${u.name} e todos os dados dela serão apagados. Os arquivos de material saem junto; o histórico de acessos fica sem nome, e-mail e IP.`, confirmLabel: 'Excluir', danger: true });
     if (ok) remove.mutate(u.id, { onSuccess: () => toast.show('Usuário excluído.'), onError: (e) => toast.error(e) });
   }
 

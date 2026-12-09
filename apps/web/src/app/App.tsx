@@ -1,12 +1,14 @@
 import { lazy } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from '../components/layout/AppShell';
 import { PwaStatus } from '../components/PwaStatus';
 import { CalendarPage } from '../pages/Calendar';
 import { DashboardPage } from '../pages/Dashboard';
+import { GoogleSignupPage } from '../pages/GoogleSignup';
 import { LessonsPage } from '../pages/Lessons';
 import { ImportLexPage } from '../pages/ImportLex';
 import { LoginPage } from '../pages/Login';
+import { PrivacyPage } from '../pages/Privacy';
 import { ProfilePage } from '../pages/Profile';
 import { ProgressPage } from '../pages/Progress';
 import { RegisterPage } from '../pages/Register';
@@ -26,6 +28,12 @@ const AdminUsersPage = lazyNamed(() => import('../pages/admin/Users'), 'AdminUse
 const AdminAccessLogsPage = lazyNamed(() => import('../pages/admin/AccessLogs'), 'AdminAccessLogsPage');
 const AdminSessionsPage = lazyNamed(() => import('../pages/admin/Sessions'), 'AdminSessionsPage');
 
+/** A antiga tela Aulas virou Trabalhos (ADR 0004): `/aulas` continua valendo para favoritos e atalhos do PWA. */
+function ToTrabalhos() {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: '/trabalhos', search, hash }} replace />;
+}
+
 export function App() {
   return (
     <>
@@ -35,12 +43,16 @@ export function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/cadastro" element={<RegisterPage />} />
         </Route>
+        {/* Fora dos guardas: o aviso é lido antes de criar a conta, e a conta Google ainda não existe quando a tela abre. */}
+        <Route path="/privacidade" element={<PrivacyPage />} />
+        <Route path="/cadastro/google" element={<GoogleSignupPage />} />
         <Route element={<RequireAuth />}>
           <Route element={<AppShell />}>
             <Route index element={<DashboardPage />} />
             <Route path="disciplinas" element={<SubjectsPage />} />
             <Route path="disciplinas/:id" element={<SubjectDetailPage />} />
-            <Route path="aulas" element={<LessonsPage />} />
+            <Route path="trabalhos" element={<LessonsPage />} />
+            <Route path="aulas" element={<ToTrabalhos />} />
             <Route path="importar-lex" element={<ImportLexPage />} />
             <Route path="calendario" element={<CalendarPage />} />
             <Route path="tutor/:threadId?" element={<TutorPage />} />

@@ -27,7 +27,7 @@ describe('strategyFor (service worker)', () => {
   });
 
   it('nunca guarda admin, sessão do LEX, estado da sincronização, saúde nem arquivos baixados', () => {
-    for (const p of ['/api/admin/users', '/api/admin/access-logs.csv', '/api/lex/session', '/api/sync', '/api/health', '/api/calendar.ics']) {
+    for (const p of ['/api/admin/users', '/api/admin/access-logs.csv', '/api/lex/session', '/api/sync', '/api/health', '/api/calendar.ics', '/api/me/export']) {
       expect(get(p)).toBe('network');
     }
   });

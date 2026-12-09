@@ -173,6 +173,14 @@ describe('login com Google', () => {
   const callback = (agent: ReturnType<typeof device>, q: Record<string, string>) =>
     agent.get(`/api/auth/google/callback?${new URLSearchParams(q)}`);
   const logs = () => t.db.prepare('select * from access_logs order by id').all() as any[];
+  const confirmSignup = (agent: ReturnType<typeof device>, body: object = { acceptPrivacy: true }) =>
+    agent.post('/api/auth/google/cadastro').send(body);
+  /** Conta nova pelo Google: começa, volta do Google e aceita o aviso de privacidade. Devolve a resposta da criação. */
+  async function newAccount(agent: ReturnType<typeof device>, code: string, query = '') {
+    const back = await callback(agent, { code, state: await start(agent, query) });
+    expect(back.headers.location).toBe('/cadastro/google');
+    return confirmSignup(agent);
+  }
 
   it('desligado sem as credenciais: config diz false e o botão volta ao login com aviso', async () => {
     const off = makeApp();
@@ -204,14 +212,36 @@ describe('login com Google', () => {
     expect(g.calls.authorize[0]!.redirectUri).toBe('https://edumind.exemplo.com/api/auth/google/callback');
   });
 
-  it('primeiro acesso cria a conta sem senha, abre a sessão e registra o método google', async () => {
+  it('primeiro acesso mostra o aviso de privacidade antes de criar: só depois do aceite nasce a conta sem senha, com sessão e método google', async () => {
     const agent = device(t.app, UA.chromeAndroid);
     const state = await start(agent, '?next=/calendario');
     const res = await callback(agent, { code: 'codigo-ana', state });
     expect(res.status).toBe(302);
-    expect(res.headers.location).toBe('/calendario');
-    expect(String(res.headers['set-cookie'])).toMatch(/edumind_session=[^;]+;.*SameSite=Strict/);
+    expect(res.headers.location).toBe('/cadastro/google');
     expect(String(res.headers['set-cookie'])).toMatch(/edumind_google=;/); // cookie de state apagado
+    expect(String(res.headers['set-cookie'])).not.toMatch(/edumind_session=[^;]/); // ainda sem sessão
+    // nada foi criado até aqui
+    expect(t.db.prepare('select count(*) c from users').get()).toEqual({ c: 0 });
+    expect(logs()).toHaveLength(0);
+    expect((await agent.get('/api/me')).status).toBe(401);
+
+    // a tela do aviso sabe de quem é a conta que espera
+    expect((await agent.get('/api/auth/google/cadastro')).body).toEqual({ email: 'ana@gmail.com', name: 'Ana Google' });
+
+    // sem aceitar, nada muda (e dá para tentar de novo)
+    for (const body of [{}, { acceptPrivacy: false }]) {
+      const refused = await confirmSignup(agent, body);
+      expect(refused.status).toBe(422);
+      expect(refused.body.error.message).toMatch(/aviso de privacidade/);
+    }
+    expect(t.db.prepare('select count(*) c from users').get()).toEqual({ c: 0 });
+
+    t.clock.advance(MINUTE);
+    const ok = await confirmSignup(agent);
+    expect(ok.status).toBe(201);
+    expect(ok.body.next).toBe('/calendario');
+    expect(ok.body.user).toMatchObject({ name: 'Ana Google', email: 'ana@gmail.com' });
+    expect(String(ok.headers['set-cookie'])).toMatch(/edumind_session=[^;]+;.*SameSite=Strict/);
 
     // a troca usou o mesmo verificador e endereço de retorno do começo, e o desafio é o sha256 dele
     const [a] = g.calls.authorize;
@@ -223,25 +253,61 @@ describe('login com Google', () => {
     expect(me.body.user).toMatchObject({ name: 'Ana Google', email: 'ana@gmail.com', role: 'user', google: true, hasPassword: false });
     expect(logs()).toHaveLength(1);
     expect(logs()[0]).toMatchObject({ method: 'google', user_email: 'ana@gmail.com', device: 'Chrome · Android', logout_at: null });
-    const row = t.db.prepare('select password_hash, google_sub from users').get() as any;
-    expect(row).toEqual({ password_hash: '', google_sub: 'g-ana' });
+    const row = t.db.prepare('select password_hash, google_sub, privacy_accepted_at from users').get() as any;
+    expect(row).toEqual({ password_hash: '', google_sub: 'g-ana', privacy_accepted_at: '2026-10-23T15:01:00.000Z' });
+  });
+
+  it('o aceite pendente é de um uso só, tem prazo, é do navegador que começou e pode ser cancelado', async () => {
+    // sem cookie (outro navegador) ou sem ter passado pelo Google
+    expect((await confirmSignup(device(t.app))).status).toBe(410);
+    expect((await device(t.app).get('/api/auth/google/cadastro')).status).toBe(410);
+
+    const agent = device(t.app);
+    await callback(agent, { code: 'codigo-ana', state: await start(agent) });
+    expect((await confirmSignup(agent)).status).toBe(201);
+    expect((await confirmSignup(agent)).status).toBe(410); // já usado
+
+    // prazo: passados 10 minutos a tentativa expira
+    g.profiles.set('codigo-bia', { sub: 'g-bia', email: 'bia@gmail.com', name: 'Bia' });
+    const slow = device(t.app);
+    await callback(slow, { code: 'codigo-bia', state: await start(slow) });
+    t.clock.advance(11 * MINUTE);
+    expect((await confirmSignup(slow)).status).toBe(410);
+    expect(t.db.prepare("select count(*) c from users where email = 'bia@gmail.com'").get()).toEqual({ c: 0 });
+
+    // cancelar apaga a tentativa
+    g.profiles.set('codigo-cai', { sub: 'g-cai', email: 'cai@gmail.com', name: 'Cai' });
+    const quit = device(t.app);
+    await callback(quit, { code: 'codigo-cai', state: await start(quit) });
+    expect((await quit.delete('/api/auth/google/cadastro')).status).toBe(204);
+    expect((await confirmSignup(quit)).status).toBe(410);
+    expect(t.db.prepare("select count(*) c from users where email = 'cai@gmail.com'").get()).toEqual({ c: 0 });
+  });
+
+  it('se o e-mail foi cadastrado com senha enquanto o aviso esperava, a criação recusa (409)', async () => {
+    const agent = device(t.app);
+    await callback(agent, { code: 'codigo-ana', state: await start(agent) });
+    await signup(t.app, { email: 'ana@gmail.com' });
+    const res = await confirmSignup(agent);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('email_taken');
   });
 
   it('conta criada pelo Google não entra por senha (mesma resposta de senha errada)', async () => {
     const agent = device(t.app);
-    await callback(agent, { code: 'codigo-ana', state: await start(agent) });
+    await newAccount(agent, 'codigo-ana');
     for (const password of ['', 'qualquer-coisa']) {
       const res = await request(t.app).post('/api/auth/login').send({ email: 'ana@gmail.com', password: password || 'x' });
       expect(res.status).toBe(401);
       expect(res.body.error.code).toBe('invalid_credentials');
     }
-    const reg = await request(t.app).post('/api/auth/register').send({ name: 'Outra Ana', email: 'ana@gmail.com', password: 'senha-forte-1' });
+    const reg = await request(t.app).post('/api/auth/register').send({ name: 'Outra Ana', email: 'ana@gmail.com', password: 'senha-forte-1', acceptPrivacy: true });
     expect(reg.status).toBe(409);
   });
 
   it('volta pelo id da conta Google (sub), mesmo se o e-mail do Google mudar', async () => {
     const first = device(t.app);
-    await callback(first, { code: 'codigo-ana', state: await start(first) });
+    await newAccount(first, 'codigo-ana');
     g.profiles.set('codigo-ana-2', { ...ANA, email: 'ana.nova@gmail.com' });
     const second = device(t.app, UA.safariIphone);
     const res = await callback(second, { code: 'codigo-ana-2', state: await start(second) });
@@ -267,13 +333,14 @@ describe('login com Google', () => {
     const own = device(t.app);
     const ownState = await start(own);
     await callback(device(t.app), { code: 'codigo-ana', state: ownState });
-    expect((await callback(own, { code: 'codigo-ana', state: ownState })).headers.location).toBe('/');
+    expect((await callback(own, { code: 'codigo-ana', state: ownState })).headers.location).toBe('/cadastro/google');
+    expect((await confirmSignup(own)).status).toBe(201);
     const again = device(t.app);
     const used = await start(again);
     await callback(again, { code: 'codigo-ana', state: used });
     again.jar.setCookie(`edumind_google=${used}; Path=/api/auth/google`);
     expect((await callback(again, { code: 'codigo-ana', state: used })).headers.location).toBe('/login?erro=google_expirou');
-    expect(logs()).toHaveLength(2);
+    expect(logs()).toHaveLength(2); // o cadastro do dono e o primeiro retorno de `again`; o state reusado não abriu sessão
   });
 
   it('tentativa vence em 10 minutos', async () => {
@@ -329,7 +396,7 @@ describe('login com Google', () => {
     expect(anon.headers.location).toBe('/login');
 
     const first = device(t.app);
-    await callback(first, { code: 'codigo-ana', state: await start(first) }); // conta da Ana pelo Google
+    await newAccount(first, 'codigo-ana'); // conta da Ana pelo Google
     const { agent } = await signup(t.app);
     const res = await callback(agent, { code: 'codigo-ana', state: await start(agent, '?conectar=1') });
     expect(res.headers.location).toBe('/perfil?google=google_em_uso');
@@ -341,7 +408,7 @@ describe('login com Google', () => {
 
   it('conta bloqueada pelo admin não entra pelo Google', async () => {
     const first = device(t.app);
-    await callback(first, { code: 'codigo-ana', state: await start(first) });
+    await newAccount(first, 'codigo-ana');
     t.db.prepare("update users set is_active = 0 where email = 'ana@gmail.com'").run();
     const again = device(t.app);
     const res = await callback(again, { code: 'codigo-ana', state: await start(again) });
@@ -352,7 +419,7 @@ describe('login com Google', () => {
     for (let i = 0; i < 10; i++) {
       g.profiles.set(`c${i}`, { sub: `s${i}`, email: `a${i}@gmail.com`, name: `Aluno ${i}` });
       const a = device(t.app);
-      expect((await callback(a, { code: `c${i}`, state: await start(a) })).headers.location).toBe('/');
+      expect((await newAccount(a, `c${i}`)).status).toBe(201);
     }
     g.profiles.set('c10', { sub: 's10', email: 'a10@gmail.com', name: 'Aluno 10' });
     const a = device(t.app);
@@ -367,7 +434,7 @@ describe('login com Google', () => {
     g.profiles.set('nome-curto', { sub: 's-y', email: 'j@gmail.com', name: '' });
     for (const code of ['sem-nome', 'nome-curto']) {
       const a = device(t.app);
-      await callback(a, { code, state: await start(a) });
+      await newAccount(a, code);
     }
     const names = (t.db.prepare('select name from users order by id').all() as any[]).map((r) => r.name);
     expect(names).toEqual(['joao.silva', 'Aluno']);
@@ -375,7 +442,7 @@ describe('login com Google', () => {
 
   it('o admin vê o método Google no log de acessos', async () => {
     const browser = device(t.app);
-    await callback(browser, { code: 'codigo-ana', state: await start(browser) });
+    await newAccount(browser, 'codigo-ana');
     const admin = await adminAgent(t);
     const res = await admin.get('/api/admin/access-logs');
     const ana = res.body.items.find((e: any) => e.userEmail === 'ana@gmail.com');

@@ -6,6 +6,7 @@ import { openDb } from './db/db';
 import { bootstrapAdmin } from './modules/auth/users';
 import type { LlmClient } from './modules/chat/llm';
 import { pickLlm } from './modules/chat/select';
+import { startRetention } from './modules/retention';
 import { recoverStaleSyncs } from './modules/sync/import';
 
 const config = loadConfig();
@@ -37,7 +38,12 @@ if (config.adminEmail && config.adminPassword) {
       { email: config.adminEmail, password: config.adminPassword, name: config.adminName },
       nowIso(),
     );
-    if (r !== 'unchanged') console.log(`[api] administrador ${config.adminEmail}: ${r === 'created' ? 'criado' : 'promovido'}.`);
+    if (r === 'conflict') {
+      console.warn(
+        `[api] já existe uma conta com o e-mail ${config.adminEmail} e a senha de ADMIN_PASSWORD não confere com a dela (ou ela entra só pelo Google): ` +
+          'a conta NÃO foi promovida a administrador. Entre com a senha dessa conta, ajuste ADMIN_PASSWORD para ela ou use outro ADMIN_EMAIL.',
+      );
+    } else if (r !== 'unchanged') console.log(`[api] administrador ${config.adminEmail}: ${r === 'created' ? 'criado' : 'promovido'}.`);
   }
 }
 
@@ -45,6 +51,7 @@ const app = createApp({ db, config, llm, scrape });
 const { sweepExpired } = app.locals.services as { sweepExpired: () => number };
 sweepExpired();
 setInterval(sweepExpired, 5 * MINUTE).unref();
+startRetention(db, config, systemClock); // prazos de guarda (ADR 0002): na partida e a cada 24 h
 
 const server = app.listen(config.port, () => {
   console.log(`[api] ${config.appName} em http://localhost:${config.port} · tutor: ${llm.mode} · fonte: ${config.scraperSource}`);

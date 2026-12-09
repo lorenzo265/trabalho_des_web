@@ -1,7 +1,7 @@
-import { describeDeadline, type ProjectionStatus } from '@edumind/contracts';
+import { assignmentState, describeDeadline, type AssignmentState, type ProjectionStatus } from '@edumind/contracts';
 import type { Db } from '../../db/db';
 import { weekdayName } from '../../lib/dates';
-import { actionableAssignments, isActionable, isOpenTopic, isToDo, loadStudentSituation, type StudentSituation } from '../situation';
+import { actionableAssignments, isOpenTopic, isStale, loadStudentSituation, type StudentSituation } from '../situation';
 
 /**
  * Contexto de estudo que o Professor Tutor recebe junto do prompt: um recorte da Situação do aluno (tópicos em
@@ -28,13 +28,15 @@ export interface StudyAssignment {
   title: string;
   dueDate: string;
   status: 'pendente' | 'entregue' | 'corrigido';
+  /** A situação do trabalho (regra de `packages/contracts`): o texto do Tutor depende dela, não do status cru do LEX. */
+  state: AssignmentState;
   grade: number | null;
 }
 
 export interface StudyData {
   today: string;
   /** `null` = conversa geral (visão de todas as disciplinas). */
-  subject: { name: string; topicTotal: number; topicDone: number } | null;
+  subject: { name: string; /** Nome no LEX (só quando o aluno deu um apelido diferente). */ officialName?: string | null; topicTotal: number; topicDone: number } | null;
   topics: StudyTopic[];
   lessons: StudyLesson[];
   assignments: StudyAssignment[];
@@ -88,6 +90,10 @@ export function clean(s: string | null | undefined, max = 100): string {
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
 }
 
+/** "Redes" ou, quando o aluno deu apelido: "Redes (no LEX: Redes de Computadores II)". */
+export const withLexName = (s: { name: string; officialName?: string | null }): string =>
+  s.officialName ? `${clean(s.name, 60)} (no LEX: ${clean(s.officialName, 80)})` : clean(s.name, 60);
+
 const fmtGrade = (g: number): string => String(Math.round(g * 100) / 100).replace('.', ',');
 
 // ---------------------------------------------------------------------------
@@ -131,17 +137,17 @@ export function studyDataFrom(s: StudentSituation, subjectId: number | null): St
     .map((l) => ({ ...withName(l.subjectId), date: l.date, start: l.start, end: l.end, topic: l.topic, room: l.room }));
   const inScope = s.assignments.filter((a) => nameOf.has(a.subjectId));
   const toDo = actionableAssignments({ ...s, assignments: inScope }).slice(0, MAX_PENDING_ASSIGNMENTS);
-  const staleAssignments = inScope.filter((a) => isToDo(a) && !isActionable(a, s.today)).length;
+  const staleAssignments = inScope.filter((a) => isStale(a, s.today)).length;
   // Só na conversa de uma disciplina: os corrigidos mais recentes.
-  const withGrade = scoped ? inScope.filter((a) => a.status === 'corrigido' && a.grade !== null).reverse().slice(0, MAX_GRADED) : [];
+  const withGrade = scoped ? inScope.filter((a) => assignmentState(a, s.today) === 'corrigido').reverse().slice(0, MAX_GRADED) : [];
   const p = focus?.projection;
 
   return {
     today: s.today,
-    subject: focus ? { name: focus.name, topicTotal: focus.topics.length, topicDone: focus.topics.filter((t) => !isOpenTopic(t)).length } : null,
+    subject: focus ? { name: focus.name, ...(focus.officialName && focus.officialName !== focus.name ? { officialName: focus.officialName } : {}), topicTotal: focus.topics.length, topicDone: focus.topics.filter((t) => !isOpenTopic(t)).length } : null,
     topics,
     lessons,
-    assignments: [...toDo, ...withGrade].map((a) => ({ ...withName(a.subjectId), title: a.title, dueDate: a.dueDate, status: a.status, grade: a.grade })),
+    assignments: [...toDo, ...withGrade].map((a) => ({ ...withName(a.subjectId), title: a.title, dueDate: a.dueDate, status: a.status, state: assignmentState(a, s.today), grade: a.grade })),
     staleAssignments,
     openTopicsBySubject: scoped
       ? []
@@ -169,7 +175,7 @@ export function renderStudyContext(d: StudyData): string | null {
   const lines: string[] = [`Hoje é ${d.today} (${weekdayName(d.today)}).`];
 
   if (d.subject) {
-    lines.push(`Disciplina em foco: ${clean(d.subject.name, 60)} — ${d.subject.topicDone} de ${d.subject.topicTotal} tópicos concluídos.`);
+    lines.push(`Disciplina em foco: ${withLexName(d.subject)} — ${d.subject.topicDone} de ${d.subject.topicTotal} tópicos concluídos.`);
   } else if (d.openTopicsBySubject.length) {
     lines.push('Tópicos em aberto por disciplina: ' + d.openTopicsBySubject.map((s) => `${clean(s.name, 40)} (${s.open})`).join('; ') + '.');
   }
@@ -192,7 +198,7 @@ export function renderStudyContext(d: StudyData): string | null {
     lines.push('Trabalhos:');
     for (const a of d.assignments) {
       lines.push(
-        a.status === 'pendente'
+        a.state === 'a_fazer'
           ? `- ${tag(a.subject)}${clean(a.title)} — prazo ${a.dueDate} (${describeDeadline(a.dueDate, d.today).label}), a fazer`
           : `- ${tag(a.subject)}${clean(a.title)} — ${a.status === 'entregue' ? 'aguardando nota' : a.status}${a.grade !== null ? `, nota ${fmtGrade(a.grade)}` : ''}`,
       );
@@ -237,7 +243,7 @@ export function gradesLine(g: StudyGrades): string {
 
 /** Resumo curto para o tutor de demonstração. */
 export function summarizeStudy(d: StudyData): StudyHint {
-  const next = d.assignments.find((a) => a.status === 'pendente' && a.dueDate >= d.today);
+  const next = d.assignments.find((a) => a.state === 'a_fazer' && a.dueDate >= d.today);
   return {
     openTopics: d.subject ? d.subject.topicTotal - d.subject.topicDone : d.openTopicsBySubject.reduce((n, s) => n + s.open, 0),
     nextDue: next ? { title: clean(next.title), dueDate: next.dueDate } : null,

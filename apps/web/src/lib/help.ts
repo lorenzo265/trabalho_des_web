@@ -1,3 +1,5 @@
+import { AI_DATA_FIELDS, type AiDataField } from '@edumind/contracts';
+
 /** Ajuda curta e contextual de cada tela (dica da aula: telas que precisam de help/treinamento). */
 export interface HelpContent {
   title: string;
@@ -30,7 +32,7 @@ export const HELP: Record<string, HelpContent> = {
     title: 'Como usar o Início',
     tips: [
       'Os cartões coloridos mostram o quanto você já concluiu de cada disciplina.',
-      'Em "Lembretes" aparecem os trabalhos que vencem em até 3 dias (ou venceram há até 7 dias). Toque no X para dispensar. Trabalhos a fazer que venceram há mais tempo ficam só na tela Aulas.',
+      'Em "Lembretes" aparecem os trabalhos que vencem em até 3 dias (ou venceram há até 7 dias). Toque no X para dispensar. Trabalhos a fazer que venceram há mais tempo ficam só na tela Trabalhos.',
       'Em "Metas de hoje", marque a caixinha quando terminar cada tarefa.',
       'Toque em "Tutor IA" para tirar uma dúvida a qualquer momento.',
     ],
@@ -40,7 +42,9 @@ export const HELP: Record<string, HelpContent> = {
     tips: [
       'Toque em "+ Adicionar nova matéria" para cadastrar nome, professor, local e cor.',
       'Abra uma disciplina para ver tópicos, aulas e trabalhos.',
-      'Disciplinas com o selo "Sincronizada" vieram da faculdade; você pode ajustar a cor e os tópicos.',
+      'Disciplinas com o selo "Sincronizada" vieram da faculdade; você pode ajustar a cor, o apelido e os tópicos. Nome e professor são do LEX.',
+      'Para tirar uma disciplina do LEX da sua tela, abra-a e toque em "Ocultar". Ela some das listas e do plano, e volta por "Ocultas" no fim desta tela.',
+      'Em "Períodos anteriores" ficam as disciplinas que o LEX parou de trazer: o histórico delas continua com você.',
     ],
   },
   subject: {
@@ -61,13 +65,15 @@ export const HELP: Record<string, HelpContent> = {
     ],
   },
   lessons: {
-    title: 'Como usar Aulas',
+    title: 'Como usar Trabalhos',
     tips: [
       'Com o LEX: arraste o botão "EduMind ← LEX" para a barra de favoritos uma vez. Depois, com o LEX aberto e logado, clique no favorito para trazer disciplinas, trabalhos e notas.',
       'No aviso do favorito, "Baixar materiais (.zip)" salva os arquivos de cada disciplina no seu computador, nas mesmas pastas do LEX.',
-      'Toque em "Sincronizar" para ler suas aulas e trabalhos direto da plataforma da faculdade (no LEX, só com a sessão enviada pelo modo avançado).',
+      'Toque em "Sincronizar" para ler suas disciplinas, trabalhos e notas direto da plataforma da faculdade (no LEX, só com a sessão enviada pelo modo avançado).',
       'A leitura é somente leitura: nada é enviado ou alterado na faculdade.',
-      'Use as setas para navegar entre as semanas.',
+      'Entregou um trabalho por e-mail ou em papel? Toque em "Entreguei fora do LEX" no trabalho: o app para de cobrar, e você desfaz com um clique. O LEX continua mostrando o que ele sabe.',
+      'Trabalho que some do LEX fica riscado, com o selo "Saiu do LEX", por 30 dias.',
+      'Em "Trabalhos e prazos", marque "Mostrar concluídos" para ver também o que já foi entregue ou corrigido. Se a faculdade passar a trazer aulas, a agenda da semana aparece aqui sozinha.',
     ],
   },
   tutor: {
@@ -111,10 +117,17 @@ export const HELP: Record<string, HelpContent> = {
 };
 
 /**
- * O que sai do app quando o Tutor usa uma IA real (Claude ou OpenRouter). Mantenha igual ao pedido montado em
- * `apps/api/src/modules/chat/turn.ts` e `study-context.ts`; no modo demonstração nada sai do servidor.
+ * O que sai do app quando o Tutor usa uma IA real (Claude ou OpenRouter). A lista vem de `AI_DATA_FIELDS`
+ * (`packages/contracts/src/ai.ts`), que um teste da API confere contra o pedido montado em
+ * `apps/api/src/modules/chat/turn.ts`; no modo demonstração nada sai do servidor.
+ * `provider` é o nome do provedor (`aiProvider` de `/api/config`); `shareMaterials` falso tira os trechos dos materiais
+ * (o aluno os desligou); com o OpenRouter, que não propõe mudanças, a lista de ids das propostas não vai.
  */
-export const AI_NOTICE =
-  'Para responder, o Tutor envia ao serviço de IA: seu primeiro nome e nível de estudo, a disciplina da conversa, seus tópicos, aulas e prazos, ' +
-  'seus trabalhos com as notas (e a média atual e quanto falta para a meta), o plano de estudos de hoje, trechos dos materiais da disciplina que se parecem com a sua pergunta e as últimas mensagens da conversa. ' +
-  'Seu e-mail, seu sobrenome e sua senha não são enviados.';
+export function aiNotice({ mode, provider, shareMaterials = true }: { mode: 'demo' | 'openrouter' | 'anthropic'; provider?: string; shareMaterials?: boolean }): string {
+  const parts = AI_DATA_FIELDS.filter((f: AiDataField) => !(f.proposalsOnly && mode === 'openrouter') && !(f.key === 'materials' && !shareMaterials)).map((f) => f.text);
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}` : (parts[0] ?? '');
+  return `Para responder, o Tutor envia ao serviço de IA${provider ? ` (${provider})` : ''}: ${list}. Seu e-mail, seu sobrenome e sua senha não são enviados.`;
+}
+
+/** O aviso completo (Claude, com os trechos dos materiais), sem o nome do provedor: para telas que não conhecem a configuração. */
+export const AI_NOTICE = aiNotice({ mode: 'anthropic' });

@@ -43,6 +43,16 @@ export const scrapeResultSchema = z.object({
 });
 export type ScrapeResult = z.infer<typeof scrapeResultSchema>;
 
+/**
+ * Uma leitura do LEX mais velha que a última importada é recusada (`stale_reading`), com esta tolerância para o relógio
+ * do navegador do aluno estar desajustado em relação ao do servidor.
+ */
+export const LEX_READING_TOLERANCE_MINUTES = 10;
+
+/** `reading` é mais velha que `lastFetchedAt` (a leitura da última importação) além da tolerância. Instantes ISO. */
+export const isStaleReading = (reading: string, lastFetchedAt: string | null): boolean =>
+  lastFetchedAt !== null && Date.parse(reading) < Date.parse(lastFetchedAt) - LEX_READING_TOLERANCE_MINUTES * 60_000;
+
 /** Limites da leitura enviada pelo favorito do LEX (o navegador do aluno leu o LEX e manda o resultado). */
 export const LEX_IMPORT_LIMITS = { courses: 60, itemsPerCourse: 500 } as const;
 

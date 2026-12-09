@@ -17,6 +17,14 @@ export const subjectSchema = z.object({
   doneCount: z.number().int(),
   /** Média desejada na disciplina (0–10); base da projeção de notas. */
   targetAverage: z.number(),
+  /** Nome que o LEX dá à disciplina; `null` em disciplina criada pelo aluno. `name` é o nome exibido (apelido ou este). */
+  officialName: z.string().nullable(),
+  /** Apelido do aluno para uma disciplina do LEX; `null` sem apelido. */
+  alias: z.string().nullable(),
+  /** Quando o aluno ocultou a disciplina; `null` enquanto aparece. */
+  hiddenAt: isoDateTime.nullable(),
+  /** Quando o LEX deixou de trazer a disciplina (período anterior); `null` enquanto traz. */
+  leftLexAt: isoDateTime.nullable(),
 });
 export type Subject = z.infer<typeof subjectSchema>;
 
@@ -34,6 +42,10 @@ export const subjectPatchSchema = z.object({
   room: z.string().trim().max(LIMITS.roomMax).nullable().optional(),
   color: hexColor.optional(),
   targetAverage: z.number().min(0, 'A média desejada vai de 0 a 10.').max(10, 'A média desejada vai de 0 a 10.').optional(),
+  /** Só em disciplina do LEX: o apelido do aluno (texto vazio ou `null` limpa). */
+  alias: z.string().trim().max(LIMITS.subjectNameMax).nullable().optional(),
+  /** Ocultar (`true`) ou mostrar de novo (`false`): a oculta sai das listas, do plano, dos lembretes e do Tutor. */
+  hidden: z.boolean().optional(),
 });
 export type SubjectPatch = z.input<typeof subjectPatchSchema>;
 

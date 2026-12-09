@@ -14,8 +14,12 @@ export interface UserRow {
   role: 'user' | 'admin';
   is_active: number;
   weekly_goal_minutes: number;
+  /** 1 = os trechos dos materiais vão ao serviço de IA junto da pergunta; 0 = o aluno desligou. */
+  ai_share_materials: number;
   created_at: string;
   last_login_at: string | null;
+  /** Quando marcou o aviso de privacidade ao criar a conta; `null` em conta anterior ao aviso. */
+  privacy_accepted_at: string | null;
 }
 
 export interface SessionRow {
@@ -59,6 +63,10 @@ export interface SubjectRow {
   topic_count: number;
   done_count: number;
   target_average: number;
+  official_name: string | null;
+  alias: string | null;
+  hidden_at: string | null;
+  left_lex_at: string | null;
 }
 
 export interface TopicRow {
@@ -83,6 +91,10 @@ export interface GoalRow {
   target_minutes: number | null;
   done: number;
   done_at: string | null;
+  topic_id: number | null;
+  topic_title: string | null;
+  assignment_id: number | null;
+  assignment_title: string | null;
 }
 
 export interface ThreadRow {
@@ -145,6 +157,8 @@ export interface AssignmentRow {
   status: 'pendente' | 'entregue' | 'corrigido';
   grade: number | null;
   weight: number;
+  delivered_outside_at: string | null;
+  left_lex_at: string | null;
   updated_at: string;
 }
 
@@ -171,6 +185,7 @@ export interface SyncRunRow {
   finished_at: string | null;
   stats_json: string | null;
   error: string | null;
+  fetched_at: string | null;
 }
 
 export interface MaterialRow {

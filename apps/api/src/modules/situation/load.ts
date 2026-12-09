@@ -28,6 +28,9 @@ export interface SituationAssignment {
   dueDate: string;
   status: 'pendente' | 'entregue' | 'corrigido';
   grade: number | null;
+  /** Entrega por fora do LEX (instante ISO) e saída do LEX (instante ISO); `null` enquanto não houver. */
+  deliveredOutsideAt: string | null;
+  leftLexAt: string | null;
   /** Peso do trabalho na média da disciplina, em % (0–100). */
   share: number;
   /**
@@ -48,7 +51,10 @@ export interface SituationLesson {
 
 export interface SituationSubject {
   id: number;
+  /** Nome exibido (o apelido do aluno, se houver). */
   name: string;
+  /** Nome no LEX; `null` em disciplina criada pelo aluno. */
+  officialName?: string | null;
   color: string;
   projection: GradeProjection;
   /** Na ordem do plano de ensino (posição). */
@@ -76,27 +82,29 @@ const MAX_FOLDERS = 4;
 
 export function loadStudentSituation(db: Db, userId: number, today: string): StudentSituation {
   const user = one<{ weekly_goal_minutes: number }>(db, 'select weekly_goal_minutes from users where id = ?', userId);
-  const subjects = all<{ id: number; name: string; color: string; target_average: number }>(
+  const subjects = all<{ id: number; name: string; official_name: string | null; color: string; target_average: number }>(
     db,
-    'select id, name, color, target_average from subjects where user_id = ? order by name collate nocase, id',
+    'select id, name, official_name, color, target_average from subjects where user_id = ? and hidden_at is null order by name collate nocase, id',
     userId,
   );
   const topics = all<{ id: number; subject_id: number; title: string; status: SituationTopic['status']; due_date: string | null; done_at: string | null }>(
     db,
     `select t.id, t.subject_id, t.title, t.status, t.due_date, t.done_at
      from topics t join subjects s on s.id = t.subject_id
-     where s.user_id = ? order by t.subject_id, t.position, t.id`,
+     where s.user_id = ? and s.hidden_at is null order by t.subject_id, t.position, t.id`,
     userId,
   );
-  const assignments = all<{ id: number; subject_id: number; title: string; due_date: string; status: SituationAssignment['status']; grade: number | null; weight: number; weight_informed: number }>(
+  const assignments = all<{ id: number; subject_id: number; title: string; due_date: string; status: SituationAssignment['status']; grade: number | null; weight: number; weight_informed: number; delivered_outside_at: string | null; left_lex_at: string | null }>(
     db,
-    'select id, subject_id, title, due_date, status, grade, weight, weight_informed from assignments where user_id = ? order by due_date, id',
+    `select a.id, a.subject_id, a.title, a.due_date, a.status, a.grade, a.weight, a.weight_informed, a.delivered_outside_at, a.left_lex_at
+     from assignments a join subjects s on s.id = a.subject_id
+     where a.user_id = ? and s.hidden_at is null order by a.due_date, a.id`,
     userId,
   );
   const lessons = all<{ subject_id: number; date: string; start_time: string; end_time: string; topic: string | null; room: string | null }>(
     db,
-    `select subject_id, date, start_time, end_time, topic, room from lessons
-     where user_id = ? and date between ? and ? order by date, start_time, id`,
+    `select l.subject_id, l.date, l.start_time, l.end_time, l.topic, l.room from lessons l join subjects s on s.id = l.subject_id
+     where l.user_id = ? and s.hidden_at is null and l.date between ? and ? order by l.date, l.start_time, l.id`,
     userId, addDays(today, -LESSONS_BACK_DAYS), addDays(today, LESSONS_AHEAD_DAYS),
   );
   const minutes = all<{ subject_id: number; minutes: number }>(
@@ -115,11 +123,14 @@ export function loadStudentSituation(db: Db, userId: number, today: string): Stu
   const gradeInputs = new Map<number, GradeInput[]>();
   for (const a of assignments) {
     const list = gradeInputs.get(a.subject_id) ?? [];
-    list.push({ id: a.id, title: a.title, dueDate: a.due_date, status: a.status, grade: a.grade, weight: a.weight });
+    list.push({
+      id: a.id, title: a.title, dueDate: a.due_date, status: a.status, grade: a.grade, weight: a.weight,
+      deliveredOutsideAt: a.delivered_outside_at, leftLexAt: a.left_lex_at,
+    });
     gradeInputs.set(a.subject_id, list);
   }
   const projections = new Map(
-    subjects.map((s) => [s.id, computeProjection(s.id, s.target_average, gradeInputs.get(s.id) ?? [])] as const),
+    subjects.map((s) => [s.id, computeProjection(s.id, s.target_average, gradeInputs.get(s.id) ?? [], today)] as const),
   );
   const shareOf = new Map<number, number>();
   for (const p of projections.values()) for (const i of p.items) shareOf.set(i.id, i.share);
@@ -132,6 +143,7 @@ export function loadStudentSituation(db: Db, userId: number, today: string): Stu
     subjects: subjects.map((s) => ({
       id: s.id,
       name: s.name,
+      officialName: s.official_name,
       color: s.color,
       projection: projections.get(s.id)!,
       topics: topics
@@ -153,6 +165,8 @@ export function loadStudentSituation(db: Db, userId: number, today: string): Stu
       dueDate: a.due_date,
       status: a.status,
       grade: a.grade,
+      deliveredOutsideAt: a.delivered_outside_at,
+      leftLexAt: a.left_lex_at,
       share: shareOf.get(a.id) ?? 0,
       defaultWeight: !weighted.has(a.subject_id),
     })),

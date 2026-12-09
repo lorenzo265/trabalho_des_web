@@ -2,7 +2,7 @@ import type { GradeProjection } from '@edumind/contracts';
 import { describeProjection, fmtNum, parseDecimal } from './grades';
 
 const base: GradeProjection = {
-  subjectId: 1, target: 7, average: 6, totalWeight: 4, gradedWeight: 2, remainingWeight: 2, gradedCount: 2, remainingCount: 2,
+  subjectId: 1, target: 7, average: 6, totalWeight: 4, gradedWeight: 2, remainingWeight: 2, gradedCount: 2, staleCount: 0, remainingCount: 2,
   needed: 8, worstCase: 3, bestCase: 8, status: 'possible', items: [],
 };
 const d = (over: Partial<GradeProjection>) => describeProjection({ ...base, ...over });

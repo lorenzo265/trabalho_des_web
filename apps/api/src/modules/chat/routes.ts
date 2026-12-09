@@ -14,9 +14,21 @@ const THREAD_SQL = `
   select c.*, s.name as subject_name, s.color as subject_color
   from chat_threads c left join subjects s on s.id = c.subject_id`;
 
+const aiKey = (userId: number): string => `ai:${userId}`;
+
+/** 429 do teto diário: diz quantas perguntas eram e quando o Tutor volta (em horas, ou em minutos se falta menos de uma). */
+function aiDailyLimit(retryAfterSeconds: number, limit: number): HttpError {
+  const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+  const when = minutes < 60 ? `${minutes} min` : `${Math.ceil(minutes / 60)} h`;
+  return new HttpError(429, 'ai_daily_limit', `Você usou as ${limit} perguntas de hoje ao Professor Tutor. Ele volta a responder em cerca de ${when}.`, {
+    'Retry-After': String(retryAfterSeconds),
+  });
+}
+
 export function chatRoutes(ctx: Ctx): Router {
   const r = Router();
-  const { db, llm } = ctx;
+  const { db, llm, config } = ctx;
+  const aiCapped = llm.mode !== 'demo';
   r.use('/chats', requireAuth);
 
   const ownedThread = (userId: number, id: number): ThreadRow => {
@@ -24,6 +36,12 @@ export function chatRoutes(ctx: Ctx): Router {
     if (!t) throw notFound('Conversa');
     return t;
   };
+
+  // Quantas perguntas ainda cabem hoje (o Tutor mostra "restam N"). Sem teto (demonstração): `null` nos dois. Declarada antes
+  // das rotas com `:id`, que não a confundem porque esta é só GET e as de `:id` com GET terminam em `/messages`.
+  r.get('/chats/quota', (req, res) => {
+    res.json(aiCapped ? { limit: config.aiDailyLimit, remaining: ctx.aiDaily.remaining(aiKey(req.auth!.user.id)) } : { limit: null, remaining: null });
+  });
 
   r.get('/chats', (req, res) => {
     const subjectId = qsInt(req, 'subjectId');
@@ -73,7 +91,11 @@ export function chatRoutes(ctx: Ctx): Router {
     if (ctx.activeStreams.has(user.id)) {
       throw new HttpError(429, 'stream_busy', 'Aguarde o Professor Tutor terminar a resposta anterior.');
     }
+    // Teto diário (ADR 0003): só com IA real, porque é ela que gasta crédito; a demonstração é de graça.
+    const daily = aiCapped ? ctx.aiDaily.retryAfter(aiKey(user.id)) : null;
+    if (daily !== null) throw aiDailyLimit(daily, config.aiDailyLimit);
     ctx.limiters.chat.hit(String(user.id));
+    if (aiCapped) ctx.aiDaily.hit(aiKey(user.id));
     ctx.activeStreams.add(user.id);
 
     const abort = new AbortController();

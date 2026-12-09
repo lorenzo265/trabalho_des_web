@@ -4,85 +4,138 @@ import { assignmentSchema, gradeProjectionSchema, subjectSchema, type ScrapeResu
 import { computeProjection, type GradeInput } from '../src/modules/grades/calc';
 import { makeApp, sampleScrape, signup } from './helpers';
 
+/** Dia dos testes puros: os prazos de `item` (11 a 14 de novembro) ainda não venceram. */
+const TODAY = '2026-11-01';
+
 const item = (id: number, grade: number | null, weight = 1, over: Partial<GradeInput> = {}): GradeInput => ({
-  id, title: `T${id}`, dueDate: `2026-11-${String(10 + id).padStart(2, '0')}`, status: grade === null ? 'pendente' : 'corrigido', grade, weight, ...over,
+  id, title: `T${id}`, dueDate: `2026-11-${String(10 + id).padStart(2, '0')}`, status: grade === null ? 'pendente' : 'corrigido', grade, weight,
+  deliveredOutsideAt: null, leftLexAt: null, ...over,
 });
 
 describe('computeProjection (puro)', () => {
   it('sem trabalhos: sem dados', () => {
-    expect(computeProjection(1, 7, [])).toMatchObject({
+    expect(computeProjection(1, 7, [], TODAY)).toMatchObject({
       status: 'no_data', average: null, needed: null, worstCase: null, bestCase: null, totalWeight: 0, items: [],
     });
   });
 
   it('nada lançado ainda: precisa tirar a própria meta nos restantes', () => {
-    const p = computeProjection(1, 7, [item(1, null), item(2, null), item(3, null)]);
+    const p = computeProjection(1, 7, [item(1, null), item(2, null), item(3, null)], TODAY);
     expect(p).toMatchObject({ status: 'possible', average: null, needed: 7, worstCase: 0, bestCase: 10, gradedCount: 0, remainingCount: 3 });
   });
 
   it('manter o ritmo basta (precisa de menos que a média atual)', () => {
-    const p = computeProjection(1, 7, [item(1, 8), item(2, 6), item(3, null, 2)]);
+    const p = computeProjection(1, 7, [item(1, 8), item(2, 6), item(3, null, 2)], TODAY);
     // pontos 14, peso total 4, restante 2 → (28 − 14) ÷ 2 = 7 e a média atual também é 7
     expect(p).toMatchObject({ average: 7, needed: 7, status: 'on_track', worstCase: 3.5, bestCase: 8.5 });
   });
 
   it('precisa melhorar o ritmo, mas é possível', () => {
-    const p = computeProjection(1, 7, [item(1, 5), item(2, 5), item(3, null), item(4, null)]);
+    const p = computeProjection(1, 7, [item(1, 5), item(2, 5), item(3, null), item(4, null)], TODAY);
     expect(p).toMatchObject({ average: 5, needed: 9, status: 'possible' });
   });
 
   it('meta fora de alcance: mostra o quanto precisaria (acima de 10) e o melhor caso', () => {
-    const p = computeProjection(1, 7, [item(1, 2), item(2, 2), item(3, null)]);
+    const p = computeProjection(1, 7, [item(1, 2), item(2, 2), item(3, null)], TODAY);
     expect(p).toMatchObject({ needed: 17, status: 'impossible', bestCase: 4.67, worstCase: 1.33 });
   });
 
   it('meta já garantida: mesmo zerando os restantes a média fecha na meta', () => {
-    const p = computeProjection(1, 6, [item(1, 10), item(2, 10), item(3, null)]);
+    const p = computeProjection(1, 6, [item(1, 10), item(2, 10), item(3, null)], TODAY);
     expect(p).toMatchObject({ status: 'achieved', needed: 0, worstCase: 6.67 });
   });
 
   it('exatamente na fronteira da meta conta como garantida (needed = 0)', () => {
-    const p = computeProjection(1, 6, [item(1, 9), item(2, 9), item(3, null)]); // pontos 18 = 6 × 3
+    const p = computeProjection(1, 6, [item(1, 9), item(2, 9), item(3, null)], TODAY); // pontos 18 = 6 × 3
     expect(p.status).toBe('achieved');
     expect(p.needed).toBe(0);
   });
 
   it('tudo lançado: aprovado na fronteira (média = meta) e reprovado abaixo', () => {
-    expect(computeProjection(1, 7, [item(1, 8), item(2, 6)])).toMatchObject({ status: 'final_ok', average: 7, needed: null, remainingCount: 0 });
-    expect(computeProjection(1, 7, [item(1, 7), item(2, 6.98)])).toMatchObject({ status: 'final_fail', average: 6.99 });
+    expect(computeProjection(1, 7, [item(1, 8), item(2, 6)], TODAY)).toMatchObject({ status: 'final_ok', average: 7, needed: null, remainingCount: 0 });
+    expect(computeProjection(1, 7, [item(1, 7), item(2, 6.98)], TODAY)).toMatchObject({ status: 'final_fail', average: 6.99 });
   });
 
   it('ponto flutuante não vira reprovação: pesos 0,1 e 0,2 com nota 7 dão média 7', () => {
-    const p = computeProjection(1, 7, [item(1, 7, 0.1), item(2, 7, 0.2)]);
+    const p = computeProjection(1, 7, [item(1, 7, 0.1), item(2, 7, 0.2)], TODAY);
     expect(p.status).toBe('final_ok');
     expect(p.average).toBe(7);
   });
 
   it('pesos diferentes mudam a média e a projeção', () => {
-    const p = computeProjection(1, 7, [item(1, 10, 3), item(2, 4, 1), item(3, null, 2)]);
+    const p = computeProjection(1, 7, [item(1, 10, 3), item(2, 4, 1), item(3, null, 2)], TODAY);
     // média = (30 + 4) ÷ 4 = 8,5 · precisa (7 × 6 − 34) ÷ 2 = 4
     expect(p).toMatchObject({ average: 8.5, needed: 4, status: 'on_track', totalWeight: 6, gradedWeight: 4, remainingWeight: 2 });
   });
 
   it('entregue sem nota ainda conta como restante', () => {
-    const p = computeProjection(1, 7, [item(1, 8), item(2, null, 1, { status: 'entregue' })]);
+    const p = computeProjection(1, 7, [item(1, 8), item(2, null, 1, { status: 'entregue' })], TODAY);
     expect(p.remainingCount).toBe(1);
     expect(p.needed).toBe(6);
   });
 
   it('nota zero é nota (não é "sem nota")', () => {
-    const p = computeProjection(1, 7, [item(1, 0), item(2, null)]);
+    const p = computeProjection(1, 7, [item(1, 0), item(2, null)], TODAY);
     expect(p).toMatchObject({ gradedCount: 1, average: 0, needed: 14, status: 'impossible' });
   });
 
   it('lista os trabalhos por prazo e informa o peso de cada um em %', () => {
-    const p = computeProjection(1, 7, [item(3, null, 2), item(1, 8, 1), item(2, 6, 1)]);
+    const p = computeProjection(1, 7, [item(3, null, 2), item(1, 8, 1), item(2, 6, 1)], TODAY);
     expect(p.items.map((i) => [i.id, i.share])).toEqual([[1, 25], [2, 25], [3, 50]]);
     expect(p.items.reduce((s, i) => s + i.share, 0)).toBe(100);
   });
 
+  describe('trabalho antigo e trabalho que saiu do LEX', () => {
+    // item(n) vence em 2026-11-(10+n); em 2026-11-20 o 1 venceu há 9 dias (antigo) e o 2 há 8 (antigo); o 3 há 7 (ainda cobrado).
+    const LATE = '2026-11-20';
+
+    it('o antigo conta zero na média final e não é restante', () => {
+      const p = computeProjection(1, 7, [item(1, 10), item(2, null)], LATE);
+      expect(p).toMatchObject({ remainingCount: 0, remainingWeight: 0, gradedCount: 1, staleCount: 1, average: 5, status: 'final_fail', worstCase: 5, bestCase: 5 });
+      expect(p.items.map((i) => i.share)).toEqual([50, 50]);
+    });
+
+    it('o antigo mantém o peso: os restantes precisam compensar o zero', () => {
+      const p = computeProjection(1, 7, [item(1, null, 2, { dueDate: '2026-11-01' }), item(2, 10), item(3, null)], LATE);
+      // 1 é antigo (peso 2, nota 0), 2 tem 10, 3 vence 2026-11-13 (venceu há 7 dias: restante). pontos 10, total 4
+      expect(p).toMatchObject({ gradedCount: 1, staleCount: 1, remainingCount: 1, totalWeight: 4, needed: 18, status: 'impossible' });
+    });
+
+    it('vencido há exatamente 7 dias ainda é restante; há 8 já é antigo', () => {
+      const seven = computeProjection(1, 7, [item(1, null, 1, { dueDate: '2026-11-13' })], LATE);
+      expect(seven).toMatchObject({ remainingCount: 1, gradedCount: 0, status: 'possible' });
+      const eight = computeProjection(1, 7, [item(1, null, 1, { dueDate: '2026-11-12' })], LATE);
+      expect(eight).toMatchObject({ remainingCount: 0, gradedCount: 0, staleCount: 1, average: 0, status: 'final_fail' });
+    });
+
+    it('entregue sem nota e entregue por fora não são antigos, mesmo vencidos há meses', () => {
+      const p = computeProjection(
+        1, 7,
+        [item(1, null, 1, { status: 'entregue', dueDate: '2026-09-01' }), item(2, null, 1, { deliveredOutsideAt: '2026-09-02T12:00:00.000Z', dueDate: '2026-09-01' })],
+        LATE,
+      );
+      expect(p).toMatchObject({ remainingCount: 2, gradedCount: 0 });
+    });
+
+    it('o que saiu do LEX fica de fora: peso 0, sem nota zero e sem entrar na contagem', () => {
+      const p = computeProjection(1, 7, [item(1, 8), item(2, null, 3, { leftLexAt: '2026-11-05T10:00:00.000Z' }), item(3, null)], TODAY);
+      expect(p).toMatchObject({ totalWeight: 2, remainingWeight: 1, gradedCount: 1, remainingCount: 1, average: 8, needed: 6 });
+      expect(p.items.find((i) => i.id === 2)).toMatchObject({ share: 0, leftLexAt: '2026-11-05T10:00:00.000Z' });
+      expect(p.items.filter((i) => i.id !== 2).map((i) => i.share)).toEqual([50, 50]);
+    });
+
+    it('um que saiu do LEX e antigo não vira zero', () => {
+      const p = computeProjection(1, 7, [item(1, 9), item(2, null, 1, { leftLexAt: '2026-11-05T10:00:00.000Z', dueDate: '2026-09-01' })], LATE);
+      expect(p).toMatchObject({ average: 9, gradedCount: 1, remainingCount: 0, status: 'final_ok' });
+    });
+
+    it('só o que saiu do LEX: sem dados', () => {
+      expect(computeProjection(1, 7, [item(1, null, 1, { leftLexAt: '2026-11-05T10:00:00.000Z' })], TODAY)).toMatchObject({ status: 'no_data', totalWeight: 0 });
+    });
+  });
+
   it('arredonda para 2 casas sem ruído', () => {
-    const p = computeProjection(1, 7, [item(1, 8.333), item(2, null, 3)]);
+    const p = computeProjection(1, 7, [item(1, 8.333), item(2, null, 3)], TODAY);
     expect(p.average).toBe(8.33);
     expect(Number.isInteger(p.needed! * 100)).toBe(true);
   });
@@ -111,6 +164,18 @@ describe('GET /subjects/:id/grades', () => {
     const p = gradeProjectionSchema.parse(res.body);
     expect(p).toMatchObject({ subjectId: dm.id, target: 7, average: null, needed: 7, status: 'possible', remainingCount: 1 });
     expect(p.items[0]).toMatchObject({ title: 'Projeto G2', weight: 1, share: 100, grade: null });
+  });
+
+  it('usa o "hoje" do aluno: o mesmo trabalho é restante no prazo e zero depois de 7 dias de atraso', async () => {
+    const { agent, dm } = await withSync();
+    const due = (await agent.get(`/api/subjects/${dm.id}/grades`)).body.items[0].dueDate as string;
+    const on = gradeProjectionSchema.parse((await agent.get(`/api/subjects/${dm.id}/grades?today=${due}`)).body);
+    expect(on).toMatchObject({ remainingCount: 1, gradedCount: 0 });
+    const [y, m, d] = due.split('-').map(Number);
+    const later = new Date(Date.UTC(y!, m! - 1, d! + 8)).toISOString().slice(0, 10);
+    const stale = gradeProjectionSchema.parse((await agent.get(`/api/subjects/${dm.id}/grades?today=${later}`)).body);
+    expect(stale).toMatchObject({ remainingCount: 0, gradedCount: 0, staleCount: 1, average: 0, status: 'final_fail' });
+    expect((await agent.get(`/api/subjects/${dm.id}/grades?today=2026-02-31`)).status).toBe(422);
   });
 
   it('disciplina sem trabalhos: sem dados', async () => {

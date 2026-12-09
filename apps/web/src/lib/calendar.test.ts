@@ -5,7 +5,7 @@ const lesson = (id: number, date: string, start: string, over: Partial<Lesson> =
   id, subjectId: 1, subjectName: 'BD', subjectColor: '#2563EB', date, start, end: '20:30', topic: null, room: null, ...over,
 });
 const assignment = (id: number, dueDate: string, title: string): Assignment => ({
-  id, subjectId: 1, subjectName: 'BD', subjectColor: '#2563EB', title, description: null, dueDate, status: 'pendente', grade: null, weight: 1,
+  id, subjectId: 1, subjectName: 'BD', subjectColor: '#2563EB', title, description: null, dueDate, status: 'pendente', grade: null, weight: 1, deliveredOutsideAt: null, leftLexAt: null,
 });
 
 describe('meses', () => {
@@ -72,6 +72,12 @@ describe('groupByDate', () => {
     ]);
     expect([...map.keys()].sort()).toEqual(['2026-11-06', '2026-11-09', '2026-11-20']);
     expect(map.get('2026-11-01')).toBeUndefined();
+  });
+
+  it('trabalho que saiu do LEX não é prazo e fica fora do calendário', () => {
+    const gone: Assignment = { ...assignment(9, '2026-11-06', 'Sumiu'), leftLexAt: '2026-11-05T12:00:00.000Z' };
+    const map = groupByDate([], [assignment(1, '2026-11-06', 'Fica'), gone]);
+    expect(map.get('2026-11-06')!.map((e) => (e.kind === 'assignment' ? e.assignment.title : ''))).toEqual(['Fica']);
   });
 
   it('vazio gera mapa vazio', () => expect(groupByDate([], []).size).toBe(0));

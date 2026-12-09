@@ -18,7 +18,7 @@ const routes = (extra: Record<string, unknown> = {}) => ({
 
 /** Cronômetro que começou `hours` horas antes do "agora" fixo do teste. */
 const startTimer = (hours: number) =>
-  localStorage.setItem('edumind_timer', JSON.stringify({ subjectId: 1, startedAt: new Date(NOW.getTime() - hours * 3600_000).toISOString() }));
+  localStorage.setItem('edumind_timer_1', JSON.stringify({ subjectId: 1, startedAt: new Date(NOW.getTime() - hours * 3600_000).toISOString() }));
 
 describe('Progresso: limites vêm de packages/contracts', () => {
   beforeEach(() => {
@@ -64,6 +64,17 @@ describe('Progresso: limites vêm de packages/contracts', () => {
   });
 
   describe('cronômetro', () => {
+    it('a chave leva o id do aluno: o cronômetro de outro aluno do aparelho não aparece, e a chave antiga é descartada', async () => {
+      localStorage.setItem('edumind_timer', JSON.stringify({ subjectId: 1, startedAt: new Date(NOW.getTime() - 3600_000).toISOString() }));
+      localStorage.setItem('edumind_timer_2', JSON.stringify({ subjectId: 1, startedAt: new Date(NOW.getTime() - 3600_000).toISOString() }));
+      stubApi(routes());
+      renderWithProviders(<ProgressPage />);
+      expect(await screen.findByRole('button', { name: /Iniciar/ })).toBeInTheDocument(); // aluno 1: sem cronômetro rodando
+      expect(screen.queryByRole('button', { name: /Parar e salvar/ })).not.toBeInTheDocument();
+      expect(localStorage.getItem('edumind_timer')).toBeNull();
+      expect(localStorage.getItem('edumind_timer_2')).not.toBeNull(); // o do outro aluno não é mexido
+    });
+
     it('até 12 h salva direto, com os minutos medidos', async () => {
       startTimer(2);
       const api = stubApi(routes({ 'POST /api/study-sessions': { ...session, minutes: 120 } }));
@@ -89,7 +100,7 @@ describe('Progresso: limites vêm de packages/contracts', () => {
       expect(within(dialog).getByLabelText('Dia')).toHaveValue('2026-11-05'); // o cronômetro começou ontem às 23h
       expect(api.called('POST /api/study-sessions')).toHaveLength(0);
       // o tempo não fica preso no aparelho: o cronômetro foi encerrado
-      expect(localStorage.getItem('edumind_timer')).toBeNull();
+      expect(localStorage.getItem('edumind_timer_1')).toBeNull();
       expect(screen.queryByRole('button', { name: /Parar e salvar/ })).not.toBeInTheDocument();
 
       // o aluno corrige para o que estudou de verdade e salva
@@ -116,5 +127,85 @@ describe('Progresso: limites vêm de packages/contracts', () => {
       expect(await within(dialog).findByText(`Informe os minutos (1 a ${LIMITS.studyMinutesMax}).`)).toBeInTheDocument();
       expect(api.called('POST /api/study-sessions')).toHaveLength(0);
     });
+  });
+});
+
+describe('Progresso: sessões recentes (corrigir e apagar)', () => {
+  const item = (over: Record<string, unknown> = {}) => ({
+    id: 7, subjectId: 1, subjectName: 'Banco de Dados', subjectColor: '#2563EB', startedAt: '2026-11-05T20:00:00.000Z', day: '2026-11-05', minutes: 90, ...over,
+  });
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('lista as sessões dos últimos 30 dias, com disciplina, dia e tempo', async () => {
+    const api = stubApi(routes({ 'GET /api/study-sessions': { items: [item(), item({ id: 8, day: '2026-11-04', minutes: 25 })] } }));
+    renderWithProviders(<ProgressPage />);
+    const list = await screen.findByRole('list', { name: 'Sessões recentes' });
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]!).getByText('Banco de Dados')).toBeInTheDocument();
+    expect(within(rows[0]!).getByText(/1h 30min/)).toBeInTheDocument();
+    expect(api.called('GET /api/study-sessions')[0]!.query).toContain('from=2026-10-08');
+  });
+
+  it('sem sessões, explica como registrar', async () => {
+    stubApi(routes({ 'GET /api/study-sessions': { items: [] } }));
+    renderWithProviders(<ProgressPage />);
+    expect(await screen.findByText(/Nenhuma sessão nos últimos 30 dias/)).toBeInTheDocument();
+  });
+
+  it('editar: abre com os valores atuais e manda só o PATCH da sessão, recarregando as estatísticas', async () => {
+    const api = stubApi(routes({
+      'GET /api/study-sessions': { items: [item()] },
+      'PATCH /api/study-sessions/7': item({ minutes: 60 }),
+    }));
+    renderWithProviders(<ProgressPage />);
+    await userEvent.click(await screen.findByRole('button', { name: /Editar sessão de Banco de Dados/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Corrigir sessão de estudo')).toBeInTheDocument();
+    const minutes = within(dialog).getByLabelText('Quanto tempo (minutos)');
+    expect(minutes).toHaveValue('90');
+    expect(within(dialog).getByLabelText('Dia')).toHaveValue('2026-11-05');
+    await userEvent.clear(minutes);
+    await userEvent.type(minutes, '60');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(api.called('PATCH /api/study-sessions/7')).toHaveLength(1));
+    expect(api.called('PATCH /api/study-sessions/7')[0]!.body).toEqual({ subjectId: 1, day: '2026-11-05', minutes: 60 });
+    expect(api.called('POST /api/study-sessions')).toHaveLength(0);
+    await waitFor(() => expect(api.called('GET /api/stats/week').length).toBeGreaterThan(1));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('editar: minutos acima do limite são recusados antes de ir à API', async () => {
+    const api = stubApi(routes({ 'GET /api/study-sessions': { items: [item()] } }));
+    renderWithProviders(<ProgressPage />);
+    await userEvent.click(await screen.findByRole('button', { name: /Editar sessão de Banco de Dados/ }));
+    const dialog = await screen.findByRole('dialog');
+    const minutes = within(dialog).getByLabelText('Quanto tempo (minutos)');
+    await userEvent.clear(minutes);
+    await userEvent.type(minutes, '721');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    expect(await within(dialog).findByText(`Informe os minutos (1 a ${LIMITS.studyMinutesMax}).`)).toBeInTheDocument();
+    expect(api.called('PATCH /api/study-sessions/7')).toHaveLength(0);
+  });
+
+  it('apagar: pede confirmação, chama o DELETE e recarrega as estatísticas; cancelar não apaga', async () => {
+    const api = stubApi(routes({ 'GET /api/study-sessions': { items: [item()] }, 'DELETE /api/study-sessions/7': null }));
+    renderWithProviders(<ProgressPage />);
+    await userEvent.click(await screen.findByRole('button', { name: /Apagar sessão de Banco de Dados/ }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancelar' }));
+    expect(api.called('DELETE /api/study-sessions/7')).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole('button', { name: /Apagar sessão de Banco de Dados/ }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Apagar' }));
+    await waitFor(() => expect(api.called('DELETE /api/study-sessions/7')).toHaveLength(1));
+    await waitFor(() => expect(api.called('GET /api/stats/week').length).toBeGreaterThan(1));
+    await waitFor(() => expect(api.called('GET /api/study-sessions').length).toBeGreaterThan(1));
   });
 });

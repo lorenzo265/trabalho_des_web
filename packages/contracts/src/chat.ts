@@ -43,6 +43,16 @@ export const threadWithMessagesSchema = z.object({
 });
 export type ThreadWithMessages = z.infer<typeof threadWithMessagesSchema>;
 
+/**
+ * `GET /api/chats/quota`: quantas perguntas ao Tutor ainda cabem no teto diário de IA (ADR 0003). Com `null` nos dois (modo
+ * demonstração) não há teto. O aviso "restam N perguntas hoje" do Tutor lê daqui.
+ */
+export const aiQuotaSchema = z.object({
+  limit: z.number().int().nullable(),
+  remaining: z.number().int().nullable(),
+});
+export type AiQuota = z.infer<typeof aiQuotaSchema>;
+
 export const sseTokenSchema = z.object({ t: z.string() });
 export const sseErrorSchema = z.object({ code: z.string(), message: z.string() });
 

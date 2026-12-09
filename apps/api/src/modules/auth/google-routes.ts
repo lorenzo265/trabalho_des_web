@@ -1,10 +1,12 @@
 import { Router, type Request, type Response } from 'express';
-import { LIMITS } from '@edumind/contracts';
+import { googleSignupInputSchema, LIMITS, type GoogleSignupPending } from '@edumind/contracts';
 import { MINUTE } from '../../clock';
 import type { Ctx } from '../../context';
 import { run } from '../../db/db';
 import type { UserRow } from '../../db/rows';
-import { clientIp } from '../../lib/http';
+import { HttpError, tooMany } from '../../lib/errors';
+import { clientIp, parseBody } from '../../lib/http';
+import { toUser } from '../../lib/mappers';
 import { readCookie } from '../../lib/tokens';
 import { GoogleError, newPkce, newState, type GoogleProfile } from './google';
 import { sessionCookie, sessionMeta } from './session-cookie';
@@ -16,6 +18,10 @@ const COOKIE_PATH = '/api/auth/google';
 const TTL = 10 * MINUTE;
 const MAX_PENDING = 1000;
 
+/** Cookie da conta nova que espera o aceite do aviso de privacidade (só leva a chave da espera, nunca o perfil). */
+export const GOOGLE_SIGNUP_COOKIE = 'edumind_google_signup';
+const SIGNUP_PATH = '/api/auth/google/cadastro';
+
 /** Tentativa em andamento, guardada só no servidor; o cookie leva apenas o `state`. */
 interface Pending {
   verifier: string;
@@ -23,6 +29,13 @@ interface Pending {
   next: string;
   /** Conectar o Google a esta conta (já logada) em vez de entrar. */
   linkUserId: number | null;
+  expiresAt: number;
+}
+
+/** Conta Google nova esperando o aluno ler e aceitar o aviso de privacidade; nada foi criado ainda. */
+interface PendingSignup {
+  profile: GoogleProfile;
+  next: string;
   expiresAt: number;
 }
 
@@ -36,7 +49,9 @@ export function safeNext(v: unknown): string {
 /**
  * Login com Google (OAuth 2.0 + OpenID Connect, fluxo de código com PKCE, todo no servidor).
  * - `GET /api/auth/google?next=/caminho` começa o login; `?conectar=1` (logado) conecta o Google à conta atual.
- * - `GET /api/auth/google/callback` recebe o retorno do Google, abre a sessão e registra o método `google` no log.
+ * - `GET /api/auth/google/callback` recebe o retorno do Google, abre a sessão e registra o método `google` no log. Conta
+ *   NOVA não é criada aí: o aluno vai para `/cadastro/google`, lê o aviso de privacidade e só então
+ *   `POST /api/auth/google/cadastro` cria a conta (e abre a sessão). `GET` dessa rota diz de quem é a espera; `DELETE` cancela.
  * Erros voltam para `/login?erro=<código>` (ou `/perfil?google=<código>` ao conectar).
  */
 export function googleRoutes(ctx: Ctx): Router {
@@ -45,6 +60,8 @@ export function googleRoutes(ctx: Ctx): Router {
   const session = sessionCookie(config);
   const stateCookie = { httpOnly: true, sameSite: 'lax' as const, secure: config.cookieSecure, path: COOKIE_PATH };
   const pending = new Map<string, Pending>();
+  const signupCookie = { httpOnly: true, sameSite: 'strict' as const, secure: config.cookieSecure, path: SIGNUP_PATH };
+  const signups = new Map<string, PendingSignup>();
   const nowMs = () => ctx.clock().getTime();
 
   function remember(state: string, p: Pending): void {
@@ -59,6 +76,21 @@ export function googleRoutes(ctx: Ctx): Router {
     pending.delete(state);
     return p && p.expiresAt > nowMs() ? p : null;
   }
+
+  function rememberSignup(key: string, p: PendingSignup): void {
+    const now = nowMs();
+    for (const [k, v] of signups) if (v.expiresAt <= now) signups.delete(k);
+    while (signups.size >= MAX_PENDING) signups.delete(signups.keys().next().value!);
+    signups.set(key, p);
+  }
+
+  /** A espera deste navegador (pelo cookie), se ainda vale. */
+  function peekSignup(req: Request): { key: string; signup: PendingSignup } | null {
+    const key = readCookie(req.headers.cookie, GOOGLE_SIGNUP_COOKIE);
+    const signup = key ? signups.get(key) : undefined;
+    return key && signup && signup.expiresAt > nowMs() ? { key, signup } : null;
+  }
+  const signupExpired = () => new HttpError(410, 'signup_expired', 'A tentativa de criar a conta expirou. Entre com o Google de novo.');
 
   r.get('/auth/google', (req, res) => {
     const linking = req.query.conectar === '1';
@@ -110,6 +142,50 @@ export function googleRoutes(ctx: Ctx): Router {
     }
   });
 
+  r.get('/auth/google/cadastro', (req, res) => {
+    const found = peekSignup(req);
+    if (!found) throw signupExpired();
+    const body: GoogleSignupPending = { email: found.signup.profile.email, name: displayName(found.signup.profile) };
+    res.json(body);
+  });
+
+  r.post('/auth/google/cadastro', (req, res) => {
+    parseBody(googleSignupInputSchema, req.body); // sem o aceite nada acontece, e a espera continua valendo
+    const found = peekSignup(req);
+    if (!found) throw signupExpired();
+    const { profile, next } = found.signup;
+    const ip = clientIp(req);
+    const wait = limiters.register.retryAfter(ip);
+    if (wait !== null) throw tooMany(wait);
+    // Passou o tempo da espera: o Google pode ter sido ligado a outra conta, ou o e-mail ter sido cadastrado.
+    if (findUserByGoogleSub(db, profile.sub) || findUserByEmail(db, profile.email)) {
+      signups.delete(found.key);
+      res.clearCookie(GOOGLE_SIGNUP_COOKIE, signupCookie);
+      throw new HttpError(409, 'email_taken', 'Este e-mail já está cadastrado. Entre com e-mail e senha.');
+    }
+    limiters.register.hit(ip);
+    signups.delete(found.key);
+    const user = insertUser(db, {
+      name: displayName(profile),
+      email: profile.email,
+      passwordHash: '',
+      googleSub: profile.sub,
+      privacyAcceptedAt: ctx.now(),
+      createdAt: ctx.now(),
+    });
+    const { token } = access.openSession(user, 'google', sessionMeta(req));
+    session.set(res, token);
+    res.clearCookie(GOOGLE_SIGNUP_COOKIE, signupCookie);
+    res.status(201).json({ user: toUser(findUserById(db, user.id)!), next });
+  });
+
+  r.delete('/auth/google/cadastro', (req, res) => {
+    const found = peekSignup(req);
+    if (found) signups.delete(found.key);
+    res.clearCookie(GOOGLE_SIGNUP_COOKIE, signupCookie);
+    res.status(204).end();
+  });
+
   /** Conecta o Google à conta logada (o aluno provou a senha antes; o e-mail pode ser outro). */
   function link(res: Response, userId: number, profile: GoogleProfile): void {
     const owner = findUserByGoogleSub(db, profile.sub);
@@ -121,21 +197,17 @@ export function googleRoutes(ctx: Ctx): Router {
   }
 
   function signIn(req: Request, res: Response, next: string, profile: GoogleProfile, fail: (code: string) => void): void {
-    let user: UserRow | undefined = findUserByGoogleSub(db, profile.sub);
+    const user: UserRow | undefined = findUserByGoogleSub(db, profile.sub);
     if (!user) {
       // Conta com o mesmo e-mail e sem Google: NÃO liga sozinho. O cadastro por senha não confirma o e-mail, então
       // quem criou a conta pode não ser o dono do e-mail. O dono conecta o Google no Perfil, depois de entrar.
       if (findUserByEmail(db, profile.email)) return fail('google_email_cadastrado');
-      const ip = clientIp(req);
-      if (limiters.register.retryAfter(ip) !== null) return fail('muitas_tentativas');
-      limiters.register.hit(ip);
-      user = insertUser(db, {
-        name: displayName(profile),
-        email: profile.email,
-        passwordHash: '',
-        googleSub: profile.sub,
-        createdAt: ctx.now(),
-      });
+      // Conta nova: antes de criar, o aluno lê e aceita o aviso de privacidade (tela /cadastro/google).
+      if (limiters.register.retryAfter(clientIp(req)) !== null) return fail('muitas_tentativas');
+      const key = newState();
+      rememberSignup(key, { profile, next, expiresAt: nowMs() + TTL });
+      res.cookie(GOOGLE_SIGNUP_COOKIE, key, { ...signupCookie, maxAge: TTL });
+      return res.redirect('/cadastro/google');
     }
     if (user.is_active !== 1) return fail('conta_desativada');
     const { token } = access.openSession(user, 'google', sessionMeta(req));

@@ -101,10 +101,12 @@ console.log('\n[1] Acesso do usuário (celular 390×844)');
     await page.getByRole('link', { name: 'Criar conta' }).click();
     await page.getByRole('button', { name: 'Criar conta', exact: true }).click();
     await page.getByText('Informe seu nome.').waitFor();
+    await page.getByText('marque que leu o aviso de privacidade').waitFor();
     await shot(page, '03-cadastro');
     await page.getByLabel('Nome').fill(NEW_USER.name);
     await page.getByLabel('E-mail').fill(NEW_USER.email);
     await page.getByLabel('Senha', { exact: true }).fill(NEW_USER.password);
+    await page.getByLabel(/Li o aviso de privacidade/).check();
     await page.getByRole('button', { name: 'Criar conta', exact: true }).click();
     await page.getByRole('heading', { name: 'Olá, Ana!' }).waitFor();
   });
@@ -206,8 +208,8 @@ console.log('\n[2] Mesma conta em outro dispositivo + telas da conta demo (deskt
     await page.getByText('Prof. João').first().waitFor();
     await shot(page, '12-disciplinas-desktop');
   });
-  await step('aulas: agenda e sincronização com o portal', async () => {
-    await page.getByRole('link', { name: 'Aulas' }).first().click();
+  await step('trabalhos: sincronização com o portal', async () => {
+    await page.getByRole('link', { name: 'Trabalhos' }).first().click();
     await page.getByRole('heading', { name: 'Sincronizar com a faculdade' }).waitFor();
     await page.getByRole('button', { name: 'Sincronizar' }).click();
     await page.getByText('Lendo suas disciplinas').waitFor({ timeout: 5000 }).catch(() => {});
@@ -241,8 +243,8 @@ console.log('\n[2] Mesma conta em outro dispositivo + telas da conta demo (deskt
       }
     };
     // O trabalho novo da demonstração só existe no portal com as mudanças, e a importação não apaga o que some
-    // do portal: o reset não o tira do banco. Então ele é "Novo trabalho" só na 1ª rodada neste banco; depois,
-    // se a rodada anterior foi em outro dia do portal, o prazo dele (relativo a hoje) andou e vira "Prazo alterado".
+    // do portal (só o marca "saiu do LEX"; ao voltar, a marca some): o reset não o tira do banco. Então ele é
+    // "Novo trabalho" só na 1ª rodada neste banco; depois, se a rodada anterior foi em outro dia do portal, o prazo dele (relativo a hoje) andou e vira "Prazo alterado".
     const TRABALHO_NOVO = 'Apresentação e demonstração final';
     const prazoDoTrabalhoNovo = async () => (await api('/assignments')).items.find((a) => a.title === TRABALHO_NOVO)?.dueDate;
 

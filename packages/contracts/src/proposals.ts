@@ -12,7 +12,7 @@ import { PLAN_HORIZON_DAYS, planAdjustmentSchema } from './plan';
  * Dois tipos, os dois já fechados em outros contratos:
  *  - `study_actions`: ações de estudo do recorte da IA (`tutorProposalInputSchema`: criar meta, marcar meta como feita
  *    ou mudar o dia, mudar status ou prazo de tópico);
- *  - `plan_adjustment`: um ajuste do plano (`planAdjustmentSchema`: prova, tempo, trabalho pronto, foco).
+ *  - `plan_adjustment`: um ajuste do plano (`planAdjustmentSchema`: prova, tempo, foco).
  * A IA nunca apaga nada e nunca mexe em nota, peso, sessão de estudo, conta ou dados do LEX (veja `actions.ts`).
  */
 

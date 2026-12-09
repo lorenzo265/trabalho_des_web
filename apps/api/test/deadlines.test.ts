@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LIMITS, daysUntil, deadlineUrgency, describeDeadline, dueLabel, openDeadlines } from '@edumind/contracts';
+import { LIMITS, daysUntil, deadlineUrgency, describeDeadline, dueLabel } from '@edumind/contracts';
 import { loadStudyData, renderStudyContext, summarizeStudy } from '../src/modules/chat/study-context';
 import { planFor } from '../src/modules/plan/repo';
 import { makeApp, signup } from './helpers';
@@ -24,15 +24,6 @@ describe('prazos (contrato puro)', () => {
 
   it('describeDeadline junta os três', () => {
     expect(describeDeadline('2026-11-04', '2026-11-06')).toEqual({ daysLeft: -2, urgency: 'overdue', label: 'venceu há 2 dias' });
-  });
-
-  it('openDeadlines: pendentes, sem os vencidos há mais de 7 dias, do prazo mais próximo ao mais distante', () => {
-    const a = (id: number, dueDate: string, status = 'pendente') => ({ id, dueDate, status });
-    const list = openDeadlines(
-      [a(1, '2026-12-20'), a(2, '2026-09-01'), a(3, '2026-11-07'), a(4, '2026-10-30'), a(5, '2026-10-29'), a(6, '2026-11-06', 'entregue')],
-      '2026-11-06',
-    );
-    expect(list.map((x) => x.id)).toEqual([4, 3, 1]);
   });
 });
 

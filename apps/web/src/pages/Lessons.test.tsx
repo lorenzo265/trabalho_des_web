@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 import { fakeAssignment, fakeLesson, fakeSyncRun, renderWithProviders, stubApi } from '../test/utils';
 import { LessonsPage } from './Lessons';
 
-const CONFIG = { appName: 'EduMind', aiMode: 'demo', googleEnabled: false, scraperSource: 'mock' };
+const CONFIG = { appName: 'EduMind', aiMode: 'demo', aiProvider: 'demonstração', googleEnabled: false, scraperSource: 'mock' };
 const idle = { source: 'mock', current: null, last: null };
 
 function routes(extra: Record<string, unknown> = {}) {
@@ -121,18 +121,45 @@ describe('LessonsPage', () => {
     const agenda = within(await screen.findByRole('region', { name: /Agenda/ }));
     expect(await agenda.findByText('Redes')).toBeInTheDocument();
     expect(agenda.getByText('hoje')).toBeInTheDocument();
-    expect(api.called('GET /api/lessons')[0]!.query).toBe('?from=2026-11-02&to=2026-11-08');
+    const weeks = () => api.called('GET /api/lessons').filter((c) => c.query !== '');
+    expect(weeks()[0]!.query).toBe('?from=2026-11-02&to=2026-11-08');
 
     await userEvent.click(screen.getByRole('button', { name: 'Próxima semana' }));
-    await waitFor(() => expect(api.called('GET /api/lessons').at(-1)!.query).toBe('?from=2026-11-09&to=2026-11-15'));
+    await waitFor(() => expect(weeks().at(-1)!.query).toBe('?from=2026-11-09&to=2026-11-15'));
     await userEvent.click(screen.getByRole('button', { name: 'Hoje' }));
-    await waitFor(() => expect(api.called('GET /api/lessons').at(-1)!.query).toBe('?from=2026-11-02&to=2026-11-08'));
+    await waitFor(() => expect(weeks().at(-1)!.query).toBe('?from=2026-11-02&to=2026-11-08'));
   });
 
-  it('semana sem aulas mostra o estado vazio', async () => {
-    stubApi(routes({ 'GET /api/lessons': { items: [] } }));
+  it('semana sem aulas (mas com aulas em outras semanas) mostra o estado vazio da agenda', async () => {
+    stubApi(routes({ 'GET /api/lessons': (c: { query: string }) => ({ items: c.query === '' ? [fakeLesson()] : [] }) }));
     renderWithProviders(<LessonsPage />);
     expect(await screen.findByText('Nenhuma aula nesta semana')).toBeInTheDocument();
+  });
+
+  it('a página se chama Trabalhos', async () => {
+    stubApi(routes());
+    renderWithProviders(<LessonsPage />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Trabalhos' })).toBeInTheDocument();
+  });
+
+  it('sem aulas (ADR 0004): não mostra a agenda nem busca a semana, e mantém a sincronização e os trabalhos', async () => {
+    const api = stubApi(routes({ 'GET /api/lessons': { items: [] } }));
+    renderWithProviders(<LessonsPage />);
+    expect(await screen.findByRole('region', { name: 'Trabalhos e prazos' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /Sincronizar com a faculdade/ })).toBeInTheDocument();
+    await waitFor(() => expect(api.called('GET /api/lessons').length).toBeGreaterThan(0));
+    expect(screen.queryByRole('region', { name: /Agenda/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('Nenhuma aula nesta semana')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Próxima semana' })).not.toBeInTheDocument();
+    expect(api.called('GET /api/lessons').filter((c) => c.query !== '')).toHaveLength(0);
+  });
+
+  it('a sincronização não conta "0 aulas" quando a fonte não traz aulas', async () => {
+    stubApi(routes({ 'GET /api/lessons': { items: [] }, 'GET /api/sync': { ...idle, last: fakeSyncRun({ stats: { subjects: 5, lessons: 0, assignments: 12, created: 0, updated: 0, changes: 0, leftLex: 0 } }) } }));
+    renderWithProviders(<LessonsPage />);
+    const card = within(await screen.findByRole('region', { name: /Sincronizar com a faculdade/ }));
+    expect(await card.findByText(/5 disciplinas, 12 trabalhos/)).toBeInTheDocument();
+    expect(card.queryByText(/aulas/)).not.toBeInTheDocument();
   });
 
   it('trabalhos: só os pendentes por padrão; "Mostrar concluídos" inclui os outros', async () => {
@@ -149,10 +176,53 @@ describe('LessonsPage', () => {
     expect(box.getByText('Nota 9')).toBeInTheDocument();
   });
 
+  it('trabalho que saiu do LEX há menos de 30 dias aparece riscado; depois disso some', async () => {
+    stubApi(
+      routes({
+        'GET /api/assignments': {
+          items: [
+            fakeAssignment({ id: 1, title: 'Lista de SQL' }),
+            fakeAssignment({ id: 4, title: 'Trabalho que sumiu', leftLexAt: '2026-10-20T12:00:00.000Z' }),
+            fakeAssignment({ id: 5, title: 'Trabalho esquecido', leftLexAt: '2026-09-20T12:00:00.000Z' }),
+          ],
+        },
+      }),
+    );
+    renderWithProviders(<LessonsPage />);
+    const box = within(await screen.findByRole('region', { name: 'Trabalhos e prazos' }));
+    const gone = await box.findByText('Trabalho que sumiu');
+    expect(gone).toHaveStyle({ textDecoration: 'line-through' });
+    expect(box.getByText('Saiu do LEX')).toBeInTheDocument();
+    expect(box.getByText('Lista de SQL')).not.toHaveStyle({ textDecoration: 'line-through' });
+    expect(box.queryByText('Trabalho esquecido')).not.toBeInTheDocument();
+  });
+
   it('inclui o cartão de novidades e o atalho para o calendário', async () => {
     stubApi(routes({ 'GET /api/changes': { unseen: 0, items: [] } }));
     renderWithProviders(<LessonsPage />);
     expect(await screen.findByRole('region', { name: 'Novidades da faculdade' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Calendário/ })).toHaveAttribute('href', '/calendario');
+    expect(await screen.findByRole('link', { name: /Calendário/ })).toHaveAttribute('href', '/calendario');
+  });
+
+  it('"Entreguei fora do LEX" no trabalho a fazer grava a anotação e recarrega os trabalhos', async () => {
+    vi.useRealTimers(); // o userEvent espera timers de verdade
+    let delivered = false;
+    const api = stubApi(
+      routes({
+        'GET /api/assignments': () => ({ items: [fakeAssignment({ id: 1, title: 'Lista de SQL', status: 'pendente', dueDate: '2026-11-08', deliveredOutsideAt: delivered ? '2026-11-06T12:00:00.000Z' : null })] }),
+        'PATCH /api/assignments/1': () => {
+          delivered = true;
+          return fakeAssignment({ id: 1, deliveredOutsideAt: '2026-11-06T12:00:00.000Z' });
+        },
+      }),
+    );
+    renderWithProviders(<LessonsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Entreguei fora do LEX' }));
+    await waitFor(() => expect(api.called('PATCH /api/assignments/1')[0]!.body).toEqual({ deliveredOutside: true }));
+    // recarrega os trabalhos; entregue, o trabalho sai de "a fazer" (volta em "Mostrar concluídos", com "Desfazer")
+    await waitFor(() => expect(api.called('GET /api/assignments').length).toBeGreaterThan(1));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Entreguei fora do LEX' })).not.toBeInTheDocument());
+    await userEvent.click(screen.getByLabelText('Mostrar concluídos'));
+    expect(await screen.findByRole('button', { name: /Desfazer/ })).toBeInTheDocument();
   });
 });

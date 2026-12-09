@@ -37,7 +37,7 @@ function setup(initial: unknown) {
 const status = (lastId: number | null, current: unknown = null) => ({ source: 'mock', current, last: lastId === null ? null : fakeSyncRun({ id: lastId }) });
 const KEYS = ['subjects', 'lessons', 'assignments', 'stats', 'changes', 'grades'];
 
-describe('useRefreshOnSyncFinish (roda em qualquer tela, não só em Aulas)', () => {
+describe('useRefreshOnSyncFinish (roda em qualquer tela, não só em Trabalhos)', () => {
   it('a primeira leitura é só a linha de base: não recarrega nada', async () => {
     const t = setup(status(5));
     await t.firstLoad();

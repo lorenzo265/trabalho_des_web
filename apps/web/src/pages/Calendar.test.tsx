@@ -8,8 +8,11 @@ const lesson = (id: number, date: string, start: string, subjectName: string, to
   id, subjectId: id, subjectName, subjectColor: '#2563EB', date, start, end: '20:30', topic, room: 'Lab 2',
 });
 const assignment = (id: number, dueDate: string, title: string) => ({
-  id, subjectId: 1, subjectName: 'Banco de Dados', subjectColor: '#2563EB', title, description: null, dueDate, status: 'pendente', grade: null, weight: 1,
+  id, subjectId: 1, subjectName: 'Banco de Dados', subjectColor: '#2563EB', title, description: null, dueDate, status: 'pendente', grade: null, weight: 1, deliveredOutsideAt: null, leftLexAt: null,
 });
+
+/** Consultas de aulas da grade (a sem filtro é a pergunta "o aluno tem aulas?"). */
+const gridQueries = (api: ReturnType<typeof stubApi>) => api.called('GET /api/lessons').filter((c) => c.query !== '');
 
 function setup(route = '/calendario') {
   const api = stubApi({
@@ -46,7 +49,7 @@ describe('CalendarPage', () => {
     expect(items[0]).toContain('Inteligência Artificial');
     expect(items[1]).toContain('Redes de Computadores');
     expect(items[2]).toContain('Lista de SQL');
-    expect(api.called('GET /api/lessons')[0]!.query).toBe('?from=2026-10-26&to=2026-12-06');
+    expect(gridQueries(api)[0]!.query).toBe('?from=2026-10-26&to=2026-12-06');
   });
 
   it('clicar noutro dia mostra os eventos dele; dia vazio explica', async () => {
@@ -64,7 +67,7 @@ describe('CalendarPage', () => {
     const api = setup();
     await userEvent.click(await screen.findByRole('button', { name: 'Próximo mês' }));
     expect(await screen.findByRole('heading', { name: 'Dezembro de 2026' })).toBeInTheDocument();
-    expect(api.called('GET /api/lessons').at(-1)!.query).toBe('?from=2026-11-30&to=2027-01-03');
+    expect(gridQueries(api).at(-1)!.query).toBe('?from=2026-11-30&to=2027-01-03');
     expect(await screen.findByRole('button', { name: 'Terça-feira, 1 de dezembro, 1 evento' })).toBeInTheDocument(); // o prazo do projeto
 
     await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
@@ -81,7 +84,7 @@ describe('CalendarPage', () => {
     await userEvent.click(await screen.findByRole('tab', { name: 'Semana' }));
     expect(screen.getByRole('tab', { name: 'Semana' })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByRole('heading', { name: /2 de nov – 8 de nov/i })).toBeInTheDocument();
-    expect(api.called('GET /api/lessons').at(-1)!.query).toBe('?from=2026-11-02&to=2026-11-08');
+    expect(gridQueries(api).at(-1)!.query).toBe('?from=2026-11-02&to=2026-11-08');
     for (const name of [/segunda-feira, 2 de novembro/i, /domingo, 8 de novembro/i]) {
       expect(screen.getByLabelText(name)).toBeInTheDocument();
     }
@@ -103,6 +106,22 @@ describe('CalendarPage', () => {
     const link = await screen.findByRole('link', { name: /baixar \.ics/i });
     expect(link).toHaveAttribute('href', '/api/calendar.ics');
     expect(link).toHaveAttribute('download', 'edumind-agenda.ics');
+  });
+
+  it('sem aulas (ADR 0004): o dia vazio e o .ics falam só de prazos', async () => {
+    stubApi({ 'GET /api/lessons': { items: [] }, 'GET /api/assignments': { items: [assignment(1, '2026-11-06', 'Lista de SQL')] } });
+    renderWithProviders(<CalendarPage />, { route: '/calendario' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Sábado, 7 de novembro, sem eventos' }));
+    expect(screen.getByText('Sem prazos neste dia. Bom momento para adiantar os estudos.')).toBeInTheDocument();
+    expect(screen.queryByText(/aulas/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Ele traz todos os prazos\./)).toBeInTheDocument();
+  });
+
+  it('com aulas, os textos continuam falando de aulas e prazos', async () => {
+    setup();
+    await userEvent.click(await screen.findByRole('button', { name: 'Terça-feira, 10 de novembro, sem eventos' }));
+    expect(await screen.findByText('Sem aulas nem prazos. Bom momento para adiantar os estudos.')).toBeInTheDocument();
+    expect(screen.getByText(/Ele traz todas as aulas e prazos\./)).toBeInTheDocument();
   });
 
   it('erro da API de aulas vira estado de erro', async () => {

@@ -59,13 +59,3 @@ export function describeDeadline(dueDate: string, today: string): Deadline {
   const daysLeft = daysUntil(dueDate, today);
   return { daysLeft, urgency: deadlineUrgency(daysLeft), label: dueLabel(daysLeft) };
 }
-
-/**
- * Trabalhos que ainda pedem ação hoje: pendentes, futuros ou atrasados há até 7 dias, do prazo mais próximo ao mais
- * distante (empate: a ordem de entrada). É a lista que o Tutor, o plano e o painel ("Prazos próximos") enxergam.
- */
-export function openDeadlines<T extends { status: string; dueDate: string }>(items: readonly T[], today: string): T[] {
-  return items
-    .filter((a) => a.status === 'pendente' && deadlineUrgency(daysUntil(a.dueDate, today)) !== 'stale')
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-}

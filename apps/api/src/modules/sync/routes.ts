@@ -8,7 +8,7 @@ import { parseBody } from '../../lib/http';
 import { toSyncRun } from '../../lib/mappers';
 import { requireAuth } from '../../middleware/auth';
 import { loadSession, markChecked } from '../lex/sessions';
-import { importScrape } from './import';
+import { assertFreshReading, importScrape } from './import';
 
 const SCRAPE_TIMEOUT_MS = 5 * 60_000;
 
@@ -68,6 +68,7 @@ export function syncRoutes(ctx: Ctx): Router {
     if (wait !== null) throw tooMany(wait);
     ctx.limiters.lexImport.hit(String(userId));
     const reading = parseBody(lexImportSchema, req.body);
+    assertFreshReading(db, userId, reading.fetchedAt); // 409 antes de criar o registro da sincronização
     if (latest(userId, true)) throw new HttpError(409, 'sync_running', 'Já existe uma sincronização em andamento. Espere terminar e importe de novo.');
 
     const runId = insert(db, "insert into sync_runs (user_id, source, status, started_at) values (?, 'portal', 'running', ?)", userId, ctx.now());

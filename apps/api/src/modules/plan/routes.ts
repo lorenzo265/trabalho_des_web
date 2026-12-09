@@ -2,7 +2,6 @@ import { Router, type Request } from 'express';
 import {
   applyPlanDayInputSchema,
   PLAN_HORIZON_DAYS,
-  planAdjustmentSchema,
   studyAnswersSchema,
   type ApplyPlanDayResult,
   type PlanAdjustmentList,
@@ -15,7 +14,7 @@ import { addDays } from '../../lib/dates';
 import { assertRealDate, intParam, parseBody, qsDate } from '../../lib/http';
 import { requireAuth } from '../../middleware/auth';
 import { applyStudyActions } from '../actions/apply';
-import { activeAdjustments, addAdjustment, removeAdjustment } from './adjustments';
+import { activeAdjustments, addAdjustment, parseAdjustment, removeAdjustment } from './adjustments';
 import { loadStudyProfile, planFor, saveStudyProfile } from './repo';
 import { loadStudentSituation, studentToday } from '../situation';
 
@@ -52,7 +51,7 @@ export function planRoutes(ctx: Ctx): Router {
     res.json(planFor(db, req.auth!.user.id, today));
   });
 
-  // Ajustes da semana (prova, tempo, trabalho pronto, foco): o aluno declara, o motor aplica. Só os que ainda valem.
+  // Ajustes da semana (prova, tempo, foco): o aluno declara, o motor aplica. Só os que ainda valem.
   const todayOf = (req: Request) => {
     const today = studentToday(qsDate(req, 'today'), ctx.clock());
     assertRealDate(today);
@@ -67,7 +66,7 @@ export function planRoutes(ctx: Ctx): Router {
 
   r.post('/study-plan/adjustments', (req, res) => {
     const userId = req.auth!.user.id;
-    const input = parseBody(planAdjustmentSchema, req.body);
+    const input = parseAdjustment(req.body);
     const { item, created } = addAdjustment(db, userId, input, 'aluno', loadStudentSituation(db, userId, todayOf(req)), ctx.now());
     res.status(created ? 201 : 200).json(item);
   });
@@ -96,6 +95,8 @@ export function planRoutes(ctx: Ctx): Router {
         goalDate: item.date,
         description: item.title,
         targetMinutes: item.minutes,
+        topicId: item.topicId,
+        assignmentId: item.assignmentId,
         ifExists: 'skip' as const,
       })),
       { now: ctx.now() },

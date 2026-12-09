@@ -1,4 +1,4 @@
-import { describeDeadline } from '@edumind/contracts';
+import { describeDeadline, isToDo, type AssignmentFacts } from '@edumind/contracts';
 
 /** Utilitários de data. Datas de calendário trafegam como AAAA-MM-DD (data local do aluno). */
 
@@ -73,12 +73,12 @@ export function relativeDay(date: string, today = todayLocal()): string {
 }
 
 /**
- * Texto do prazo de um trabalho. Pendente usa o rótulo do contrato ("amanhã", "venceu há 2 dias", o mesmo do Tutor,
- * dos lembretes e do plano); o resto usa `relativeDay` ("ontem", "há 2 dias"). `overdue`: pendente que já venceu.
+ * Texto do prazo de um trabalho. O que é a fazer usa o rótulo do contrato ("amanhã", "venceu há 2 dias", o mesmo do Tutor,
+ * dos lembretes e do plano); o resto usa `relativeDay` ("ontem", "há 2 dias"). `overdue`: a fazer que já venceu.
  */
-export function assignmentDue(status: string, dueDate: string, today = todayLocal()): { text: string; overdue: boolean } {
-  if (status !== 'pendente') return { text: relativeDay(dueDate, today), overdue: false };
-  const d = describeDeadline(dueDate, today);
+export function assignmentDue(a: AssignmentFacts, today = todayLocal()): { text: string; overdue: boolean } {
+  if (!isToDo(a)) return { text: relativeDay(a.dueDate, today), overdue: false };
+  const d = describeDeadline(a.dueDate, today);
   return { text: d.label, overdue: d.daysLeft < 0 };
 }
 

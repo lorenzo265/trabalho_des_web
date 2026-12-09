@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { ApiConfig } from '../src/config';
-import { insert, one, openDb, type Db } from '../src/db/db';
+import { configProblems, loadConfig, type ApiConfig } from '../src/config';
+import { insert, one, openDb, run, type Db } from '../src/db/db';
 import type { MaterialRow } from '../src/db/rows';
 import { chunkParts, extractText } from '../src/modules/materials/extract';
 import { createMaterialIndexer } from '../src/modules/materials/indexer';
@@ -265,5 +265,51 @@ describe('indexer e busca', () => {
     db.prepare('delete from materials where id = ?').run(id);
     await idx.idle();
     expect(one(db, 'select 1 x from material_chunks where material_id = ?', id)).toBeUndefined();
+  });
+
+  it('extração que passa do limite de tempo vira failed e a fila segue', async () => {
+    const lento = material(u1, s1, 'lento.txt', 'text/plain', 'conteudo lento');
+    const rapido = material(u1, s1, 'rapido.txt', 'text/plain', 'conteudo rapido');
+    const idx = createMaterialIndexer({
+      db,
+      config,
+      now,
+      extractTimeoutMs: 50,
+      extract: async (path, mime, nome) => {
+        if (nome === 'lento.txt') await new Promise((r) => setTimeout(r, 2000));
+        return extractText(path, mime, nome);
+      },
+    });
+    idx.enqueue();
+    await idx.idle();
+    expect(status(lento)).toMatchObject({ status: 'failed', error: 'tempo esgotado ao extrair o texto' });
+    expect(status(rapido).status).toBe('ok');
+  });
+
+  it('o worker é encerrado ao estourar o tempo (material failed)', async () => {
+    const id = material(u1, s1, 'worker.pdf', 'application/pdf', makePdf('texto do worker'));
+    // 1 ms: o worker nem chega a responder (a partida dele leva bem mais que isso).
+    const idx = createMaterialIndexer({ db, config, now, extractTimeoutMs: 1 });
+    idx.enqueue();
+    await idx.idle();
+    expect(status(id)).toMatchObject({ status: 'failed', error: 'tempo esgotado ao extrair o texto' });
+    // Sem limite apertado, o mesmo material é lido pelo worker normalmente.
+    run(db, `update materials set status = 'pending', error = null where id = ?`, id);
+    const normal = createMaterialIndexer({ db, config, now });
+    normal.enqueue();
+    await normal.idle();
+    expect(status(id).status).toBe('ok');
+    expect(one<{ ref: string }>(db, 'select ref from material_chunks where material_id = ?', id)!.ref).toBe('p. 1');
+  });
+});
+
+describe('MATERIALS_EXTRACT_TIMEOUT_S na configuração', () => {
+  it('padrão 60 s; lê segundos do ambiente; valor que não é número positivo é problema de configuração', () => {
+    expect(loadConfig({}).materialsExtractTimeoutMs).toBe(60_000);
+    expect(loadConfig({ MATERIALS_EXTRACT_TIMEOUT_S: '5' }).materialsExtractTimeoutMs).toBe(5_000);
+    expect(configProblems(loadConfig({ MATERIALS_EXTRACT_TIMEOUT_S: '5' }))).toEqual([]);
+    for (const bad of ['abc', '0', '-3']) {
+      expect(configProblems(loadConfig({ MATERIALS_EXTRACT_TIMEOUT_S: bad })).join(' ')).toMatch(/MATERIALS_EXTRACT_TIMEOUT_S/);
+    }
   });
 });

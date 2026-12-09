@@ -3,17 +3,18 @@ import userEvent from '@testing-library/user-event';
 import { fakeSubject, renderWithProviders, stubApi } from '../test/utils';
 import { SubjectsPage } from './Subjects';
 
+/** `GET /api/subjects` serve duas listas: as visíveis e, com `?hidden=1`, as ocultas. */
+const list = (visible: unknown[], hidden: unknown[] = []) => (c: { query: string }) => ({ items: c.query.includes('hidden=1') ? hidden : visible });
+
 const addButtons = () => screen.getAllByRole('button', { name: /adicionar (nova )?mat[ée]ria/i });
 
 describe('SubjectsPage', () => {
   it('lista as disciplinas com progresso, origem e professor/local', async () => {
     stubApi({
-      'GET /api/subjects': {
-        items: [
-          fakeSubject({ id: 1, name: 'Banco de Dados', topicCount: 4, doneCount: 1 }),
-          fakeSubject({ id: 2, name: 'Redes', professor: null, room: null, topicCount: 0, doneCount: 0, source: 'scraper' }),
-        ],
-      },
+      'GET /api/subjects': list([
+        fakeSubject({ id: 1, name: 'Banco de Dados', topicCount: 4, doneCount: 1 }),
+        fakeSubject({ id: 2, name: 'Redes', professor: null, room: null, topicCount: 0, doneCount: 0, source: 'scraper' }),
+      ]),
     });
     renderWithProviders(<SubjectsPage />);
     const cards = await screen.findAllByRole('link');
@@ -29,17 +30,40 @@ describe('SubjectsPage', () => {
     expect(within(cards[0]!).getByRole('progressbar', { name: 'Progresso em Banco de Dados' })).toBeInTheDocument();
   });
 
+  it('separa períodos anteriores (recolhidos) e ocultas; "Mostrar de novo" devolve a disciplina', async () => {
+    let hidden = [fakeSubject({ id: 3, name: 'Inglês', hiddenAt: '2026-11-05T12:00:00.000Z' })];
+    const api = stubApi({
+      'GET /api/subjects': (c) =>
+        c.query.includes('hidden=1')
+          ? { items: hidden }
+          : { items: [fakeSubject({ id: 1, name: 'Redes' }), fakeSubject({ id: 2, name: 'Cálculo I', source: 'scraper', officialName: 'Cálculo I', leftLexAt: '2026-10-01T12:00:00.000Z' })] },
+      'PATCH /api/subjects/3': () => ((hidden = []), fakeSubject({ id: 3, name: 'Inglês', hiddenAt: null })),
+    });
+    renderWithProviders(<SubjectsPage />);
+    expect(await screen.findByText('Períodos anteriores (1)')).toBeInTheDocument();
+    expect(await screen.findByText('Ocultas (1)')).toBeInTheDocument();
+    // a disciplina em andamento fica na grade principal; a do período anterior só dentro do bloco recolhido
+    const previous = screen.getByText('Períodos anteriores (1)').closest('details')!;
+    expect(previous).not.toHaveAttribute('open');
+    expect(previous).toHaveTextContent('Cálculo I');
+    expect(screen.getByRole('link', { name: /Redes/ }).closest('details')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar de novo: Inglês' }));
+    await waitFor(() => expect(api.called('PATCH /api/subjects/3')[0]!.body).toEqual({ hidden: false }));
+    await waitFor(() => expect(screen.queryByText(/Ocultas \(/)).not.toBeInTheDocument());
+  });
+
   it('sem disciplinas, convida a cadastrar ou sincronizar', async () => {
-    stubApi({ 'GET /api/subjects': { items: [] } });
+    stubApi({ 'GET /api/subjects': list([]) });
     renderWithProviders(<SubjectsPage />);
     expect(await screen.findByText('Cadastre sua primeira matéria')).toBeInTheDocument();
-    expect(screen.getByText(/use "Sincronizar" na tela Aulas/i)).toBeInTheDocument();
+    expect(screen.getByText(/use "Sincronizar" na tela Trabalhos/i)).toBeInTheDocument();
   });
 
   it('erro da API mostra o estado de erro com "tentar de novo" que recarrega', async () => {
     let fail = true;
     const api = stubApi({
-      'GET /api/subjects': () => (fail ? new Response(JSON.stringify({ error: { code: 'x', message: 'Servidor fora do ar.' } }), { status: 500 }) : { items: [fakeSubject()] }),
+      'GET /api/subjects': (c) => (fail ? new Response(JSON.stringify({ error: { code: 'x', message: 'Servidor fora do ar.' } }), { status: 500 }) : list([fakeSubject()])(c)),
     });
     renderWithProviders(<SubjectsPage />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Servidor fora do ar.');
@@ -52,7 +76,7 @@ describe('SubjectsPage', () => {
   it('cria uma disciplina: valida o nome, envia o corpo certo e atualiza a lista', async () => {
     const items: unknown[] = [];
     const api = stubApi({
-      'GET /api/subjects': () => ({ items }),
+      'GET /api/subjects': list(items),
       'POST /api/subjects': (c) => {
         const created = fakeSubject({ id: 9, ...(c.body as object), topicCount: 0, doneCount: 0 });
         items.push(created);
@@ -80,7 +104,7 @@ describe('SubjectsPage', () => {
 
   it('nome repetido (409) aparece no formulário e o modal continua aberto', async () => {
     stubApi({
-      'GET /api/subjects': { items: [fakeSubject()] },
+      'GET /api/subjects': list([fakeSubject()]),
       'POST /api/subjects': new Response(JSON.stringify({ error: { code: 'name_taken', message: 'Você já tem uma disciplina com esse nome.' } }), { status: 409 }),
     });
     renderWithProviders(<SubjectsPage />);
@@ -93,7 +117,7 @@ describe('SubjectsPage', () => {
   });
 
   it('cancelar fecha o formulário sem enviar nada', async () => {
-    const api = stubApi({ 'GET /api/subjects': { items: [fakeSubject()] } });
+    const api = stubApi({ 'GET /api/subjects': list([fakeSubject()]) });
     renderWithProviders(<SubjectsPage />);
     await userEvent.click((await screen.findAllByRole('button', { name: /adicionar nova mat[ée]ria/i }))[0]!);
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));

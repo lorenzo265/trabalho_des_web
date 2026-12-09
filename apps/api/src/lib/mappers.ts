@@ -41,6 +41,7 @@ export const toUser = (r: UserRow): User => ({
   lastLoginAt: r.last_login_at,
   google: r.google_sub !== null,
   hasPassword: r.password_hash !== '',
+  aiShareMaterials: r.ai_share_materials === 1,
 });
 
 export const toSubject = (r: SubjectRow): Subject => ({
@@ -54,6 +55,10 @@ export const toSubject = (r: SubjectRow): Subject => ({
   topicCount: r.topic_count,
   doneCount: r.done_count,
   targetAverage: r.target_average,
+  officialName: r.official_name,
+  alias: r.alias,
+  hiddenAt: r.hidden_at,
+  leftLexAt: r.left_lex_at,
 });
 
 export const toTopic = (r: TopicRow): Topic => ({
@@ -77,6 +82,10 @@ export const toGoal = (r: GoalRow): Goal => ({
   targetMinutes: r.target_minutes,
   done: r.done === 1,
   doneAt: r.done_at,
+  topicId: r.topic_id,
+  topicTitle: r.topic_title,
+  assignmentId: r.assignment_id,
+  assignmentTitle: r.assignment_title,
 });
 
 export const toThread = (r: ThreadRow): Thread => ({
@@ -120,6 +129,8 @@ export const toAssignment = (r: AssignmentRow): Assignment => ({
   status: r.status,
   grade: r.grade,
   weight: r.weight,
+  deliveredOutsideAt: r.delivered_outside_at,
+  leftLexAt: r.left_lex_at,
 });
 
 export const toChange = (r: ChangeRow): ChangeEvent => ({
@@ -172,6 +183,7 @@ export const toSyncRun = (r: SyncRunRow): SyncRun => ({
   finishedAt: r.finished_at,
   stats: r.stats_json ? (JSON.parse(r.stats_json) as SyncRun['stats']) : null,
   error: r.error,
+  fetchedAt: r.fetched_at,
 });
 
 export type { AdminUserRow };

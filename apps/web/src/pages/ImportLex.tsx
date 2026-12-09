@@ -1,12 +1,13 @@
-import type { ScrapeResult, SyncRun } from '@edumind/contracts';
+import { LEFT_LEX_RETENTION_DAYS, isStaleReading, isToDo, type ScrapeResult, type SyncRun } from '@edumind/contracts';
 import { CheckCircle2, Download, GraduationCap } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LexBookmarklet } from '../components/LexBookmarklet';
 import { Page } from '../components/layout/Page';
 import { Spinner } from '../components/ui/bits';
+import { formatDateTime, relativeTime } from '../lib/dates';
 import { clearLexReading, pendingLexReading } from '../lib/lexImport';
-import { useConfig, useImportLex } from '../lib/queries';
+import { useConfig, useImportLex, useSyncStatus } from '../lib/queries';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -16,7 +17,7 @@ function summary(reading: ScrapeResult) {
     courses: reading.courses.length,
     assignments: assignments.length,
     graded: assignments.filter((a) => a.grade !== null).length,
-    pending: assignments.filter((a) => a.status === 'pendente').length,
+    pending: assignments.filter((a) => isToDo({ ...a, deliveredOutsideAt: null, leftLexAt: null })).length,
   };
 }
 
@@ -29,7 +30,10 @@ export function ImportLexPage() {
   const [done, setDone] = useState<SyncRun | null>(null);
   const importLex = useImportLex();
   const config = useConfig();
+  const sync = useSyncStatus();
   const lexUrl = config.data?.lexUrl ?? null;
+  // A última importação lida com sucesso: uma leitura mais velha que ela (além da tolerância) a API recusaria.
+  const lastReadAt = sync.data?.last?.status === 'ok' ? sync.data.last.fetchedAt : null;
 
   function discard() {
     clearLexReading();
@@ -50,11 +54,17 @@ export function ImportLexPage() {
               {s.changes > 0 ? ` · ${plural(s.changes, 'novidade', 'novidades')} desde a última importação` : ''}.
             </p>
           )}
+          {s && s.leftLex > 0 && (
+            <p className="muted small">
+              {plural(s.leftLex, 'trabalho saiu', 'trabalhos saíram')} do LEX: {s.leftLex === 1 ? 'fica riscado' : 'ficam riscados'} em Trabalhos por {LEFT_LEX_RETENTION_DAYS} dias e
+              {s.leftLex === 1 ? ' deixa' : ' deixam'} de contar nos prazos, no plano e nas notas.
+            </p>
+          )}
           <div className="row-wrap" style={{ gap: 8, marginTop: 12 }}>
             <Link className="btn btn-primary" to="/disciplinas">
               Ver disciplinas
             </Link>
-            <Link className="btn btn-outline" to="/aulas">
+            <Link className="btn btn-outline" to="/trabalhos">
               Prazos e novidades
             </Link>
           </div>
@@ -66,6 +76,7 @@ export function ImportLexPage() {
   if (pending?.ok) {
     const reading = pending.reading;
     const n = summary(reading);
+    const stale = isStaleReading(reading.fetchedAt, lastReadAt);
     return (
       <Page title="Importar do LEX">
         <section className="card card-pad-lg" aria-labelledby="h-preview">
@@ -73,9 +84,15 @@ export function ImportLexPage() {
             Confira o que veio do LEX
           </h2>
           <p className="muted small">
-            Lido agora há pouco no seu navegador. {plural(n.courses, 'disciplina', 'disciplinas')}, {plural(n.assignments, 'trabalho', 'trabalhos')} (
+            Lido {relativeTime(reading.fetchedAt)} ({formatDateTime(reading.fetchedAt)}) no seu navegador. {plural(n.courses, 'disciplina', 'disciplinas')}, {plural(n.assignments, 'trabalho', 'trabalhos')} (
             {n.pending} a fazer, {plural(n.graded, 'com nota', 'com nota')}).
           </p>
+          {stale && lastReadAt && (
+            <p className="form-error" role="alert" style={{ marginTop: 8 }}>
+              Esta leitura é mais antiga que a última importação ({formatDateTime(lastReadAt)}) e não pode ser importada. Abra o LEX e clique no favorito de
+              novo.
+            </p>
+          )}
           {n.courses === 0 ? (
             <p role="alert">O LEX não mostrou nenhuma disciplina em andamento. Confira se entrou com a conta certa.</p>
           ) : (
@@ -104,7 +121,7 @@ export function ImportLexPage() {
           <div className="row-wrap" style={{ gap: 8, marginTop: 16 }}>
             <button
               className="btn btn-primary"
-              disabled={n.courses === 0 || importLex.isPending}
+              disabled={n.courses === 0 || stale || importLex.isPending}
               onClick={() =>
                 importLex.mutate(reading, {
                   onSuccess: (run) => {

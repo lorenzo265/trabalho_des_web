@@ -27,7 +27,7 @@ Limites conhecidos:
 
 - A sessão vence depois de um tempo (medimos 45+ minutos de uso; o limite real é do LEX). Reconectar é rápido, mas é manual.
 - O LEX **não publica horário nem sala de aula**: `Aulas` ficam vazias na importação (trabalhos e prazos vêm normalmente).
-- É **uma instância só**: SQLite em arquivo e limite de tentativas em memória. Não escale horizontalmente sem trocar isso.
+- É **uma instância só**: SQLite em arquivo, e os limites de tentativa (login, cadastro, chat, importação e o teto diário de IA) ficam nesse mesmo banco, na tabela `rate_limit_hits`: um deploy não os zera. Não escale horizontalmente sem trocar o SQLite.
 
 ## Variáveis de ambiente
 
@@ -36,13 +36,14 @@ Limites conhecidos:
 | `SCRAPER_SOURCE=portal` | já é o padrão da imagem | `mock` = portal de demonstração, que só existe no `npm run dev` (precisa de navegador) |
 | `PORTAL_URL=https://lex.lasalle.edu.br` | já é o padrão da imagem | tem de ser `https://` |
 | `LEX_SESSION_KEY` | **sim** | cifra as sessões; mín. 16 caracteres; **se trocar, todos reconectam**. Sem ela a API não sobe |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | recomendado | cria/promove o administrador ao subir (senha com 8+ caracteres) |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | recomendado | cria o administrador ao subir (senha com 8+ caracteres). Se já existir uma conta com esse e-mail, ela só é promovida quando a senha confere com a dela; senão a API avisa no log e segue sem promover |
 | `TUTOR_ANTHROPIC_API_KEY` | opcional | Professor Tutor com Claude, pela API da Anthropic (SDK oficial, com cache de prompt). Tem prioridade sobre `OPENROUTER_API_KEY` (se as duas estiverem definidas, o log avisa e vale a da Anthropic). **O nome não é `ANTHROPIC_API_KEY` de propósito:** quem usa ferramentas da Anthropic costuma ter essa variável no terminal, e o app ligaria a IA paga sem querer. Sem chave, o Claude fica desligado |
 | `TUTOR_ANTHROPIC_MODEL` | opcional | modelo do Claude (padrão `claude-opus-5-5`; trocar por um mais barato é decisão de custo, e o pedido só serve a modelos atuais, com raciocínio adaptativo) |
 | `TUTOR_ANTHROPIC_EFFORT` | opcional | quanto o modelo raciocina antes de responder: `low` (padrão), `medium`, `high`, `xhigh` ou `max`. Valor fora da lista impede a API de subir. Mais alto custa mais e demora mais |
 | `OPENROUTER_API_KEY` | opcional | tutor de IA real pelo OpenRouter; sem esta e sem `TUTOR_ANTHROPIC_API_KEY` roda em modo demonstração (o padrão) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | opcional (juntos) | login com Google; sem eles o botão fica "em breve" (veja abaixo) |
 | `PUBLIC_URL` | recomendado em PaaS | endereço público (`https://seu.dominio`): retorno do Google e origem aceita nos formulários, mesmo se o proxy trocar o `Host` |
+| `AI_DAILY_LIMIT` | opcional | teto diário de perguntas ao Tutor por aluno (padrão `30`), só com IA real (Claude ou OpenRouter); gravado no banco, não zera com deploy nem ao apagar a conversa. Valor que não seja um inteiro de 1 em diante impede a API de subir. Veja `docs/adr/0003-cadastro-aberto-com-teto-de-ia.md` |
 | `LLM_MODEL` | opcional | modelo do tutor no OpenRouter (padrão `anthropic/claude-haiku-4.5`) |
 | `DB_PATH`, `WEB_DIST`, `PORT`, `TRUST_PROXY`, `COOKIE_SECURE` | já definidos na imagem | `/data/edumind.db`, `/app/apps/web/dist`, `3000`, `true`, `true` |
 | `MATERIALS_DIR` | não (padrão `/data/materials`) | onde ficam os arquivos que os alunos enviam na aba Materiais; fica no mesmo volume do banco |
@@ -170,8 +171,8 @@ Guarde também a `LEX_SESSION_KEY` (sem ela as sessões gravadas não são lidas
 
 **Cópia automática antes de migrar.** Quando um deploy traz migração nova, a API grava `/data/edumind.db.antes-da-vN` (N = primeira
 migração nova) antes de mexer no banco. Para voltar: pare o app, troque `edumind.db` por essa cópia, apague `edumind.db-wal` e
-`edumind.db-shm` e suba a versão anterior do app. O que foi gravado depois da migração se perde. Apague as cópias antigas quando
-o volume encher.
+`edumind.db-shm` e suba a versão anterior do app. O que foi gravado depois da migração se perde. A API mantém só as 2 cópias mais
+recentes (as mais velhas são apagadas ao subir, ADR 0002); para guardar uma por mais tempo, copie-a para fora do volume.
 
 **Regra das migrações.** Migração só acrescenta: tabela nova, coluna nova, índice novo. Não apague coluna ou tabela no mesmo deploy em
 que o código deixa de usá-la (assim dá para voltar ao deploy anterior), e prefira tabela nova a refazer uma tabela que tem filhas
@@ -184,8 +185,8 @@ que o código deixa de usá-la (assim dá para voltar ao deploy anterior), e pre
 - **Privacidade (LGPD):** a sessão do LEX equivale a uma senha enquanto vale. Informe os alunos do que é guardado e que podem
   desconectar a qualquer momento. Com o Tutor em IA real (Claude ou OpenRouter), cada pergunta envia ao provedor: primeiro nome, nível,
   disciplina, tópicos, aulas, trabalhos **com as notas**, plano de hoje, **trechos dos materiais** da disciplina e as últimas 12 mensagens;
-  e-mail, sobrenome e senha não vão. A tela do Tutor mostra esse aviso ao aluno (`AI_NOTICE`, em `apps/web/src/lib/help.ts`): mantenha-o
-  igual ao pedido montado em `apps/api/src/modules/chat/turn.ts`. Confira nos termos do provedor escolhido a retenção dos dados da API.
+  e-mail, sobrenome e senha não vão. A tela do Tutor mostra esse aviso ao aluno, com o nome do provedor (`aiNotice`, em `apps/web/src/lib/help.ts`): a lista vem de
+  `AI_DATA_FIELDS` (`packages/contracts/src/ai.ts`), e um teste da API a compara com o pedido montado em `apps/api/src/modules/chat/turn.ts`. Confira nos termos do provedor escolhido a retenção dos dados da API.
 - **Custo do Tutor com Claude (estimativa, não medida):** com `claude-opus-5-5` e `effort` `low`, cerca de US$ 0,02 a 0,04 por pergunta
   (US$ 24 a 44 por mil), de 3 a 6 vezes o padrão atual do OpenRouter (Haiku). A estimativa vem de uma amostra de prompt de ~3.700 tokens de
   entrada e ~600 a 1.400 de saída, a preços da lista de novembro de 2026. **A medição com chave real está pendente para o grupo:** antes de

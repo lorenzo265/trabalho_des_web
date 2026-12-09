@@ -21,7 +21,7 @@ import { DomainError, HttpError, notFound } from '../../lib/errors';
 import { applyStudyActions } from '../actions/apply';
 import { activeAdjustments, addAdjustment } from '../plan/adjustments';
 import { checkAdjustment } from '../plan/engine';
-import { loadStudentSituation, type StudentSituation } from '../situation';
+import { isToDo, loadStudentSituation, type StudentSituation } from '../situation';
 import { describeActions, describeAdjustment } from './describe';
 
 /**
@@ -84,6 +84,9 @@ function checkActions(db: Db, userId: number, s: StudentSituation, actions: read
         if (!s.subjects.some((x) => x.id === a.subjectId)) bad('Não achei essa disciplina entre as suas.');
         if (!isRealDate(a.goalDate)) bad('A data da meta não existe.');
         if (!inWindow(a.goalDate, s.today)) bad(WINDOW_MESSAGE);
+        if (a.topicId !== null && !s.subjects.some((x) => x.id === a.subjectId && x.topics.some((t) => t.id === a.topicId))) {
+          bad('Não achei esse tópico entre os seus, nessa disciplina.');
+        }
         break;
       case 'goal.update':
         if (!one(db, 'select 1 as x from daily_goals where id = ? and user_id = ?', a.goalId, userId)) bad('Não achei essa meta entre as suas.');
@@ -96,6 +99,12 @@ function checkActions(db: Db, userId: number, s: StudentSituation, actions: read
         if (a.status === undefined && a.dueDate === undefined) bad('A proposta não muda nada no tópico.');
         if (a.dueDate && !isRealDate(a.dueDate)) bad('O prazo do tópico não existe.');
         break;
+      case 'assignment.deliver': {
+        const t = s.assignments.find((x) => x.id === a.assignmentId);
+        if (!t) bad('Não achei esse trabalho entre os seus.');
+        else if (!isToDo(t)) bad(t.leftLexAt !== null ? 'Esse trabalho saiu do LEX.' : 'Esse trabalho já consta como entregue.');
+        break;
+      }
     }
   });
 }

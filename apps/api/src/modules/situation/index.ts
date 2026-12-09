@@ -11,4 +11,4 @@ export {
   type SituationTopic,
   type StudentSituation,
 } from './load';
-export { actionableAssignments, isActionable, isOpenTopic, isToDo, studentToday } from './rules';
+export { actionableAssignments, isActionable, isOpenTopic, isStale, isToDo, studentToday } from './rules';

@@ -2,6 +2,7 @@ import {
   accessLogEntrySchema,
   adminOverviewSchema,
   adminUserRowSchema,
+  aiQuotaSchema,
   appConfigSchema,
   applyPlanDayResultSchema,
   assignmentSchema,
@@ -21,6 +22,7 @@ import {
   proposalRejectResponseSchema,
   studyPlanSchema,
   studyProfileResponseSchema,
+  studySessionItemSchema,
   studySessionSchema,
   subjectSchema,
   syncRunSchema,
@@ -37,6 +39,7 @@ import {
   type GoalPatch,
   type PlanAdjustment,
   type StudySessionInput,
+  type StudySessionPatch,
   type SubjectInput,
   type SubjectPatch,
   type ThreadInput,
@@ -61,11 +64,13 @@ export const QUERY_READS = {
   topics: ['topics'],
   goals: ['goals', 'subjects'], // join: nome e cor da disciplina
   stats: ['goals', 'study_sessions', 'subjects', 'topics', 'profile'], // meta semanal vem de users
+  'study-sessions': ['study_sessions', 'subjects'], // join: nome e cor da disciplina
   lessons: ['lessons', 'subjects'],
   assignments: ['assignments', 'subjects'],
   grades: ['assignments', 'subjects'], // média-alvo + notas e pesos
   changes: ['changes', 'subjects'],
   threads: ['chat', 'subjects'],
+  'ai-quota': ['chat'], // o teto diário de perguntas ao Tutor: cada pergunta enviada o muda
   thread: ['chat', 'subjects'],
   proposals: ['chat'], // propostas do Tutor guardadas com a conversa; confirmar/recusar recarrega a lista direto
   materials: ['materials'],
@@ -108,6 +113,10 @@ export const useConfig = () =>
 /* ---------- Disciplinas e tópicos ---------- */
 export const useSubjects = () =>
   useQuery({ queryKey: ['subjects'], queryFn: async () => (await api.get('/subjects', listOf(subjectSchema))).items });
+
+/** As que o aluno ocultou ("Ocultas" em Disciplinas). A chave começa com 'subjects': ocultar e mostrar de novo recarregam as duas listas. */
+export const useHiddenSubjects = () =>
+  useQuery({ queryKey: ['subjects', 'hidden'], queryFn: async () => (await api.get('/subjects?hidden=1', listOf(subjectSchema))).items });
 
 export const useSubject = (id: number) =>
   useQuery({ queryKey: ['subject', id], queryFn: () => api.get(`/subjects/${id}`, subjectSchema) });
@@ -188,6 +197,26 @@ export function useLogStudySession() {
   });
 }
 
+/** Sessões de estudo dos últimos dias (a lista "Sessões recentes" do Progresso); `from` = AAAA-MM-DD. */
+export const useStudySessions = (from: string) =>
+  useQuery({
+    queryKey: ['study-sessions', from],
+    queryFn: async () => (await api.get(`/study-sessions${qs({ from })}`, listOf(studySessionItemSchema))).items,
+  });
+
+/** Corrigir ou apagar uma sessão: recarrega a lista, as estatísticas da semana e o plano (lê o tempo estudado). */
+export function useStudySessionMutations() {
+  const changed = useInvalidateDomains();
+  const refresh = () => void changed(['study_sessions']);
+  return {
+    update: useMutation({
+      mutationFn: ({ id, patch }: { id: number; patch: StudySessionPatch }) => api.patch(`/study-sessions/${id}`, patch, studySessionItemSchema),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({ mutationFn: (id: number) => api.del(`/study-sessions/${id}`), onSuccess: refresh }),
+  };
+}
+
 /* ---------- Aulas (scrapers) ---------- */
 export const useLessons = (from: string, to: string, subjectId?: number) =>
   useQuery({
@@ -195,6 +224,17 @@ export const useLessons = (from: string, to: string, subjectId?: number) =>
     queryFn: async () => (await api.get(`/lessons${qs({ from, to, subjectId })}`, listOf(lessonSchema))).items,
     placeholderData: keepPreviousData,
   });
+
+/**
+ * O aluno tem alguma aula? A interface de aulas (agenda, "próximas aulas", aba da disciplina) só existe quando há fonte
+ * (ADR 0004): o LEX não publica horário, então para quase todo aluno real a resposta é não. `undefined` enquanto carrega
+ * (ou se falhar): quem usa trata como "ainda não mostrar".
+ */
+export const useHasLessons = (): boolean | undefined =>
+  useQuery({
+    queryKey: ['lessons', 'any'],
+    queryFn: async () => (await api.get('/lessons', listOf(lessonSchema))).items.length > 0,
+  }).data;
 
 export const useAssignments = () =>
   useQuery({ queryKey: ['assignments'], queryFn: async () => (await api.get('/assignments', listOf(assignmentSchema))).items });
@@ -309,7 +349,7 @@ export function useApplyPlanDay() {
   });
 }
 
-/** Ajustes da semana (prova, tempo, trabalho pronto, foco). A chave começa com 'study-plan': o mapa recarrega plano e lista juntos. */
+/** Ajustes da semana (prova, tempo, foco). A chave começa com 'study-plan': o mapa recarrega plano e lista juntos. */
 export const usePlanAdjustments = (today: string) =>
   useQuery({
     queryKey: ['study-plan', 'adjustments', today],
@@ -330,13 +370,31 @@ export function usePlanAdjustmentMutations(today: string) {
 }
 
 /* ---------- Notas e projeção ---------- */
-export const useGrades = (subjectId: number) =>
-  useQuery({ queryKey: ['grades', subjectId], queryFn: () => api.get(`/subjects/${subjectId}/grades`, gradeProjectionSchema) });
+export const useGrades = (subjectId: number) => {
+  const today = todayLocal(); // "restante" e "antigo" dependem de hoje: a data do aluno, não a do servidor
+  return useQuery({
+    queryKey: ['grades', subjectId, today],
+    queryFn: () => api.get(`/subjects/${subjectId}/grades${qs({ today })}`, gradeProjectionSchema),
+  });
+};
 
 export function useSetAssignmentWeight() {
   const changed = useInvalidateDomains();
   return useMutation({
     mutationFn: ({ id, weight }: { id: number; weight: number }) => api.patch(`/assignments/${id}`, { weight }, assignmentSchema),
+    onSuccess: () => void changed(['assignments']),
+  });
+}
+
+/**
+ * "Entreguei fora do LEX": anotação do aluno no trabalho (o LEX continua dono da situação). `delivered: false` desfaz.
+ * Recarrega o que lê trabalhos: Aulas, lembretes, notas e o plano (que deixa de marcar etapas do trabalho).
+ */
+export function useSetDeliveredOutside() {
+  const changed = useInvalidateDomains();
+  return useMutation({
+    mutationFn: ({ id, delivered }: { id: number; delivered: boolean }) =>
+      api.patch(`/assignments/${id}`, { deliveredOutside: delivered }, assignmentSchema),
     onSuccess: () => void changed(['assignments']),
   });
 }
@@ -355,6 +413,10 @@ export function useMarkChangesSeen() {
 /* ---------- Tutor ---------- */
 export const useThreads = () =>
   useQuery({ queryKey: ['threads'], queryFn: async () => (await api.get('/chats', listOf(threadSchema))).items });
+
+/** Quantas perguntas ao Tutor ainda cabem hoje (teto diário de IA, ADR 0003). `enabled` falso (demonstração) não pergunta ao servidor. */
+export const useAiQuota = (enabled: boolean) =>
+  useQuery({ queryKey: ['ai-quota'], queryFn: () => api.get('/chats/quota', aiQuotaSchema), enabled });
 
 export const useThread = (id: number | null) =>
   useQuery({
@@ -438,7 +500,7 @@ export function useUpdateProfile() {
   const qc = useQueryClient();
   const changed = useInvalidateDomains();
   return useMutation({
-    mutationFn: (patch: { name?: string; level?: 'medio' | 'superior' | 'concurso'; weeklyGoalMinutes?: number }) =>
+    mutationFn: (patch: { name?: string; level?: 'medio' | 'superior' | 'concurso'; weeklyGoalMinutes?: number; aiShareMaterials?: boolean }) =>
       api.patch('/me', patch, authResponseSchema),
     onSuccess: (data) => {
       qc.setQueryData(['me'], data.user);

@@ -98,7 +98,8 @@ describe('sincronização', () => {
     const subjects = (await agent.get('/api/subjects')).body.items;
     expect(subjects).toHaveLength(2);
     const linked = subjects.find((s: any) => s.id === manual.id);
-    expect(linked).toMatchObject({ color: '#DB2777', source: 'manual', professor: 'Prof. João', room: 'Sala 311 · Prédio 01' }); // a faculdade é a fonte da verdade
+    // A faculdade é a fonte da verdade; ao vincular, a disciplina passa a ser do LEX (antes ficava "manual") com a grafia oficial.
+    expect(linked).toMatchObject({ color: '#DB2777', source: 'scraper', name: 'Desenvolvimento Móvel', officialName: 'Desenvolvimento Móvel', professor: 'Prof. João', room: 'Sala 311 · Prédio 01' });
     expect(subjects.find((s: any) => s.id !== manual.id).source).toBe('scraper');
     // Já convergiu: o 2º sync não altera nada (nem a disciplina vinculada).
     await agent.post('/api/sync');
@@ -187,12 +188,16 @@ describe('sincronização', () => {
     expect(anon.status).toBe(401);
   });
 
-  it('excluir a disciplina apaga as aulas e trabalhos dela', async () => {
+  it('excluir uma disciplina de período anterior apaga as aulas e trabalhos dela', async () => {
     const { agent } = await signup(t.app);
     await agent.post('/api/sync');
     await t.services.waitForSyncs();
     const mov = (await agent.get('/api/subjects')).body.items.find((s: any) => s.name === 'Desenvolvimento Móvel');
-    await agent.delete(`/api/subjects/${mov.id}`);
+    // A que o LEX ainda traz não se apaga (a importação a recriaria): o aluno a oculta. Só a de período anterior sai.
+    expect((await agent.delete(`/api/subjects/${mov.id}`)).status).toBe(409);
+    expect(count(t, 'subjects')).toBe(2);
+    t.db.prepare("update subjects set left_lex_at = ? where id = ?").run(T0, mov.id);
+    expect((await agent.delete(`/api/subjects/${mov.id}`)).status).toBe(204);
     expect(count(t, 'lessons')).toBe(1);
     expect(count(t, 'assignments')).toBe(0);
   });

@@ -259,7 +259,7 @@ describe('ações de estudo pela HTTP (erro de domínio → status)', () => {
 });
 
 describe('recorte do Tutor IA (schema da ferramenta)', () => {
-  it('aceita só criar meta, marcar/mover meta e status/prazo de tópico; recusa campo a mais', () => {
+  it('aceita só criar meta, marcar/mover meta, status/prazo de tópico e entregue fora do LEX; recusa campo a mais', () => {
     expect(tutorActionSchema.safeParse({ type: 'goal.create', subjectId: 1, goalDate: '2026-10-23', description: 'Revisar' }).success).toBe(true);
     expect(tutorActionSchema.safeParse({ type: 'goal.update', goalId: 1, done: true }).success).toBe(true);
     expect(tutorActionSchema.safeParse({ type: 'topic.update', topicId: 1, status: 'estudando', dueDate: '2026-10-30' }).success).toBe(true);
@@ -269,12 +269,49 @@ describe('recorte do Tutor IA (schema da ferramenta)', () => {
     expect(tutorActionSchema.safeParse({ type: 'goal.create', subjectId: 1, goalDate: '2026-10-23', description: 'R', ifExists: 'skip' }).success).toBe(false);
     expect(tutorActionSchema.safeParse({ type: 'subject.delete', subjectId: 1 }).success).toBe(false);
     expect(tutorActionSchema.safeParse({ type: 'topic.create', subjectId: 1, title: 'Novo' }).success).toBe(false);
+    // "entreguei fora do LEX": só marcar, e nada além do id
+    expect(tutorActionSchema.safeParse({ type: 'assignment.deliver', assignmentId: 1, delivered: true }).success).toBe(true);
+    expect(tutorActionSchema.safeParse({ type: 'assignment.deliver', assignmentId: 1, delivered: false }).success).toBe(false);
+    expect(tutorActionSchema.safeParse({ type: 'assignment.deliver', assignmentId: 1, delivered: true, grade: 10 }).success).toBe(false);
   });
 
   it('vira JSON Schema de ferramenta sem escrever o schema à mão', () => {
     const schema = z.toJSONSchema(tutorProposalInputSchema, { io: 'input' }) as unknown as { type: string; properties: { actions: { items: { oneOf?: unknown[]; anyOf?: unknown[] } } } };
     expect(schema.type).toBe('object');
     const variants = schema.properties.actions.items.oneOf ?? schema.properties.actions.items.anyOf;
-    expect(variants).toHaveLength(3); // goal.create, goal.update, topic.update (topic.create fica de fora)
+    expect(variants).toHaveLength(4); // goal.create, goal.update, topic.update, assignment.deliver (topic.create fica de fora)
+  });
+});
+
+describe('ação assignment.deliver ("entreguei fora do LEX")', () => {
+  const withAssignment = () => {
+    const w = world();
+    const mk = (u: { userId: number; subjectId: number }, ext: string) =>
+      insert(w.db, `insert into assignments (user_id, subject_id, external_id, title, due_date, status, updated_at) values (?, ?, ?, 'Projeto', '2026-10-30', 'pendente', ?)`, u.userId, u.subjectId, ext, NOW);
+    return { ...w, mineId: mk(w.a, 'e1'), theirsId: mk(w.b, 'e2') };
+  };
+  const mark = (db: Db, id: number) => one<{ d: string | null }>(db, 'select delivered_outside_at d from assignments where id = ?', id)!.d;
+
+  it('marca e desfaz a anotação, mantém o instante original e avisa o domínio "assignments"', () => {
+    const { db, a, mineId } = withAssignment();
+    const r = applyStudyActions(db, a.userId, [{ type: 'assignment.deliver', assignmentId: mineId, delivered: true }], { now: NOW });
+    expect(r).toEqual({ results: [{ type: 'assignment.deliver', id: mineId, outcome: 'updated' }], changed: ['assignments'] });
+    expect(mark(db, mineId)).toBe(NOW);
+    const again = applyStudyActions(db, a.userId, [{ type: 'assignment.deliver', assignmentId: mineId, delivered: true }], { now: LATER });
+    expect(again).toEqual({ results: [{ type: 'assignment.deliver', id: mineId, outcome: 'skipped' }], changed: [] });
+    expect(mark(db, mineId)).toBe(NOW);
+    applyStudyActions(db, a.userId, [{ type: 'assignment.deliver', assignmentId: mineId, delivered: false }], { now: LATER });
+    expect(mark(db, mineId)).toBeNull();
+  });
+
+  it('trabalho de outro aluno = not_found; já entregue no LEX ou fora do LEX = invalid; nada é gravado', () => {
+    const { db, a, b, mineId, theirsId } = withAssignment();
+    expect(failure(() => applyStudyActions(db, a.userId, [{ type: 'assignment.deliver', assignmentId: theirsId, delivered: true }], { now: NOW }))).toMatchObject({ kind: 'not_found', index: 0 });
+    expect(mark(db, theirsId)).toBeNull();
+    db.prepare("update assignments set status = 'corrigido' where id = ?").run(mineId);
+    expect(failure(() => applyStudyActions(db, a.userId, [{ type: 'assignment.deliver', assignmentId: mineId, delivered: true }], { now: NOW }))).toMatchObject({ kind: 'invalid', message: 'Esse trabalho já consta como entregue no LEX.' });
+    db.prepare("update assignments set status = 'pendente', left_lex_at = ? where id = ?").run(NOW, mineId);
+    expect(failure(() => applyStudyActions(db, a.userId, [{ type: 'assignment.deliver', assignmentId: mineId, delivered: true }], { now: NOW }))).toMatchObject({ kind: 'invalid', message: expect.stringMatching(/saiu do LEX/) });
+    expect(b.userId).not.toBe(a.userId);
   });
 });

@@ -1,31 +1,23 @@
-import { deadlineUrgency, daysUntil, openDeadlines } from '@edumind/contracts';
+import { openDeadlines } from '@edumind/contracts';
 import { dateInZone } from '../../lib/dates';
 import type { SituationAssignment, SituationTopic, StudentSituation } from './load';
 
 /**
  * As definições da Situação do aluno, num lugar só. Puras: recebem os tipos de `load.ts` e uma data.
  *
- * O app usava "pendente" para coisas diferentes; aqui cada uma tem nome próprio:
- *  - trabalho A FAZER (`isToDo`): o LEX ainda não recebeu a entrega (status `pendente`, que continua assim nos dados);
- *  - trabalho SEM NOTA (`grade === null`): a fazer ou aguardando nota (entregue, esperando correção). É o "restante"
- *    da Projeção de notas (`grades/calc.ts`), não uma tarefa do aluno;
+ * Trabalhos: as regras (`isToDo`, `isActionable`, `isStale`, `countsAsRemaining`, `assignmentState`) vivem em
+ * `packages/contracts/src/assignmentState.ts`, as mesmas do front; aqui só são reexportadas para a API. Em resumo:
+ *  - trabalho A FAZER (`isToDo`): no LEX e ainda não entregue (status `pendente` e sem entrega por fora);
+ *  - trabalho SEM NOTA (`grade === null`): a fazer ou aguardando nota. Quais deles são "restantes" na Projeção de
+ *    notas (`grades/calc.ts`) é `countsAsRemaining`, não uma tarefa do aluno;
  *  - tópico EM ABERTO (`isOpenTopic`): pendente ou estudando.
  *
- * Quais prazos ainda contam é regra de `packages/contracts/src/deadlines.ts` (a mesma dos lembretes e do painel):
- * este módulo só a aplica, não repete a janela de dias.
+ * Quais prazos ainda contam (janela de 7 dias de atraso) é regra de `packages/contracts/src/deadlines.ts`.
  */
 
 export const isOpenTopic = (t: Pick<SituationTopic, 'status'>): boolean => t.status !== 'concluido';
 
-export const isToDo = (a: Pick<SituationAssignment, 'status'>): boolean => a.status === 'pendente';
-
-/**
- * A fazer e ainda acionável em `today`: vence de hoje em diante ou venceu há até 7 dias (`DEADLINE_OVERDUE_DAYS`).
- * Mais antigo que isso o LEX mantém como "pendente" para sempre (o aluno não entregou e não vai entregar).
- */
-export function isActionable(a: Pick<SituationAssignment, 'status' | 'dueDate'>, today: string): boolean {
-  return isToDo(a) && deadlineUrgency(daysUntil(a.dueDate, today)) !== 'stale';
-}
+export { isActionable, isStale, isToDo } from '@edumind/contracts';
 
 /** Trabalhos acionáveis da situação, do prazo mais próximo ao mais distante (os vencidos primeiro). */
 export const actionableAssignments = (s: StudentSituation): SituationAssignment[] => openDeadlines(s.assignments, s.today);

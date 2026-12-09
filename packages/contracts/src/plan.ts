@@ -301,8 +301,6 @@ export const planAdjustmentSchema = z.discriminatedUnion('kind', [
     from: dateOnly,
     until: dateOnly,
   }),
-  /** "Já terminei o trabalho de BD": o plano para de marcar etapas dele (a situação no LEX não muda). */
-  z.object({ kind: z.literal('trabalho_pronto'), assignmentId: z.number().int() }),
   /** "Quero focar em IA": mais prioridade para a disciplina até `until`. */
   z.object({ kind: z.literal('foco'), subjectId: z.number().int(), until: dateOnly }),
 ]);
@@ -311,8 +309,6 @@ export type PlanAdjustmentKind = PlanAdjustment['kind'];
 
 /** No máximo 20 ajustes valendo ao mesmo tempo por aluno. */
 export const MAX_ACTIVE_ADJUSTMENTS = 20;
-/** Um trabalho marcado como pronto deixa de valer 7 dias depois do prazo (a mesma janela dos trabalhos atrasados no plano). */
-export const READY_ASSIGNMENT_GRACE_DAYS = 7;
 
 /** Um ajuste guardado: o texto de `label` é montado pelo servidor a partir dos dados do aluno (nunca vem de fora). */
 export const planAdjustmentItemSchema = z.object({

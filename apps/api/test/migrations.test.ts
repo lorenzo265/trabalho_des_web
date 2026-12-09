@@ -102,6 +102,22 @@ describe('migrar sem perder dados', () => {
     expect(readdirSync(tmpDir()).filter((f) => f.includes('.antes-da-v'))).toEqual([`edumind.db.antes-da-v${MIGRATIONS.length}`]);
   });
 
+  it('depois de migrar, ficam só as 2 cópias mais recentes (as outras, de versões antigas, são apagadas)', () => {
+    const path = join(tmpDir(), 'edumind.db');
+    const old = new Database(path);
+    migrate(old, MIGRATIONS.slice(0, -1));
+    old.prepare("insert into users (email, name, password_hash, created_at) values ('a@b.c', 'A', 'x', '2026-01-01')").run();
+    old.close();
+    for (const v of [2, 3, 7, MIGRATIONS.length - 1]) writeFileSync(`${path}.antes-da-v${v}`, `copia ${v}`);
+    writeFileSync(join(tmpDir(), 'outro.db.antes-da-v1'), 'de outro banco'); // não é deste banco: fica
+    writeFileSync(`${path}.antes-da-vX`, 'nome estranho'); // sem número de versão: fica
+
+    openDb(path).close();
+    const kept = readdirSync(tmpDir()).filter((f) => f.startsWith('edumind.db.antes-da-v')).sort();
+    expect(kept).toEqual([`edumind.db.antes-da-v${MIGRATIONS.length}`, `edumind.db.antes-da-v${MIGRATIONS.length - 1}`, 'edumind.db.antes-da-vX'].sort());
+    expect(existsSync(join(tmpDir(), 'outro.db.antes-da-v1'))).toBe(true);
+  });
+
   it('migração 8: trabalhos que já tinham peso diferente de 1 contam como "peso informado"; os demais não', () => {
     const db = new Database(':memory:');
     migrate(db, MIGRATIONS.slice(0, 7));
@@ -115,5 +131,82 @@ describe('migrar sem perder dados', () => {
       { title: 'Lista 2', w: 1 },
     ]);
     expect(count(db, 'plan_adjustments')).toBe(0);
+  });
+  it('migração 10: disciplinas do LEX ganham o nome oficial; manuais ficam sem; trabalho_pronto vira anotação no trabalho', () => {
+    const db = new Database(':memory:');
+    migrate(db, MIGRATIONS.slice(0, 9));
+    db.exec(`insert into users (email, name, password_hash, created_at) values ('a@b.c', 'A', 'x', '2026-01-01'), ('d@e.f', 'D', 'x', '2026-01-01');
+      insert into subjects (user_id, name, color, source, external_id, created_at) values
+        (1, 'Redes', '#2563EB', 'scraper', 'lex-1', '2026-01-01'),
+        (1, 'Cálculo', '#2563EB', 'manual', 'lex-2', '2026-01-01'),
+        (1, 'Minha matéria', '#2563EB', 'manual', null, '2026-01-01'),
+        (2, 'Física', '#2563EB', 'scraper', 'lex-9', '2026-01-01');
+      insert into assignments (user_id, subject_id, external_id, title, due_date, status, updated_at) values
+        (1, 1, 'a1', 'Pendente com ajuste', '2026-12-10', 'pendente', 'x'),
+        (1, 1, 'a2', 'Já entregue', '2026-12-10', 'entregue', 'x'),
+        (1, 1, 'a3', 'Sem ajuste', '2026-12-10', 'pendente', 'x'),
+        (2, 4, 'b1', 'Do outro aluno', '2026-12-10', 'pendente', 'x');
+      insert into plan_adjustments (user_id, payload, source, ends_on, created_at) values
+        (1, '{"kind":"trabalho_pronto","assignmentId":1}', 'aluno', '2026-12-17', '2026-12-01T10:00:00.000Z'),
+        (1, '{"kind":"trabalho_pronto","assignmentId":2}', 'aluno', '2026-12-17', '2026-12-01T10:00:00.000Z'),
+        (1, '{"kind":"trabalho_pronto","assignmentId":4}', 'aluno', '2026-12-17', '2026-12-01T10:00:00.000Z'),
+        (1, 'isto não é json', 'aluno', '2026-12-17', '2026-12-01T10:00:00.000Z'),
+        (1, '{"kind":"foco","subjectId":1,"until":"2026-12-12"}', 'tutor', '2026-12-12', '2026-12-01T10:00:00.000Z');
+      insert into proposals (user_id, kind, summary, payload, status, created_at, expires_at) values
+        (1, 'plan_adjustment', 'Pronto', '{"adjustment":{"kind":"trabalho_pronto","assignmentId":1}}', 'pending', '2026-12-01T10:00:00.000Z', '2099-01-01T00:00:00.000Z'),
+        (1, 'plan_adjustment', 'Foco', '{"adjustment":{"kind":"foco","subjectId":1,"until":"2026-12-12"}}', 'pending', '2026-12-01T10:00:00.000Z', '2099-01-01T00:00:00.000Z'),
+        (1, 'plan_adjustment', 'Quebrada', 'não é json', 'pending', '2026-12-01T10:00:00.000Z', '2099-01-01T00:00:00.000Z'),
+        (1, 'plan_adjustment', 'Já aplicada', '{"adjustment":{"kind":"trabalho_pronto","assignmentId":2}}', 'applied', '2026-12-01T10:00:00.000Z', '2099-01-01T00:00:00.000Z');`);
+    migrate(db);
+
+    expect(db.prepare('select name, official_name o, alias, source, hidden_at h, left_lex_at l from subjects order by id').all()).toEqual([
+      { name: 'Redes', o: 'Redes', alias: null, source: 'scraper', h: null, l: null },
+      { name: 'Cálculo', o: 'Cálculo', alias: null, source: 'scraper', h: null, l: null }, // vinculada por nome: deixava de ser "manual"
+      { name: 'Minha matéria', o: null, alias: null, source: 'manual', h: null, l: null },
+      { name: 'Física', o: 'Física', alias: null, source: 'scraper', h: null, l: null },
+    ]);
+    // Só o pendente do próprio aluno vira "entreguei fora do LEX", com a data em que o ajuste foi criado.
+    expect(db.prepare('select external_id e, delivered_outside_at d, left_lex_at l from assignments order by id').all()).toEqual([
+      { e: 'a1', d: '2026-12-01T10:00:00.000Z', l: null },
+      { e: 'a2', d: null, l: null },
+      { e: 'a3', d: null, l: null },
+      { e: 'b1', d: null, l: null },
+    ]);
+    // Os ajustes viraram anotação e saíram da tabela; o que não é trabalho_pronto (e o JSON quebrado) fica.
+    expect(db.prepare('select payload from plan_adjustments order by id').all()).toEqual([
+      { payload: 'isto não é json' },
+      { payload: '{"kind":"foco","subjectId":1,"until":"2026-12-12"}' },
+    ]);
+    expect(db.prepare('select summary, status from proposals order by id').all()).toEqual([
+      { summary: 'Pronto', status: 'expired' },
+      { summary: 'Foco', status: 'pending' },
+      { summary: 'Quebrada', status: 'pending' },
+      { summary: 'Já aplicada', status: 'applied' },
+    ]);
+    expect(db.prepare('select fetched_at f from sync_runs').all()).toEqual([]);
+    expect(db.pragma('foreign_key_check')).toEqual([]);
+  });
+  it('migração 11: metas ganham tópico e trabalho nulos; apagar o tópico ou o trabalho solta o vínculo e mantém a meta', () => {
+    const db = new Database(':memory:');
+    db.pragma('foreign_keys = ON');
+    migrate(db, MIGRATIONS.slice(0, 10));
+    db.exec(`insert into users (email, name, password_hash, created_at) values ('a@b.c', 'A', 'x', '2026-01-01');
+      insert into subjects (user_id, name, color, created_at) values (1, 'Física', '#2563EB', '2026-01-01');
+      insert into topics (subject_id, title) values (1, 'Cinemática');
+      insert into assignments (user_id, subject_id, external_id, title, due_date, updated_at) values (1, 1, 'e1', 'Lista 1', '2026-12-10', 'x');
+      insert into daily_goals (user_id, subject_id, goal_date, description, done) values (1, 1, '2026-12-01', 'Meta antiga', 1);`);
+    migrate(db);
+
+    expect(version(db)).toBe(MIGRATIONS.length);
+    expect(db.prepare('select description, done, topic_id t, assignment_id a from daily_goals').all()).toEqual([
+      { description: 'Meta antiga', done: 1, t: null, a: null },
+    ]);
+    db.exec(`insert into daily_goals (user_id, subject_id, goal_date, description, topic_id, assignment_id) values (1, 1, '2026-12-02', 'Com vínculo', 1, 1);`);
+    db.exec('delete from topics where id = 1; delete from assignments where id = 1;');
+    expect(db.prepare('select description, topic_id t, assignment_id a from daily_goals order by id').all()).toEqual([
+      { description: 'Meta antiga', t: null, a: null },
+      { description: 'Com vínculo', t: null, a: null },
+    ]);
+    expect(db.pragma('foreign_key_check')).toEqual([]);
   });
 });

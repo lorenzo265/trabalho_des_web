@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisão da informação no EduMind</title>
+<meta name="claude:search" content="Revisão de arquitetura da informação do app EduMind: de onde vem cada dado (LEX, aluno, IA), quem pode mudá-lo, onde fica guardado, para onde vai e quando é apagado. Compara o app com os princípios do briefing, aponta três problemas de raiz com o arquivo de cada prova, propõe três camadas de dados e um ciclo de vida por tipo de dado, e lista dez decisões para o grupo com recomendação. Página de leitura com tabelas, um diagrama e listas, em preto, branco, cinza concreto e um destaque amarelo. Também serve como auditoria de privacidade, LGPD e modelo de dados.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: revisão técnica para o grupo e o professor, seca e conferível
+   IDEA prancha de arquiteto: o mesmo prédio do fluxograma, agora visto pelo que entra, fica e sai
+   PICTURE matriz de ciclo de vida por tipo de dado; diagrama de três camadas; o amarelo marca só as anotações do aluno, a peça nova
+   COLOUR branco, preto, concreto #d8d8d4, amarelo de segurança #ffe600 num elemento; noite #1a1a19
+   TYPE Hanken Grotesk 600 nos títulos, 400 no texto
+   LAYOUT conclusão e números no topo; princípios; matriz; problemas com prova; proposta com diagrama; decisões; no celular as tabelas empilham */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ecece8);--muted:light-dark(#55554f,#a8a8a1);--plane:light-dark(#d8d8d4,#2c2c2a);--soft:light-dark(#f1f1ef,#232322);--rule:light-dark(#c4c4bf,#3d3d3a);--yel:#ffe600}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-weight:600;font-size:clamp(28px,4vw,46px);line-height:1.06;letter-spacing:-.02em;margin:0 0 14px;max-width:24ch;text-wrap:balance}
+h2{font-weight:600;font-size:clamp(21px,2.2vw,26px);line-height:1.2;letter-spacing:-.01em;margin:0 0 12px;max-width:40ch;text-wrap:balance}
+h3{font-weight:600;font-size:18px;line-height:1.3;margin:0 0 8px}
+p{margin:0 0 12px;max-width:72ch}
+.lead{font-size:17px}
+.top{background:var(--plane)}
+.soft{background:var(--soft)}
+.rule{border-top:1px solid var(--rule)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));margin-top:24px;border-top:1px solid var(--ink)}
+.figs div{padding:12px 14px 4px 0}
+.figs b{display:block;font-size:clamp(22px,2.6vw,34px);font-weight:600;line-height:1.1}
+.figs span{color:var(--muted);font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px 9px 0;border-bottom:1px solid var(--rule)}
+th{font-weight:600;border-bottom:1px solid var(--ink);font-size:14px}
+td:first-child{font-weight:600}
+code{font-size:13px;background:var(--soft);padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+.soft code{background:var(--bg)}
+.src{display:block;margin-top:4px;color:var(--muted);font-size:13px;font-weight:400}
+.src code{font-size:12.5px}
+.c{display:inline-block;font-size:12px;font-weight:700;line-height:1;padding:4px 6px;border-radius:3px;white-space:nowrap;margin-right:6px;vertical-align:1px}
+.c-ok{border:1.2px solid var(--ink)}
+.c-at{background:var(--plane);border:1.2px solid var(--plane)}
+.c-fa{background:var(--ink);color:var(--bg);border:1.2px solid var(--ink)}
+.soft .c-at{background:var(--rule);border-color:var(--rule)}
+.legend{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;padding:0;margin:12px 0 0;font-size:14px;color:var(--muted)}
+.prob{display:grid;gap:8px 40px;padding-top:28px;margin-top:28px;border-top:1px solid var(--ink)}
+.prob:first-of-type{margin-top:8px}
+@media(min-width:900px){.prob{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}}
+.tag{font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--muted);margin:0 0 6px}
+.facts{list-style:none;padding:0;margin:0;border-top:1px solid var(--rule)}
+.facts li{padding:10px 0;border-bottom:1px solid var(--rule);margin:0}
+.cols{display:grid;gap:clamp(20px,3vw,44px)}
+@media(min-width:800px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+ul{margin:0 0 12px;padding-left:1.1em}
+li{margin:5px 0}
+figure{margin:0}
+.scroll{overflow-x:auto}
+.hint{display:none;font-size:14px;color:var(--muted);margin:0 0 8px}
+@media(max-width:680px){.hint{display:block}}
+.scroll svg{display:block;width:100%;min-width:640px;max-width:860px;height:auto}
+.flow{display:grid;gap:20px clamp(24px,4vw,48px);align-items:start;margin-top:18px}
+@media(min-width:1080px){.flow{grid-template-columns:minmax(0,800px) minmax(0,1fr)}}
+svg .bx{fill:var(--bg);stroke:var(--ink);stroke-width:1.2}
+svg .out{fill:var(--plane);stroke:var(--rule);stroke-width:1.2}
+svg .yel{fill:var(--yel);stroke:#111;stroke-width:1.4}
+svg .ln{stroke:var(--ink);stroke-width:1.4;fill:none}
+svg .dash{stroke-dasharray:5 4}
+svg .sep{stroke:var(--rule);stroke-width:1}
+svg .ahd{fill:var(--ink)}
+svg text{font-family:"Hanken Grotesk",system-ui,sans-serif}
+svg .tx{fill:var(--ink);font-size:12.5px}
+svg .b{font-weight:700}
+svg .sm{fill:var(--muted);font-size:12px}
+svg .yt{fill:#111;font-weight:700;font-size:12.5px}
+svg .hd{fill:var(--muted);font-size:12px;font-weight:700;letter-spacing:.04em}
+svg .lb{fill:var(--muted);font-size:11.5px;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.dec td:nth-child(1){width:2.2em;color:var(--muted)}
+.dec td:nth-child(2){width:28%}
+.note{font-size:14px;color:var(--muted)}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{counter-increment:s;padding:10px 0 10px 2.4em;position:relative;border-bottom:1px solid var(--rule);margin:0}
+.steps li::before{content:counter(s);position:absolute;left:0;top:9px;font-weight:700;width:1.6em;height:1.6em;display:grid;place-items:center;border:1.2px solid var(--ink);border-radius:50%;font-size:13px}
+.foot{font-size:13px;color:var(--muted);border-top:1px solid var(--rule)}
+@media(max-width:640px){
+  table{font-size:14px}
+  .stack thead{display:none}
+  .stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}
+  .stack td{border:0;padding:3px 0}
+  .stack td[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.03em}
+  .dec td:nth-child(1),.dec td:nth-child(2){width:auto}
+}
+</style>
+</head>
+<body>
+
+<header class="band top"><div class="wrap">
+<h1>O EduMind protege bem o que recebe, mas não decidiu de quem é cada dado nem quando ele sai</h1>
+<p class="lead">Revisamos o caminho da informação no app inteiro: de onde cada dado vem, quem pode mudá-lo, onde fica, para onde vai e quando é apagado. O núcleo está certo: a IA não grava nada sem o aluno, o plano sai de regras fixas, a sessão do LEX fica cifrada e toda consulta filtra pelo aluno. Os pontos fracos estão em três decisões que o projeto ainda não tomou: quem manda num campo quando o LEX e o aluno discordam, quanto tempo cada dado fica guardado e onde mora cada regra. Sem elas, o app dá respostas diferentes para a mesma pergunta e guarda dados pessoais sem prazo.</p>
+<div class="figs">
+<div><b>4</b><span>lugares do código definem "trabalho a fazer"</span></div>
+<div><b>2</b><span>metas semanais guardadas, em tabelas diferentes</span></div>
+<div><b>0</b><span>botões para o aluno apagar a conta ou baixar os dados</span></div>
+<div><b>Sem prazo</b><span>de guarda para e-mail e IP de cada login, mesmo após a conta ser apagada</span></div>
+</div>
+</div></header>
+
+<section class="band soft"><div class="wrap">
+<h2>Situação em 9 de dezembro de 2026: os 22 problemas têm correção no código; falta uma conferência em produção</h2>
+<p>O plano de correção foi feito em seis fases, na branch <code>claude/elegant-einstein-mx68vg</code>, com as decisões gravadas em <code>docs/adr/0001</code> a <code>0004</code>. Cada linha abaixo diz o problema da revisão, o que mudou e o commit que mudou. Os grupos são os da seção "Três problemas de raiz": A (dono do dado), B (o dado não sai), C (regras espalhadas) e D (operação).</p>
+<table class="stack">
+<thead><tr><th>Problema</th><th>Grupo</th><th>Como ficou</th><th>Commit</th></tr></thead>
+<tbody>
+<tr><td>A importação desfazia renomeações e recriava disciplinas apagadas</td>
+<td data-l="Grupo">A</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Apelido do aluno separado do nome oficial; disciplina do LEX é ocultada, não apagada</td>
+<td data-l="Commit"><code>3d4b3c2, facc467</code></td></tr>
+<tr><td>Trabalho que some do LEX continuava "a fazer"</td>
+<td data-l="Grupo">A</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Ganha a marca "saiu do LEX", sai das contas e fica riscado por 30 dias</td>
+<td data-l="Commit"><code>21d7bf8</code></td></tr>
+<tr><td>Uma leitura antiga sobrescrevia uma nova</td>
+<td data-l="Grupo">A</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Leitura mais velha que a última importada é recusada (409)</td>
+<td data-l="Commit"><code>49c5b0c</code></td></tr>
+<tr><td>"Entregue" tinha duas respostas</td>
+<td data-l="Grupo">A</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>"Entreguei fora do LEX" é anotação no trabalho e substitui o ajuste "trabalho pronto"</td>
+<td data-l="Commit"><code>d74f4cf, ee962e7</code></td></tr>
+<tr><td>Havia duas metas semanais</td>
+<td data-l="Grupo">A</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>O plano usa a meta do Progresso</td>
+<td data-l="Commit"><code>d74f4cf</code></td></tr>
+<tr><td>A tela Aulas ficava vazia</td>
+<td data-l="Grupo">A</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Virou Trabalhos; a interface de aulas só aparece quando há aulas</td>
+<td data-l="Commit"><code>679e8aa</code></td></tr>
+<tr><td>A projeção da média contava trabalhos mortos</td>
+<td data-l="Grupo">A</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Trabalho vencido há mais de 7 dias conta zero; o que saiu do LEX fica fora</td>
+<td data-l="Commit"><code>d74f4cf</code></td></tr>
+<tr><td>O aluno não apagava a conta nem baixava os dados</td>
+<td data-l="Grupo">B</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>"Seus dados" no Perfil, com baixar e apagar</td>
+<td data-l="Commit"><code>aa72bdb, ae822e0</code></td></tr>
+<tr><td>Acessos com e-mail e IP guardados sem prazo</td>
+<td data-l="Grupo">B</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Rotina diária de prazos: acessos 90 dias, novidades 180, itens fora do LEX 30</td>
+<td data-l="Commit"><code>ea8efab</code></td></tr>
+<tr><td>A exclusão pelo admin deixava arquivos e texto de busca</td>
+<td data-l="Grupo">B</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Um caminho só de exclusão, que apaga arquivos e trechos</td>
+<td data-l="Commit"><code>aa72bdb</code></td></tr>
+<tr><td>Cópias de migração nunca eram apagadas</td>
+<td data-l="Grupo">B</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Ficam só as 2 mais recentes</td>
+<td data-l="Commit"><code>ea8efab</code></td></tr>
+<tr><td>Não havia aviso de privacidade</td>
+<td data-l="Grupo">B</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Página /privacidade, aceite obrigatório no cadastro (também pelo Google)</td>
+<td data-l="Commit"><code>bfaf98a, 7c3555f</code></td></tr>
+<tr><td>O aviso de IA estava incompleto</td>
+<td data-l="Grupo">B</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Lista única do que vai à IA, conferida por teste; provedor nomeado; trechos dos materiais opcionais</td>
+<td data-l="Commit"><code>1e20d91, 9459b8b</code></td></tr>
+<tr><td>O timer não era separado por aluno</td>
+<td data-l="Grupo">B</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Chave do timer por aluno</td>
+<td data-l="Commit"><code>ae822e0</code></td></tr>
+<tr><td>Não havia teto de gasto de IA</td>
+<td data-l="Grupo">B</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>AI_DAILY_LIMIT (padrão 30 por aluno por dia), gravado no banco</td>
+<td data-l="Commit"><code>b12a31f, 27ab9c0</code></td></tr>
+<tr><td>"A fazer" era decidido em mais de 10 pontos</td>
+<td data-l="Grupo">C</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Módulo único em packages/contracts (assignmentState)</td>
+<td data-l="Commit"><code>d74f4cf</code></td></tr>
+<tr><td>Meta criada pelo plano perdia o vínculo com o tópico</td>
+<td data-l="Grupo">C</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>A meta guarda o tópico e o trabalho de origem</td>
+<td data-l="Commit"><code>1f9cedb</code></td></tr>
+<tr><td>Sessão de estudo não podia ser corrigida nem apagada</td>
+<td data-l="Grupo">C</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Lista "Sessões recentes" com editar e apagar</td>
+<td data-l="Commit"><code>d24176b</code></td></tr>
+<tr><td>O .zip era descompactado de forma síncrona e travava a API</td>
+<td data-l="Grupo">D</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Descompactação por stream, fora da transação</td>
+<td data-l="Commit"><code>1bda38c</code></td></tr>
+<tr><td>A extração de texto não tinha limite de tempo</td>
+<td data-l="Grupo">D</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Worker com limite de 60 s por arquivo</td>
+<td data-l="Commit"><code>6c6481c, 8b399aa</code></td></tr>
+<tr><td>Os limites de tentativa ficavam na memória</td>
+<td data-l="Grupo">D</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Login, cadastro, chat e importação gravados no banco</td>
+<td data-l="Commit"><code>ba0b713</code></td></tr>
+<tr><td>A conta de ADMIN_EMAIL podia ser tomada</td>
+<td data-l="Grupo">D</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Conta existente só é promovida se a senha de ADMIN_PASSWORD confere</td>
+<td data-l="Commit"><code>0a87e76</code></td></tr>
+<tr><td>Conferência do plano, não problema da revisão: o registro de acessos grava o IP do aluno, e não o do proxy?</td>
+<td data-l="Grupo">D</td>
+<td data-l="Como ficou"><span class="c c-at">atenção</span>O código já confia no proxy (<code>TRUST_PROXY=true</code> no Dockerfile); falta abrir "Dispositivos conectados" em produção e ver se o IP é o do aluno</td>
+<td data-l="Commit">conferência manual</td></tr>
+</tbody>
+</table>
+<p>O texto das seções seguintes é o da revisão original, sobre o commit <code>aadd750</code>, e foi mantido para registro.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Dos sete princípios do briefing, três estão cumpridos e quatro têm falhas</h2>
+<p>A régua é a seção 4 do briefing do projeto (<code>docs/superpowers/specs/2026-10-09-studypilot-briefing-design.md</code>). O princípio 6 tem duas partes, avaliadas em separado.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Princípio</th><th>Situação</th><th>Evidência</th></tr></thead>
+<tbody>
+<tr><td>1. Só leitura na faculdade</td><td data-l="Situação"><span class="c c-ok">cumprido</span></td><td data-l="Evidência">Nenhuma rota escreve no LEX. O favorito e a sincronização só leem.</td></tr>
+<tr><td>2. A faculdade é a fonte da verdade; o aluno complementa</td><td data-l="Situação"><span class="c c-fa">falta</span></td><td data-l="Evidência">O banco não separa o que veio do LEX do que o aluno anotou. A importação desfaz renomeações e recria disciplinas apagadas (problema A).</td></tr>
+<tr><td>3. Humano no circuito</td><td data-l="Situação"><span class="c c-ok">cumprido</span></td><td data-l="Evidência">Toda mudança pedida pela IA vira proposta que o aluno confirma (<code>apps/api/src/modules/proposals</code>).</td></tr>
+<tr><td>4. Regras determinísticas onde importa</td><td data-l="Situação"><span class="c c-at">atenção</span></td><td data-l="Evidência">O motor do plano é determinístico, mas a mesma regra está escrita em vários lugares e já diverge (problema C).</td></tr>
+<tr><td>5. API oficial antes de endpoint interno e de leitura da página</td><td data-l="Situação"><span class="c c-ok">cumprido</span></td><td data-l="Evidência">O adaptador do Blackboard lê <code>/learn/api/public/v1</code> com a sessão do aluno (<code>apps/scraper/src/adapters/blackboard.ts:15-19</code>).</td></tr>
+<tr><td>6a. Privacidade e dado mínimo desde o dia 1</td><td data-l="Situação"><span class="c c-fa">falta</span></td><td data-l="Evidência">Só os ajustes do plano têm prazo de guarda, o aluno não apaga a própria conta e não há aviso de privacidade no cadastro (problema B).</td></tr>
+<tr><td>6b. Teto de gasto de IA por aluno</td><td data-l="Situação"><span class="c c-fa">falta</span></td><td data-l="Evidência">O único limite é 20 perguntas por minuto (<code>apps/api/src/app.ts:68</code>). Não há teto diário nem de custo.</td></tr>
+<tr><td>7. YAGNI: sincronizar, ver, planejar, lembrar</td><td data-l="Situação"><span class="c c-at">atenção</span></td><td data-l="Evidência">A tela Aulas fica vazia em produção, e os lembretes cobram trabalhos que o plano já considera prontos (problema A).</td></tr>
+</tbody>
+</table>
+</div>
+</div></section>
+
+<section class="band soft"><div class="wrap">
+<h2>Mapa da informação: o dono de cada dado quase sempre está claro; o fim dele, quase nunca</h2>
+<p>Cada linha é um tipo de dado. A coluna "Sai quando" concentra as falhas. Fora o que o aluno apaga à mão, só os ajustes do plano e as propostas da IA vencem sozinhos.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Dado</th><th>Entra por</th><th>Quem manda</th><th>Vai para</th><th>Sai quando</th></tr></thead>
+<tbody>
+<tr><td>Disciplinas, trabalhos e notas do LEX</td>
+<td data-l="Entra por">Favorito no navegador ou sincronização</td>
+<td data-l="Quem manda"><span class="c c-at">atenção</span>O LEX, mas o aluno também edita e apaga, e o LEX reescreve por cima</td>
+<td data-l="Vai para">Telas, plano, lembretes, IA</td>
+<td data-l="Sai quando"><span class="c c-fa">falta</span>Nunca. O que some do LEX fica no app</td></tr>
+<tr><td>Sessão do LEX</td>
+<td data-l="Entra por">Aluno conecta</td>
+<td data-l="Quem manda"><span class="c c-ok">ok</span>Aluno</td>
+<td data-l="Vai para">Só a sincronização, cifrada no banco</td>
+<td data-l="Sai quando"><span class="c c-ok">ok</span>Ao desconectar</td></tr>
+<tr><td>Tópicos e metas</td>
+<td data-l="Entra por">Aluno, ou proposta da IA confirmada</td>
+<td data-l="Quem manda"><span class="c c-ok">ok</span>Aluno</td>
+<td data-l="Vai para">Telas, plano, IA</td>
+<td data-l="Sai quando"><span class="c c-ok">ok</span>O aluno apaga</td></tr>
+<tr><td>Tempo estudado</td>
+<td data-l="Entra por">Timer ou lançamento manual</td>
+<td data-l="Quem manda"><span class="c c-at">atenção</span>Aluno, mas só pode criar</td>
+<td data-l="Vai para">Progresso, plano</td>
+<td data-l="Sai quando"><span class="c c-fa">falta</span>Nunca: não há como corrigir nem apagar</td></tr>
+<tr><td>Diagnóstico e ajustes do plano</td>
+<td data-l="Entra por">Questionário, tela do plano, proposta da IA</td>
+<td data-l="Quem manda"><span class="c c-at">atenção</span>Aluno, mas a meta semanal existe em dois lugares</td>
+<td data-l="Vai para">Plano, IA</td>
+<td data-l="Sai quando"><span class="c c-ok">ok</span>Ajustes vencem sozinhos</td></tr>
+<tr><td>Materiais: arquivo e texto extraído</td>
+<td data-l="Entra por">Upload</td>
+<td data-l="Quem manda"><span class="c c-ok">ok</span>Aluno</td>
+<td data-l="Vai para"><span class="c c-at">atenção</span>Busca e, em trechos, o serviço de IA; a tela diz que os arquivos "ficam só na sua conta"</td>
+<td data-l="Sai quando"><span class="c c-at">atenção</span>O aluno apaga; se o admin apaga a conta, arquivo e texto ficam</td></tr>
+<tr><td>Conversas com a IA</td>
+<td data-l="Entra por">Aluno e Tutor</td>
+<td data-l="Quem manda"><span class="c c-ok">ok</span>Aluno</td>
+<td data-l="Vai para">Serviço de IA (últimas 12 mensagens), cache do aparelho</td>
+<td data-l="Sai quando"><span class="c c-at">atenção</span>O aluno apaga a conversa; sem prazo</td></tr>
+<tr><td>Conta e registro de acessos</td>
+<td data-l="Entra por">Cadastro e cada login</td>
+<td data-l="Quem manda"><span class="c c-at">atenção</span>O admin; o aluno não apaga a própria conta</td>
+<td data-l="Vai para">Painel do admin</td>
+<td data-l="Sai quando"><span class="c c-fa">falta</span>Registro de acessos: nunca, nem depois da conta apagada</td></tr>
+<tr><td>Cópia do banco antes de migrar</td>
+<td data-l="Entra por">Cada migração</td>
+<td data-l="Quem manda">Ninguém</td>
+<td data-l="Vai para">Arquivo ao lado do banco</td>
+<td data-l="Sai quando"><span class="c c-fa">falta</span>Nunca</td></tr>
+</tbody>
+</table>
+</div>
+<ul class="legend"><li><span class="c c-ok">ok</span>decidido e cumprido</li><li><span class="c c-at">atenção</span>funciona, com contradição</li><li><span class="c c-fa">falta</span>não existe</li></ul>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Três problemas de raiz explicam quase todos os sintomas</h2>
+<p>Cada item abaixo tem o arquivo onde se confere. Os números de linha são da branch main no commit <code>aadd750</code>.</p>
+
+<div class="prob">
+<div>
+<p class="tag">PROBLEMA A</p>
+<h3>Ninguém decidiu quem manda em cada campo, então a mesma pergunta tem duas respostas</h3>
+<p>O briefing diz que o LEX é a fonte da verdade e o aluno complementa. O banco não guarda essa separação: a disciplina tem um nome só, que o aluno edita e a importação reescreve. Os casos ao lado são a mesma falha vista de lados diferentes.</p>
+</div>
+<ul class="facts">
+<li>O aluno renomeia uma disciplina e a próxima importação devolve o nome do LEX.<span class="src"><code>apps/api/src/modules/sync/import.ts:71-78</code></span></li>
+<li>O aluno apaga uma disciplina e a próxima importação a recria, porque nada registra que ela foi apagada.<span class="src"><code>apps/api/src/modules/subjects/routes.ts:66</code> e <code>sync/import.ts:103</code></span></li>
+<li>Um trabalho que some do LEX continua no app como "a fazer", no plano e nos lembretes. A importação só insere e atualiza; o único <code>delete</code> é dos dados de demonstração.<span class="src"><code>sync/import.ts:61-62</code></span></li>
+<li>Se duas leituras chegam fora de ordem, a mais antiga sobrescreve nota e status da mais nova: a importação grava o que recebe, e a API não usa o <code>fetchedAt</code> que o contrato da leitura traz.<span class="src"><code>sync/import.ts:183</code></span></li>
+<li>A tela da importação sempre diz "Lido agora há pouco", qualquer que seja a idade da leitura.<span class="src"><code>apps/web/src/pages/ImportLex.tsx:76</code></span></li>
+<li>"Entregue" tem duas respostas: o ajuste "trabalho pronto" tira o trabalho do plano, mas os lembretes continuam cobrando, porque só olham o status do LEX.<span class="src"><code>apps/web/src/lib/reminders.ts:36</code></span></li>
+<li>A meta semanal está no usuário e no perfil do diagnóstico. Salvar o diagnóstico sobrescreve a do usuário.<span class="src"><code>apps/api/src/modules/plan/repo.ts:38-40</code> e <code>:48</code></span></li>
+<li>A tela Aulas fica vazia em produção. O adaptador devolve <code>lessons: []</code> e o comentário diz que as aulas "continuam sendo cadastradas no EduMind", mas a API só tem <code>GET /lessons</code>.<span class="src"><code>apps/scraper/src/adapters/blackboard.ts:23</code> e <code>:216</code>; <code>apps/api/src/modules/lessons/routes.ts</code></span></li>
+<li>A projeção da média conta como "restante" todo trabalho sem nota, inclusive os vencidos há meses que nunca terão nota.<span class="src"><code>packages/contracts/src/grades.ts:7</code></span></li>
+</ul>
+</div>
+
+<div class="prob">
+<div>
+<p class="tag">PROBLEMA B</p>
+<h3>O dado entra e não tem saída</h3>
+<p>O princípio 6 pede dado mínimo desde o primeiro dia. Hoje só os ajustes do plano têm prazo de guarda, e o aluno não consegue apagar a própria conta nem levar os dados. A LGPD (Lei 13.709/2018, art. 18) dá ao titular os direitos de acesso, portabilidade e eliminação; um app que guarda notas e conversas de alunos precisa de um caminho para cada um.</p>
+</div>
+<ul class="facts">
+<li>Não existe "apagar minha conta" nem "baixar meus dados". Só o admin apaga uma conta.<span class="src"><code>apps/api/src/modules/auth/routes.ts</code> não tem <code>DELETE /me</code></span></li>
+<li>Quando o admin apaga uma conta, os arquivos de material ficam no disco e o texto extraído fica no índice de busca, que não tem chave estrangeira. As funções que limpam isso existem, mas essa rota não as chama.<span class="src"><code>apps/api/src/modules/admin/routes.ts:110-124</code>; <code>db/006-materials.sql</code>; <code>materials/storage.ts</code></span></li>
+<li>O registro de acessos guarda nome, e-mail e IP de cada login, sem prazo, e mantém tudo depois que a conta é apagada. A própria tela avisa: "O histórico de acessos é mantido".<span class="src"><code>apps/api/src/db/schema.sql:36-48</code>; <code>apps/web/src/pages/admin/Users.tsx:29</code></span></li>
+<li>Cada migração grava uma cópia inteira do banco (<code>.antes-da-vN</code>) que nunca é apagada.<span class="src"><code>apps/api/src/db/db.ts:44</code></span></li>
+<li>O aviso de IA não cita o perfil do diagnóstico nem diz para qual empresa o texto vai. A aba Materiais diz que os arquivos "ficam só na sua conta", mas trechos deles vão ao serviço de IA.<span class="src"><code>apps/web/src/lib/help.ts:117-120</code>; <code>apps/web/src/components/MaterialsTab.tsx:108</code></span></li>
+<li>Não há aviso de privacidade nem consentimento no cadastro. Uma busca por "privacidade", "LGPD" e "consentimento" em <code>apps/web/src</code> não acha nada.</li>
+<li>O timer de estudo fica no aparelho numa chave única, <code>edumind_timer</code>. O tour e os lembretes usam chave por aluno; o timer não, então quem divide o aparelho herda o timer do outro.<span class="src"><code>apps/web/src/pages/Progress.tsx:17</code></span></li>
+<li>O cadastro é aberto a qualquer e-mail e não há teto de gasto de IA. Com uma chave paga ligada, qualquer pessoa da internet gasta o crédito do projeto até o limite de 20 perguntas por minuto.<span class="src"><code>apps/api/src/app.ts:66-68</code></span></li>
+</ul>
+</div>
+
+<div class="prob">
+<div>
+<p class="tag">PROBLEMA C</p>
+<h3>As regras moram em vários lugares e as cópias perdem o vínculo com a origem</h3>
+<p>Quando uma regra é escrita mais de uma vez, as cópias divergem na primeira mudança; o caso do "entregue" no problema A é isso. O mesmo vale para dados copiados: a cópia não sabe mais de onde veio.</p>
+</div>
+<ul class="facts">
+<li>"Trabalho a fazer" está escrito em quatro lugares, dois deles comparando o status direto em vez de usar a função <code>isToDo</code>.<span class="src"><code>packages/contracts/src/deadlines.ts:69</code>; <code>apps/api/src/modules/situation/rules.ts:20</code>; <code>apps/web/src/lib/reminders.ts:36</code>; <code>apps/api/src/modules/plan/engine.ts:114</code></span></li>
+<li>Uma meta criada a partir do plano vira texto solto: a tabela de metas não guarda de qual tópico ou item do plano ela veio.<span class="src"><code>apps/api/src/db/schema.sql:80-89</code></span></li>
+<li>O ajuste "trabalho pronto" calcula a data de fim na criação (prazo do trabalho mais a folga). Se o LEX mudar o prazo, o ajuste vence na data antiga.<span class="src"><code>apps/api/src/modules/plan/adjustments.ts:38-40</code></span></li>
+<li>Tempo de estudo lançado errado não tem correção: a rota só aceita criar e ler estatística.<span class="src"><code>apps/api/src/modules/study/routes.ts</code></span></li>
+</ul>
+</div>
+
+<div class="prob">
+<div>
+<p class="tag">OPERAÇÃO</p>
+<h3>Quatro pontos de operação, menores, que valem corrigir junto</h3>
+<p>Aparecem com uso real, e a correção de cada um não depende das decisões abaixo.</p>
+</div>
+<ul class="facts">
+<li>Um .zip é descompactado de forma síncrona dentro da requisição, até 200 MB por arquivo. Enquanto isso, a API não atende ninguém.<span class="src"><code>apps/api/src/modules/materials/zip.ts:106</code>; <code>materials/routes.ts:185</code></span></li>
+<li>A extração de texto é uma fila de um arquivo por vez, sem limite de tempo por arquivo: um PDF problemático segura a fila de todos.<span class="src"><code>apps/api/src/modules/materials/indexer.ts</code></span></li>
+<li>Os limites de requisição ficam na memória do processo: cada deploy os zera.<span class="src"><code>apps/api/src/app.ts:66-69</code></span></li>
+<li>Na partida, a conta com o e-mail de <code>ADMIN_EMAIL</code> vira admin e mantém a senha dela. Como o cadastro não confirma o e-mail, quem se cadastrar antes com esse endereço vira admin. Hoje a conta já existe, então o risco só volta se <code>ADMIN_EMAIL</code> mudar ou a conta for apagada.<span class="src"><code>apps/api/src/modules/auth/users.ts:34-55</code></span></li>
+</ul>
+</div>
+</div></section>
+
+<section class="band soft"><div class="wrap">
+<h2>O que está certo e deve ficar como está</h2>
+<div class="cols">
+<ul>
+<li>A IA nunca grava: o que ela pede vira proposta, e a API confere tudo de novo quando o aluno confirma.</li>
+<li>O plano de estudos sai de um motor de regras, igual com ou sem IA.</li>
+<li>O favorito lê o LEX no navegador do aluno; a senha do LEX não passa pelo EduMind.</li>
+<li>A sessão do LEX fica cifrada no banco e some quando o aluno desconecta.</li>
+</ul>
+<ul>
+<li>Toda consulta ao banco filtra pelo aluno logado.</li>
+<li>O admin vê contas e acessos, mas não vê notas, tópicos nem conversas.</li>
+<li>Senha com hash, CSP e cookie <code>SameSite=Strict</code>.</li>
+<li>O cache do aparelho é apagado no logout e quando a sessão expira.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Proposta: separar o dado em três camadas e dar a cada tipo um ciclo de vida</h2>
+<p>A ideia é escrever no banco a regra que o briefing já tem em texto. O que o LEX disse fica numa camada que só a importação escreve. O que o aluno acrescenta fica em outra, ligada ao item do LEX quando é sobre ele. Tudo que é conta (a fazer, média, plano, lembretes) é calculado na hora de ler, por uma função só.</p>
+
+<figure class="flow">
+<div><p class="hint">Arraste o diagrama para o lado para ver as quatro colunas.</p>
+<div class="scroll">
+<svg viewBox="0 0 760 300" role="img" aria-label="Diagrama das três camadas propostas. O LEX escreve só na camada 1, fatos da faculdade. O aluno escreve só na camada 2, fatos do aluno, que inclui anotações sobre itens do LEX; a IA só propõe mudanças na camada 2, e o aluno confirma. A camada 3, derivados, lê as camadas 1 e 2 e calcula a fazer, média, plano e lembretes na hora, com uma regra por conceito em packages/contracts. As telas, o plano e lembretes e o Tutor leem só a camada 3.">
+<defs><marker id="ah" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="ahd"/></marker></defs>
+<text class="hd" x="70" y="16" text-anchor="middle">FONTE</text>
+<text class="hd" x="295" y="16" text-anchor="middle">GUARDADO</text>
+<text class="hd" x="530" y="16" text-anchor="middle">CALCULADO</text>
+<text class="hd" x="700" y="16" text-anchor="middle">USADO EM</text>
+<line class="sep" x1="0" y1="24" x2="760" y2="24"/>
+<!-- fontes -->
+<rect class="bx" x="10" y="43" width="120" height="44" rx="4"/><text class="tx b" x="70" y="69" text-anchor="middle">LEX</text>
+<rect class="bx" x="10" y="130" width="120" height="44" rx="4"/><text class="tx b" x="70" y="156" text-anchor="middle">Aluno</text>
+<rect class="out" x="10" y="190" width="120" height="44" rx="4"/><text class="tx b" x="70" y="216" text-anchor="middle">IA</text>
+<!-- camada 1 -->
+<rect class="bx" x="190" y="30" width="210" height="72" rx="4"/>
+<text class="tx b" x="295" y="52" text-anchor="middle">1. Fatos da faculdade</text>
+<text class="sm" x="295" y="70" text-anchor="middle">só a importação escreve</text>
+<text class="sm" x="295" y="86" text-anchor="middle">com "lido em" e "saiu do LEX em"</text>
+<!-- camada 2 -->
+<rect class="bx" x="190" y="120" width="210" height="122" rx="4"/>
+<text class="tx b" x="295" y="140" text-anchor="middle">2. Fatos do aluno</text>
+<rect class="yel" x="200" y="150" width="190" height="30" rx="3"/>
+<text class="yt" x="295" y="170" text-anchor="middle">Anotações sobre o LEX</text>
+<text class="sm" x="295" y="200" text-anchor="middle">tópicos, metas, tempo estudado,</text>
+<text class="sm" x="295" y="216" text-anchor="middle">diagnóstico e ajustes</text>
+<!-- camada 3 -->
+<rect class="bx" x="460" y="30" width="140" height="212" rx="4"/>
+<text class="tx b" x="530" y="54" text-anchor="middle">3. Derivados</text>
+<text class="tx" x="530" y="80" text-anchor="middle">a fazer, média,</text>
+<text class="tx" x="530" y="96" text-anchor="middle">plano, lembretes</text>
+<text class="sm" x="530" y="126" text-anchor="middle">calculados ao ler,</text>
+<text class="sm" x="530" y="142" text-anchor="middle">nunca gravados</text>
+<line class="sep" x1="476" y1="162" x2="584" y2="162"/>
+<text class="sm" x="530" y="184" text-anchor="middle">uma regra por</text>
+<text class="sm" x="530" y="200" text-anchor="middle">conceito, em</text>
+<text class="sm" x="530" y="216" text-anchor="middle">packages/contracts</text>
+<!-- consumidores -->
+<rect class="bx" x="645" y="40" width="110" height="40" rx="4"/><text class="tx" x="700" y="64" text-anchor="middle">Telas</text>
+<rect class="bx" x="645" y="116" width="110" height="40" rx="4"/><text class="tx" x="700" y="133" text-anchor="middle">Plano e</text><text class="tx" x="700" y="148" text-anchor="middle">lembretes</text>
+<rect class="bx" x="645" y="192" width="110" height="40" rx="4"/><text class="tx" x="700" y="216" text-anchor="middle">Tutor</text>
+<!-- setas -->
+<line class="ln" x1="130" y1="65" x2="189" y2="65" marker-end="url(#ah)"/><text class="lb" x="160" y="58" text-anchor="middle">importa</text>
+<line class="ln" x1="130" y1="152" x2="189" y2="152" marker-end="url(#ah)"/><text class="lb" x="160" y="145" text-anchor="middle">edita</text>
+<line class="ln dash" x1="130" y1="212" x2="189" y2="212" marker-end="url(#ah)"/><text class="lb" x="160" y="205" text-anchor="middle">propõe</text>
+<line class="ln" x1="400" y1="66" x2="459" y2="66" marker-end="url(#ah)"/><text class="lb" x="430" y="59" text-anchor="middle">lê</text>
+<line class="ln" x1="400" y1="181" x2="459" y2="181" marker-end="url(#ah)"/><text class="lb" x="430" y="174" text-anchor="middle">lê</text>
+<line class="ln" x1="600" y1="60" x2="644" y2="60" marker-end="url(#ah)"/>
+<line class="ln" x1="600" y1="136" x2="644" y2="136" marker-end="url(#ah)"/>
+<line class="ln" x1="600" y1="212" x2="644" y2="212" marker-end="url(#ah)"/>
+<line class="sep" x1="10" y1="262" x2="750" y2="262"/>
+<text class="sm" x="380" y="284" text-anchor="middle">O LEX nunca escreve na camada 2. O aluno nunca escreve na camada 1. A IA só propõe, e o aluno confirma.</text>
+</svg>
+</div></div>
+<div>
+<h3>O que muda em cada camada</h3>
+<p>Na camada 1, a importação grava o que o LEX disse e quando leu. Uma leitura mais velha que a última gravada é recusada. Um item que some do LEX ganha a data em que saiu e deixa de entrar nas contas, mas não é apagado na hora, porque pode ter sido uma leitura incompleta.</p>
+<p>Na camada 2, a peça nova são as anotações (em amarelo): apelido da disciplina, "ocultar", peso de um trabalho e "entreguei fora do LEX", cada uma ligada ao item do LEX. Apagar uma disciplina do LEX passa a ser ocultá-la, então ela não volta na próxima importação.</p>
+<p>Na camada 3, nada é gravado. "A fazer", "restante", meta semanal e "entregue" têm uma função cada em <code>packages/contracts</code>, usada pela API, pelo app e pelo plano.</p>
+</div>
+</figure>
+
+<h3 style="margin-top:32px">Ciclo de vida: uma ficha por tipo de dado</h3>
+<p>A matriz da segunda seção vira um documento do projeto, com uma linha por tipo de dado e quatro respostas fixas: quanto tempo fica, quem vê, para onde vai e como sai. Os prazos abaixo são a nossa recomendação; o grupo decide os números.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Dado</th><th>Prazo recomendado</th><th>Por quê</th></tr></thead>
+<tbody>
+<tr><td>Registro de acessos (e-mail, IP)</td><td data-l="Prazo">90 dias; anonimizado quando a conta é apagada</td><td data-l="Por quê">Serve para o admin investigar um acesso recente, não para histórico.</td></tr>
+<tr><td>Novidades do LEX</td><td data-l="Prazo">180 dias, um semestre</td><td data-l="Por quê">Depois do semestre a novidade não orienta mais nada.</td></tr>
+<tr><td>Itens que saíram do LEX</td><td data-l="Prazo">Visíveis e riscados por 30 dias, depois apagados</td><td data-l="Por quê">Dá tempo de a próxima leitura corrigir uma leitura incompleta.</td></tr>
+<tr><td>Cópias do banco antes de migrar</td><td data-l="Prazo">As 2 mais recentes</td><td data-l="Por quê">Basta para desfazer a última migração.</td></tr>
+<tr><td>Conversas, materiais, tópicos, metas</td><td data-l="Prazo">Até o aluno apagar ou apagar a conta</td><td data-l="Por quê">São do aluno; o app não tem motivo para apagar antes.</td></tr>
+</tbody>
+</table>
+</div>
+</div></section>
+
+<section class="band soft"><div class="wrap">
+<h2>Dez decisões para o grupo, cada uma com a nossa recomendação</h2>
+<p>As três primeiras resolvem o problema A e definem o formato do banco; vale decidi-las juntas. As outras são independentes.</p>
+<div class="scroll">
+<table class="dec stack">
+<thead><tr><th>#</th><th>Decisão</th><th>Recomendação</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Quem manda em cada campo vindo do LEX</td><td data-l="Recomendação">O LEX manda em tudo que lê. O aluno não edita esses campos; anota por cima (apelido, ocultar, peso, entreguei).</td></tr>
+<tr><td>2</td><td>O que fazer com um item que some do LEX</td><td data-l="Recomendação">Marcar "saiu do LEX em", tirar das contas, mostrar riscado por 30 dias e então apagar.</td></tr>
+<tr><td>3</td><td>O ajuste "trabalho pronto"</td><td data-l="Recomendação">Trocar por uma anotação "entreguei fora do LEX" no próprio trabalho, que plano, lembretes e projeção leem pela mesma função.</td></tr>
+<tr><td>4</td><td>A tela Aulas, sem fonte de dados</td><td data-l="Recomendação">Esconder a tela e as "próximas aulas" do Tutor até existir uma fonte. Cadastro manual só se o grupo considerar aulas parte do ciclo mínimo.</td></tr>
+<tr><td>5</td><td>A meta semanal duplicada</td><td data-l="Recomendação">Uma só, no diagnóstico; a tela Perfil passa a editar essa mesma.</td></tr>
+<tr><td>6</td><td>Prazos de guarda</td><td data-l="Recomendação">Os da tabela acima, apagados por uma rotina diária da API.</td></tr>
+<tr><td>7</td><td>Direitos do aluno sobre os próprios dados</td><td data-l="Recomendação">"Baixar meus dados" (um arquivo JSON) e "Apagar minha conta" (apaga tudo, inclusive arquivos e índice de busca) na tela Perfil.</td></tr>
+<tr><td>8</td><td>O que vai para a IA e com que limite</td><td data-l="Recomendação">Nomear a empresa no aviso e citar o diagnóstico; corrigir o texto da aba Materiais; deixar o aluno desligar o envio de trechos dos materiais; teto diário de perguntas por aluno.</td></tr>
+<tr><td>9</td><td>Dados guardados no aparelho</td><td data-l="Recomendação">Chave do timer por aluno, como já fazem o tour e os lembretes. O cache offline pode ficar como está.</td></tr>
+<tr><td>10</td><td>Quem pode se cadastrar</td><td data-l="Recomendação">Só e-mail da faculdade, com confirmação. Isso também fecha o caso do <code>ADMIN_EMAIL</code> e limita o gasto de IA a alunos de verdade.</td></tr>
+</tbody>
+</table>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap cols">
+<div>
+<h2>Por onde começar</h2>
+<ol class="steps">
+<li>Decidir 1, 2 e 3 numa conversa só e escrever o resultado como um ADR em <code>docs/adr</code>.</li>
+<li>Mover as regras de "a fazer", "restante" e "entregue" para <code>packages/contracts</code> e apagar as cópias. Não depende das decisões e reduz o trabalho do passo 3.</li>
+<li>Migração do banco para as camadas 1 e 2, com as anotações.</li>
+<li>"Apagar minha conta", "baixar meus dados" e a rotina de prazos (decisões 6 e 7).</li>
+<li>Aviso de IA, aviso de privacidade no cadastro e teto diário (decisões 8 e 10).</li>
+</ol>
+</div>
+<div>
+<h2>Limites desta revisão</h2>
+<p>A revisão foi feita lendo o código e o banco de testes; nada foi medido em produção. Não sabemos quantos alunos usam o app, qual o tamanho do banco no Railway nem quantas cópias de migração já existem lá.</p>
+<p>A menção à LGPD indica o tipo de direito em jogo, não substitui uma leitura jurídica. Se o app for usado fora da disciplina, alguém da faculdade com essa função deve revisar o aviso de privacidade.</p>
+</div>
+</div></section>
+
+<footer class="band foot"><div class="wrap">Fonte: código da branch main do EduMind (commit aadd750) e briefing do projeto, seção 4. O fluxograma da IA está em docs/arquitetura/fluxo-da-ia.html; o plano de correção, nos ADRs de docs/adr. 09/12/2026.</div></footer>
+</body>
+</html>

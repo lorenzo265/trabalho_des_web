@@ -194,6 +194,14 @@ await step('primeiro acesso pelo Google cria a conta sem senha e entra (com o se
   assert(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)), 'service worker não controla a página');
   await page.getByRole('link', { name: /Entrar com Google/ }).click();
   await chooseGoogleAccount(ANA.email, ANA.name);
+  // conta nova: o aviso de privacidade vem antes de a conta existir
+  await page.waitForURL(`${BASE}/cadastro/google`);
+  await page.getByText(ANA.email).waitFor();
+  assert((await page.evaluate(async () => (await fetch('/api/me')).status)) === 401, 'a conta já existia antes do aceite');
+  await page.getByRole('button', { name: 'Criar conta' }).click();
+  await page.getByText('marque que leu o aviso de privacidade').waitFor();
+  await page.getByLabel(/Li o aviso de privacidade/).check();
+  await page.getByRole('button', { name: 'Criar conta' }).click();
   await page.waitForURL(`${BASE}/`);
   await page.locator('.shell').waitFor();
   await skipTour();

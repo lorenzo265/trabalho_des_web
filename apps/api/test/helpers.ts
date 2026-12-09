@@ -69,9 +69,9 @@ export function device(app: Express, ua = UA.chromeWin) {
 }
 
 let seq = 0;
-export async function signup(app: Express, over: Partial<{ name: string; email: string; password: string }> = {}, ua = UA.chromeWin) {
+export async function signup(app: Express, over: Partial<{ name: string; email: string; password: string; acceptPrivacy: boolean }> = {}, ua = UA.chromeWin) {
   seq++;
-  const body = { name: `Aluno ${seq}`, email: `aluno${seq}@teste.com`, password: 'senha-forte-1', ...over };
+  const body = { name: `Aluno ${seq}`, email: `aluno${seq}@teste.com`, password: 'senha-forte-1', acceptPrivacy: true, ...over };
   const agent = device(app, ua);
   const res = await agent.post('/api/auth/register').send(body);
   if (res.status !== 201) throw new Error(`signup falhou: ${res.status} ${JSON.stringify(res.body)}`);

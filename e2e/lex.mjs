@@ -3,7 +3,7 @@
 //   - um LEX de teste em localhost:4030: página /ultra, "login" em /login-teste e a mesma API REST do Blackboard que o
 //     adaptador lê (só com o cookie de sessão), com uma política de segurança (CSP) que só deixa a página falar com ela mesma;
 //   - a API do EduMind em localhost:3003 servindo apps/web/dist, em modo LEX, com banco temporário.
-// O código do favorito é o mesmo que o aluno arrasta para os favoritos: lido do link na tela Aulas e executado na página do LEX.
+// O código do favorito é o mesmo que o aluno arrasta para os favoritos: lido do link na tela Trabalhos e executado na página do LEX.
 // Os materiais são baixados de um "servidor de arquivos" em outra origem (localhost:4031), como o files.blackboard.com real.
 // A página do LEX de teste declara <base href> para outra origem, como o Ultra real (o favorito precisa usar endereços completos).
 // Pré-requisito: `npm run build`.  Uso: npm run e2e:lex   (CHROMIUM_PATH muda o navegador)
@@ -30,7 +30,7 @@ const USER = { name: 'Ana LEX', email: `ana.lex.${Date.now().toString(36)}@teste
 const day = 86_400_000;
 const iso = (offsetDays) => new Date(Date.now() + offsetDays * day).toISOString();
 const term = { startDate: iso(-60), endDate: iso(60) };
-const state = { gradeProjeto: null }; // o "professor" lança a nota no meio do teste
+const state = { gradeProjeto: null, projetoSumiu: false }; // o "professor" lança a nota e depois tira o trabalho, no meio do teste
 /** Pedidos que chegaram ao LEX de teste: método, caminho e se vieram do navegador (cookie) ou de outro lugar. */
 const lexRequests = [];
 
@@ -39,7 +39,7 @@ function api(pathname) {
     _101_1: {
       name: '2026/2 - CIC1P0413N0178 - DESENVOLVIMENTO PARA DISPOSITIVOS MÓVEIS',
       columns: [
-        { id: '_c1', name: 'Projeto G2', score: { possible: 10 }, grading: { type: 'Attempts', due: iso(7) } },
+        ...(state.projetoSumiu ? [] : [{ id: '_c1', name: 'Projeto G2', score: { possible: 10 }, grading: { type: 'Attempts', due: iso(7) } }]),
         { id: '_c2', name: 'Prova 1', score: { possible: 10 }, grading: { type: 'Attempts', due: iso(-20) } },
         { id: '_c3', name: 'Média parcial', score: { possible: 10 }, grading: { type: 'Calculated', due: iso(-1) } },
       ],
@@ -251,10 +251,10 @@ let code = '';
 const ctx = await freshContext();
 page = await ctx.newPage();
 
-await step('Aulas mostra o favorito "EduMind ← LEX" para arrastar e o link do LEX', async () => {
-  const reg = await page.request.post(`${BASE}/api/auth/register`, { data: USER });
+await step('Trabalhos mostra o favorito "EduMind ← LEX" para arrastar e o link do LEX', async () => {
+  const reg = await page.request.post(`${BASE}/api/auth/register`, { data: { ...USER, acceptPrivacy: true } });
   assert(reg.status() === 201, `cadastro: ${reg.status()}`);
-  await page.goto(`${BASE}/aulas`);
+  await page.goto(`${BASE}/trabalhos`);
   await skipTour(page);
   const link = page.getByRole('link', { name: /EduMind ← LEX/ });
   const href = await link.getAttribute('href');
@@ -292,6 +292,7 @@ await step('logado no LEX, o favorito lê tudo na página do LEX e abre o EduMin
   await tab.getByRole('heading', { name: 'Confira o que veio do LEX' }).waitFor();
   assert(new URL(tab.url()).hash === '', 'os dados ficaram no endereço');
   await tab.getByText(/2 disciplinas, 3 trabalhos \(2 a fazer, 1 com nota\)/).waitFor();
+  await tab.getByText(/Lido .* no seu navegador/).waitFor(); // a idade real da leitura aparece na prévia
   await tab.getByText('DESENVOLVIMENTO PARA DISPOSITIVOS MÓVEIS').waitFor();
   await tab.getByText('Carla Souza').waitFor();
   assert((await tab.getByText('DISCIPLINA PASSADA').count()) === 0, 'trouxe disciplina de semestre passado');
@@ -401,6 +402,39 @@ await step('o professor lança uma nota: clicar no favorito de novo traz a novid
   assert(kinds.includes('grade_posted'), `novidades: ${kinds}`);
   const n = await tab.evaluate(async () => (await (await fetch('/api/subjects')).json()).items.length);
   assert(n === 2, `disciplinas duplicadas: ${n}`);
+  await lexPage.close();
+  await tab.close();
+});
+
+await step('"Entreguei fora do LEX": o aluno anota no trabalho e a anotação é dele (o LEX segue "pendente")', async () => {
+  page = edumindTab;
+  await edumindTab.goto(`${BASE}/aulas`);
+  await skipTour(edumindTab);
+  const row = edumindTab.getByRole('listitem').filter({ hasText: 'Trabalho de modelagem' });
+  await row.getByRole('button', { name: 'Entreguei fora do LEX' }).click();
+  await edumindTab.getByText('Anotado. O plano não cobra mais esse trabalho.').waitFor();
+  const a = await edumindTab.evaluate(async () => (await (await fetch('/api/assignments')).json()).items.find((x) => x.title === 'Trabalho de modelagem'));
+  assert(a.status === 'pendente' && a.deliveredOutsideAt, `anotação: ${JSON.stringify(a)}`);
+});
+
+await step('o trabalho some do LEX: fica riscado com "Saiu do LEX", não é apagado e a anotação do aluno sobrevive à importação', async () => {
+  state.projetoSumiu = true;
+  const lexPage = await ctx.newPage();
+  await lexPage.goto(`${LEX}/ultra`);
+  const [tab] = await Promise.all([ctx.waitForEvent('page'), clickBookmark(lexPage, code)]);
+  page = tab;
+  await tab.getByRole('button', { name: /Importar para o EduMind/ }).click();
+  await tab.getByText(/1 trabalho saiu do LEX/).waitFor();
+  const items = await tab.evaluate(async () => (await (await fetch('/api/assignments')).json()).items);
+  assert(items.length === 3, `trabalhos: ${items.map((x) => x.title)} (nada é apagado)`);
+  const gone = items.find((x) => x.title === 'Projeto G2');
+  assert(gone.leftLexAt && gone.grade === 9, `Projeto G2: ${JSON.stringify(gone)}`);
+  const kept = items.find((x) => x.title === 'Trabalho de modelagem');
+  assert(kept.deliveredOutsideAt && kept.leftLexAt === null, `a anotação não sobreviveu: ${JSON.stringify(kept)}`);
+  await tab.goto(`${BASE}/aulas`);
+  const row = tab.getByRole('listitem').filter({ hasText: 'Saiu do LEX' });
+  await row.getByText('Saiu do LEX').waitFor();
+  assert((await row.getByText('Projeto G2', { exact: true }).evaluate((el) => getComputedStyle(el).textDecorationLine)) === 'line-through', 'o título não está riscado');
   await lexPage.close();
   await tab.close();
 });

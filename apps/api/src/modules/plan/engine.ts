@@ -108,12 +108,6 @@ export function checkAdjustment(s: StudentSituation, a: PlanAdjustment): Adjustm
         return fail(`Um ajuste de tempo vale por até ${ADJUSTMENT_MAX_DAYS} dias. Para mudar de vez, refaça o diagnóstico.`);
       }
       return OK;
-    case 'trabalho_pronto': {
-      const t = s.assignments.find((x) => x.id === a.assignmentId);
-      if (!t) return fail('Não achei esse trabalho entre os seus.');
-      if (t.status !== 'pendente') return fail('Esse trabalho já consta como entregue no LEX.');
-      return OK;
-    }
     case 'foco':
       if (!hasSubject(a.subjectId)) return fail('Não achei essa disciplina entre as suas.');
       if (!isRealDate(a.until) || a.until < s.today) return fail('Essa data já passou.');
@@ -126,20 +120,18 @@ export function checkAdjustment(s: StudentSituation, a: PlanAdjustment): Adjustm
 
 /** Os ajustes que valem, já no formato que as regras usam. A ordem só importa no `tempo`. */
 interface Adjusted {
-  done: Set<number>;
   focus: Map<number, string>;
   exams: Exam[];
   time: TimeOverride[];
 }
 
-const NO_ADJUSTMENTS: Adjusted = { done: new Set(), focus: new Map(), exams: [], time: [] };
+const NO_ADJUSTMENTS: Adjusted = { focus: new Map(), exams: [], time: [] };
 
 function adjusted(s: StudentSituation, list: readonly PlanAdjustment[]): Adjusted {
-  const out: Adjusted = { done: new Set(), focus: new Map(), exams: [], time: [] };
+  const out: Adjusted = { focus: new Map(), exams: [], time: [] };
   for (const a of list) {
     if (!checkAdjustment(s, a).ok) continue;
-    if (a.kind === 'trabalho_pronto') out.done.add(a.assignmentId);
-    else if (a.kind === 'foco') out.focus.set(a.subjectId, maxDate(out.focus.get(a.subjectId) ?? a.until, a.until));
+    if (a.kind === 'foco') out.focus.set(a.subjectId, maxDate(out.focus.get(a.subjectId) ?? a.until, a.until));
     else if (a.kind === 'tempo') out.time.push(a);
     else out.exams.push(a);
   }
@@ -174,7 +166,7 @@ export function subjectPriorities(s: StudentSituation, profile: StudyProfile, ad
     }
 
     const pending = s.assignments.filter(
-      (a) => a.subjectId === sub.id && isToDo(a) && !adj.done.has(a.id) && a.dueDate >= s.today && a.dueDate <= deadlineEnd,
+      (a) => a.subjectId === sub.id && isToDo(a) && a.dueDate >= s.today && a.dueDate <= deadlineEnd,
     );
     for (const a of pending) {
       const days = diffDays(s.today, a.dueDate);
@@ -272,10 +264,12 @@ export function buildPlan(s: StudentSituation, profile: StudyProfile, personaliz
   const dates = Array.from({ length: horizon }, (_, i) => addDays(s.today, i));
   const days = new Set(profile.days);
   const block = profile.blockMinutes;
+  // O tempo semanal é a meta do aluno (a mesma da tela de Progresso); só um ajuste de tempo a sobrepõe.
+  const weeklyBudget = s.weeklyGoalMinutes;
   const byWeekly = new Map<number, Map<number, number>>();
   const cap = (date: string): number => {
     // Ajuste de tempo: vale o último que cobre a data.
-    const weekly = adj.time.reduce((w, t) => (t.from <= date && date <= t.until ? t.weeklyMinutes : w), profile.weeklyMinutes);
+    const weekly = adj.time.reduce((w, t) => (t.from <= date && date <= t.until ? t.weeklyMinutes : w), weeklyBudget);
     let perDay = byWeekly.get(weekly);
     if (!perDay) byWeekly.set(weekly, (perDay = weekdayCapacity(weekly, profile.days, block)));
     return perDay.get(weekdayOf(date)) ?? 0;
@@ -296,7 +290,7 @@ export function buildPlan(s: StudentSituation, profile: StudyProfile, personaliz
   // 2. Tarefas com data certa.
   for (const a of s.assignments) {
     const sub = subjectById.get(a.subjectId);
-    if (!sub || !isActionable(a, s.today) || adj.done.has(a.id)) continue;
+    if (!sub || !isActionable(a, s.today)) continue;
     // As regras da Situação do aluno (e, por baixo, packages/contracts) dizem o que ainda conta: atrasado só até 7 dias.
     const due = describeDeadline(a.dueDate, s.today);
     if (due.urgency === 'overdue') addOverdue(b, sub, a);
@@ -325,7 +319,7 @@ export function buildPlan(s: StudentSituation, profile: StudyProfile, personaliz
   return {
     today: s.today,
     personalized,
-    weeklyMinutes: profile.weeklyMinutes,
+    weeklyMinutes: weeklyBudget,
     blockMinutes: block,
     capacityMinutes: Math.max(0, ...planDays.map((d) => d.capacityMinutes)),
     breakMinutes: profile.breakMinutes,

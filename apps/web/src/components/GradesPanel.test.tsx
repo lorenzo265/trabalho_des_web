@@ -5,11 +5,11 @@ import { renderWithProviders, stubApi } from '../test/utils';
 import { GradesPanel } from './GradesPanel';
 
 const projection = (over: Record<string, unknown> = {}) => ({
-  subjectId: 7, target: 7, average: 8, totalWeight: 3, gradedWeight: 1, remainingWeight: 2, gradedCount: 1, remainingCount: 2,
+  subjectId: 7, target: 7, average: 8, totalWeight: 3, gradedWeight: 1, remainingWeight: 2, gradedCount: 1, staleCount: 0, remainingCount: 2,
   needed: 6.5, worstCase: 2.67, bestCase: 9.33, status: 'on_track',
   items: [
-    { id: 1, title: 'Prova 1', dueDate: '2026-10-01', status: 'corrigido', grade: 8, weight: 1, share: 33.3 },
-    { id: 2, title: 'Trabalho 2', dueDate: '2026-11-20', status: 'pendente', grade: null, weight: 2, share: 66.7 },
+    { id: 1, title: 'Prova 1', dueDate: '2026-10-01', status: 'corrigido', grade: 8, deliveredOutsideAt: null, leftLexAt: null, weight: 1, share: 33.3 },
+    { id: 2, title: 'Trabalho 2', dueDate: '2026-11-20', status: 'pendente', grade: null, deliveredOutsideAt: null, leftLexAt: null, weight: 2, share: 66.7 },
   ],
   ...over,
 });
@@ -42,8 +42,8 @@ describe('GradesPanel', () => {
       stubApi({
         'GET /api/subjects/7/grades': projection({
           items: [
-            { id: 1, title: 'Prova 1', dueDate: '2026-11-04', status: 'corrigido', grade: 8, weight: 1, share: 33.3 },
-            { id: 2, title: 'Trabalho 2', dueDate: '2026-11-04', status: 'pendente', grade: null, weight: 2, share: 66.7 },
+            { id: 1, title: 'Prova 1', dueDate: '2026-11-04', status: 'corrigido', grade: 8, deliveredOutsideAt: null, leftLexAt: null, weight: 1, share: 33.3 },
+            { id: 2, title: 'Trabalho 2', dueDate: '2026-11-04', status: 'pendente', grade: null, deliveredOutsideAt: null, leftLexAt: null, weight: 2, share: 66.7 },
           ],
         }),
       });
@@ -89,8 +89,8 @@ describe('GradesPanel', () => {
   it('alterar o peso de um trabalho envia o peso e recarrega a projeção', async () => {
     let weight = 2;
     const api = stubApi({
-      'GET /api/subjects/7/grades': () => projection({ items: [{ id: 2, title: 'Trabalho 2', dueDate: '2026-11-20', status: 'pendente', grade: null, weight, share: 100 }] }),
-      'PATCH /api/assignments/2': (c) => ((weight = (c.body as { weight: number }).weight), { id: 2, subjectId: 7, subjectName: 'BD', subjectColor: '#2563EB', title: 'Trabalho 2', description: null, dueDate: '2026-11-20', status: 'pendente', grade: null, weight }),
+      'GET /api/subjects/7/grades': () => projection({ items: [{ id: 2, title: 'Trabalho 2', dueDate: '2026-11-20', status: 'pendente', grade: null, deliveredOutsideAt: null, leftLexAt: null, weight, share: 100 }] }),
+      'PATCH /api/assignments/2': (c) => ((weight = (c.body as { weight: number }).weight), { id: 2, subjectId: 7, subjectName: 'BD', subjectColor: '#2563EB', title: 'Trabalho 2', description: null, dueDate: '2026-11-20', status: 'pendente', grade: null, deliveredOutsideAt: null, leftLexAt: null, weight }),
     });
     renderWithProviders(<GradesPanel subjectId={7} subjectColor="#2563EB" />);
     const field = await screen.findByLabelText('Peso de Trabalho 2');

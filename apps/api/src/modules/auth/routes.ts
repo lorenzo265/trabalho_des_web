@@ -38,7 +38,7 @@ export function authRoutes(ctx: Ctx): Router {
     const passwordHash = await hashPassword(input.password);
     let user;
     try {
-      user = insertUser(db, { name: input.name, email: input.email, passwordHash, createdAt: ctx.now() });
+      user = insertUser(db, { name: input.name, email: input.email, passwordHash, privacyAcceptedAt: ctx.now(), createdAt: ctx.now() });
     } catch (e) {
       if ((e as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE') {
         throw new HttpError(409, 'email_taken', 'Este e-mail já está cadastrado.');
@@ -89,8 +89,8 @@ export function authRoutes(ctx: Ctx): Router {
     run(
       db,
       `update users set name = coalesce(?, name), level = coalesce(?, level),
-         weekly_goal_minutes = coalesce(?, weekly_goal_minutes) where id = ?`,
-      patch.name ?? null, patch.level ?? null, patch.weeklyGoalMinutes ?? null, id,
+         weekly_goal_minutes = coalesce(?, weekly_goal_minutes), ai_share_materials = coalesce(?, ai_share_materials) where id = ?`,
+      patch.name ?? null, patch.level ?? null, patch.weeklyGoalMinutes ?? null, patch.aiShareMaterials === undefined ? null : Number(patch.aiShareMaterials), id,
     );
     res.json({ user: toUser(findUserById(db, id)!) });
   });

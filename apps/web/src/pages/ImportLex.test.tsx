@@ -1,10 +1,11 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { vi } from 'vitest';
 import { renderWithProviders, stubApi } from '../test/utils';
 import { LEX_IMPORT_PATH } from '../lib/lexImport';
 import { ImportLexPage } from './ImportLex';
 
-const CONFIG = { appName: 'EduMind', aiMode: 'demo', googleEnabled: false, scraperSource: 'portal', lexUrl: 'https://lex.lasalle.edu.br' };
+const CONFIG = { appName: 'EduMind', aiMode: 'demo', aiProvider: 'demonstração', googleEnabled: false, scraperSource: 'portal', lexUrl: 'https://lex.lasalle.edu.br' };
 const READING = {
   source: 'portal',
   fetchedAt: '2026-12-03T22:00:00.000Z',
@@ -29,8 +30,9 @@ const RUN = {
   status: 'ok',
   startedAt: '2026-12-03T22:01:00.000Z',
   finishedAt: '2026-12-03T22:01:01.000Z',
-  stats: { subjects: 2, lessons: 0, assignments: 2, created: 4, updated: 0, changes: 0 },
+  stats: { subjects: 2, lessons: 0, assignments: 2, created: 4, updated: 0, changes: 0, leftLex: 0 },
   error: null,
+  fetchedAt: '2026-12-03T22:00:00.000Z',
 };
 const store = (data: unknown) => sessionStorage.setItem('edumind-lex-import', JSON.stringify(data));
 
@@ -61,6 +63,48 @@ describe('ImportLexPage', () => {
     expect(api.called('POST /api/lex/import')[0]!.body).toEqual(READING);
     expect(sessionStorage.getItem('edumind-lex-import')).toBeNull();
     expect(screen.getByRole('link', { name: 'Ver disciplinas' })).toHaveAttribute('href', '/disciplinas');
+  });
+
+  it('mostra a idade real da leitura, não "agora há pouco"', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-03T22:12:00.000Z'));
+    try {
+      store(READING);
+      stubApi({ 'GET /api/config': CONFIG });
+      renderWithProviders(<ImportLexPage />, { route: LEX_IMPORT_PATH, path: LEX_IMPORT_PATH });
+      expect(screen.getByText(/Lido há 12 min/)).toBeInTheDocument();
+      expect(screen.queryByText(/agora há pouco/)).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leitura mais velha que a última importação: avisa e bloqueia o botão; a mesma leitura ou 10 min a menos passam', async () => {
+    const synced = (fetchedAt: string | null, status = 'ok') => ({ source: 'portal', current: null, last: { ...RUN, status, fetchedAt } });
+    store(READING);
+    stubApi({ 'GET /api/config': CONFIG, 'GET /api/sync': synced('2026-12-03T23:00:00.000Z') });
+    const { unmount } = renderWithProviders(<ImportLexPage />, { route: LEX_IMPORT_PATH, path: LEX_IMPORT_PATH });
+    expect(await screen.findByRole('alert')).toHaveTextContent(/mais antiga que a última importação/);
+    expect(screen.getByRole('button', { name: /Importar para o EduMind/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Descartar' })).toBeEnabled();
+    unmount();
+
+    for (const lastRead of ['2026-12-03T22:00:00.000Z', '2026-12-03T22:10:00.000Z']) {
+      const api = stubApi({ 'GET /api/config': CONFIG, 'GET /api/sync': synced(lastRead) });
+      const view = renderWithProviders(<ImportLexPage />, { route: LEX_IMPORT_PATH, path: LEX_IMPORT_PATH });
+      await vi.waitFor(() => expect(api.called('GET /api/sync').length).toBeGreaterThan(0));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Importar para o EduMind/ })).toBeEnabled();
+      view.unmount();
+    }
+  });
+
+  it('depois de importar, avisa quantos trabalhos saíram do LEX', async () => {
+    store(READING);
+    stubApi({ 'GET /api/config': CONFIG, 'POST /api/lex/import': { ...RUN, stats: { ...RUN.stats, leftLex: 2 } } });
+    renderWithProviders(<ImportLexPage />, { route: LEX_IMPORT_PATH, path: LEX_IMPORT_PATH });
+    await userEvent.click(screen.getByRole('button', { name: /Importar para o EduMind/ }));
+    expect(await screen.findByText(/2 trabalhos saíram do LEX: ficam riscados em Trabalhos por 30 dias/)).toBeInTheDocument();
   });
 
   it('mostra o erro da API sem perder a leitura', async () => {

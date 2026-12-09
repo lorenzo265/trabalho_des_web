@@ -1,3 +1,4 @@
+import type { AssignmentFacts } from '@edumind/contracts';
 import { addDays, assignmentDue, diffDays, formatHours, formatMinutes, relativeDay, toLocalDate, weekStartOf } from './dates';
 
 describe('datas', () => {
@@ -28,10 +29,19 @@ describe('datas', () => {
 });
 
 describe('assignmentDue', () => {
-  it('pendente usa o rótulo de prazo; o resto, relativeDay', () => {
-    expect(assignmentDue('pendente', '2026-10-21', '2026-10-23')).toEqual({ text: 'venceu há 2 dias', overdue: true });
-    expect(assignmentDue('pendente', '2026-10-24', '2026-10-23')).toEqual({ text: 'amanhã', overdue: false });
-    expect(assignmentDue('corrigido', '2026-10-21', '2026-10-23')).toEqual({ text: 'há 2 dias', overdue: false });
-    expect(assignmentDue('entregue', '2026-10-22', '2026-10-23')).toEqual({ text: 'ontem', overdue: false });
+  const f = (status: AssignmentFacts['status'], dueDate: string, over: Partial<AssignmentFacts> = {}): AssignmentFacts => ({
+    status, dueDate, grade: null, deliveredOutsideAt: null, leftLexAt: null, ...over,
+  });
+
+  it('a fazer usa o rótulo de prazo; o resto, relativeDay', () => {
+    expect(assignmentDue(f('pendente', '2026-10-21'), '2026-10-23')).toEqual({ text: 'venceu há 2 dias', overdue: true });
+    expect(assignmentDue(f('pendente', '2026-10-24'), '2026-10-23')).toEqual({ text: 'amanhã', overdue: false });
+    expect(assignmentDue(f('corrigido', '2026-10-21', { grade: 8 }), '2026-10-23')).toEqual({ text: 'há 2 dias', overdue: false });
+    expect(assignmentDue(f('entregue', '2026-10-22'), '2026-10-23')).toEqual({ text: 'ontem', overdue: false });
+  });
+
+  it('entregue por fora do LEX ou fora do LEX não é "em atraso"', () => {
+    expect(assignmentDue(f('pendente', '2026-10-21', { deliveredOutsideAt: '2026-10-22T12:00:00.000Z' }), '2026-10-23')).toEqual({ text: 'há 2 dias', overdue: false });
+    expect(assignmentDue(f('pendente', '2026-10-21', { leftLexAt: '2026-10-22T12:00:00.000Z' }), '2026-10-23')).toEqual({ text: 'há 2 dias', overdue: false });
   });
 });

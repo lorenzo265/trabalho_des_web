@@ -1,5 +1,6 @@
 import {
   authResponseSchema,
+  googleSignupResponseSchema,
   type LoginInput,
   type RegisterInput,
   type User,
@@ -14,6 +15,8 @@ interface AuthState {
   loading: boolean;
   login: (input: LoginInput) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
+  /** Conta nova do Google, depois do aviso de privacidade aceito. Devolve a tela para onde voltar. */
+  completeGoogleSignup: () => Promise<string>;
   logout: () => Promise<void>;
 }
 
@@ -78,6 +81,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const res = await api.post('/auth/register', input, authResponseSchema);
         await resetCache();
         signedIn(res.user);
+      },
+      async completeGoogleSignup() {
+        const res = await api.post('/auth/google/cadastro', { acceptPrivacy: true }, googleSignupResponseSchema);
+        await resetCache();
+        signedIn(res.user);
+        return res.next;
       },
       async logout() {
         try {
