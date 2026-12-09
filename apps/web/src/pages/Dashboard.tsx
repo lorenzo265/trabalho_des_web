@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { useUser } from '../app/auth';
 import { ChangesNotice } from '../components/ChangesCard';
 import { RemindersCard } from '../components/RemindersCard';
-import { AssignmentRow, LessonRow, SubjectDot } from '../components/items';
+import { AssignmentItem, LessonRow, SubjectDot } from '../components/items';
 import { Page } from '../components/layout/Page';
 import { GoalFormModal } from '../components/GoalFormModal';
 import { Empty, ProgressBar, SkeletonList } from '../components/ui/bits';
@@ -246,7 +246,7 @@ export function DashboardPage() {
               </div>
               <ul className="items">
                 {dueSoon.map((a) => (
-                  <AssignmentRow key={a.id} assignment={a} />
+                  <AssignmentItem key={a.id} assignment={a} />
                 ))}
               </ul>
             </section>

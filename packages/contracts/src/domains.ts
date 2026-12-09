@@ -12,7 +12,7 @@ import { z } from 'zod';
  *  goals            metas do dia                                 study_sessions   tempo estudado (cronômetro e registro manual)
  *  assignments      trabalhos (status, nota, peso)               lessons          aulas
  *  changes          novidades do sync                            profile          conta do aluno (meta semanal, nível)
- *  study_profile    diagnóstico de estudo                        plan_adjustments ajustes do plano (prova, tempo, trabalho pronto, foco)
+ *  study_profile    diagnóstico de estudo                        plan_adjustments ajustes do plano (prova, tempo, foco)
  *  chat             conversas e mensagens do Tutor               materials        materiais enviados para o Tutor
  */
 export const DOMAINS = [

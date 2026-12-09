@@ -47,6 +47,7 @@ function setup() {
   const normalizacao = topic(bd, 'Normalização');
   const joins = topic(bd, 'Junções (joins)');
   const foreign = topic(subject(otherId, 'Redes'), 'Camada de enlace');
+  const projeto = insert(db, `insert into assignments (user_id, subject_id, external_id, title, due_date, status, updated_at) values (?, ?, 'p1', 'Projeto de Modelagem', '2026-10-30', 'pendente', ?)`, userId, bd, now);
   const threadId = insert(db, 'insert into chat_threads (user_id, subject_id, title, created_at, updated_at) values (?, ?, null, ?, ?)', userId, bd, now, now);
   const input = (over: Partial<TutorTurnInput> = {}): TutorTurnInput => ({
     student: { id: userId, name: 'Gustavo Peixoto', level: 'concurso' },
@@ -57,7 +58,7 @@ function setup() {
   });
   const saved = () => all<{ role: string; content: string }>(db, 'select role, content from chat_messages where thread_id = ? order by id', threadId);
   const proposals = () => all<{ id: number; user_id: number; thread_id: number | null; kind: string; status: string; summary: string }>(db, 'select * from proposals order by id');
-  return { db, clock, userId, bd, redes, normalizacao, joins, foreign, threadId, input, saved, proposals };
+  return { db, clock, userId, bd, redes, normalizacao, joins, foreign, projeto, threadId, input, saved, proposals };
 }
 
 async function runTurn(w: ReturnType<typeof setup>, llm: LlmClient, input: TutorTurnInput): Promise<ChatEvent[]> {
@@ -205,6 +206,20 @@ describe('demo: frases que geram proposta (sem IA e sem custo)', () => {
       });
     }
     expect(demoProposal(reqFor(w, 'terminei junções'))).toMatchObject({ input: { actions: [{ topicId: w.joins }] } });
+  });
+
+  it('"entreguei <trabalho>" → marcar o trabalho como entregue fora do LEX (só trabalho a fazer do aluno)', () => {
+    const w = setup();
+    for (const q of ['entreguei o projeto de modelagem', 'Entreguei o trabalho Projeto de Modelagem por e-mail!', 'enviei projeto de modelagem']) {
+      expect(demoProposal(reqFor(w, q)), q).toEqual({
+        kind: 'study_actions',
+        input: { summary: 'Marcar "Projeto de Modelagem" como entregue fora do LEX.', actions: [{ type: 'assignment.deliver', assignmentId: w.projeto, delivered: true }] },
+      });
+    }
+    expect(demoProposal(reqFor(w, 'entreguei o trabalho de cálculo'))).toBeNull();
+    // já entregue (o LEX mostra): não está mais entre os trabalhos a fazer, então não há o que propor
+    w.db.prepare("update assignments set status = 'entregue' where id = ?").run(w.projeto);
+    expect(demoProposal(reqFor(w, 'entreguei o projeto de modelagem'))).toBeNull();
   });
 
   it('"tenho prova de <disciplina> <dia>" → ajuste prova (dia da semana = a próxima ocorrência; dd/mm = a data, no ano que vem se já passou)', () => {

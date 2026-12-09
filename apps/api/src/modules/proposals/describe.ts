@@ -38,6 +38,10 @@ export function describeActions(db: Db, userId: number, s: StudentSituation, act
         if (a.dueDate !== undefined) out.push(a.dueDate ? `Prazo do tópico ${name}: ${dayLabel(a.dueDate)}.` : `Tirar o prazo do tópico ${name}.`);
         return out;
       }
+      case 'assignment.deliver': {
+        const t = s.assignments.find((x) => x.id === a.assignmentId);
+        return [`Marcar ${quote(t?.title ?? 'trabalho')} (${subjectName(t?.subjectId ?? -1)}) como entregue fora do LEX.`];
+      }
     }
   });
 }

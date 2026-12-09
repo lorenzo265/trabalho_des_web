@@ -34,11 +34,22 @@ export const topicUpdateActionSchema = topicPatchSchema.extend({
   topicId: z.number().int(),
 });
 
+/**
+ * "Entreguei fora do LEX" (e-mail, papel): anotação do aluno no trabalho. O LEX continua dono da situação; o app só
+ * deixa de cobrar o trabalho. `delivered: false` desfaz a anotação.
+ */
+export const assignmentDeliverActionSchema = z.object({
+  type: z.literal('assignment.deliver'),
+  assignmentId: z.number().int(),
+  delivered: z.boolean(),
+});
+
 export const studyActionSchema = z.discriminatedUnion('type', [
   goalCreateActionSchema,
   goalUpdateActionSchema,
   topicCreateActionSchema,
   topicUpdateActionSchema,
+  assignmentDeliverActionSchema,
 ]);
 export type StudyAction = z.infer<typeof studyActionSchema>;
 export type StudyActionInput = z.input<typeof studyActionSchema>;
@@ -49,7 +60,7 @@ export const studyActionsSchema = z
   .max(STUDY_ACTIONS_MAX, `No máximo ${STUDY_ACTIONS_MAX} ações de uma vez.`);
 
 export const studyActionOutcomeSchema = z.object({
-  type: z.enum(['goal.create', 'goal.update', 'topic.create', 'topic.update']),
+  type: z.enum(['goal.create', 'goal.update', 'topic.create', 'topic.update', 'assignment.deliver']),
   /** Id do registro criado, alterado ou (em `skipped`) do que já existia. */
   id: z.number().int(),
   outcome: z.enum(['created', 'updated', 'skipped']),
@@ -66,12 +77,13 @@ export type StudyActionsResult = z.infer<typeof studyActionsResultSchema>;
 
 /**
  * O que o Tutor IA pode PROPOR (nunca aplica sozinho: o aluno confirma). É um recorte estrito das ações acima:
- * criar meta, marcar meta como feita ou mudar o dia, mudar status ou prazo de tópico. Campo a mais = proposta recusada
- * (o modelo recebe o erro).
+ * criar meta, marcar meta como feita ou mudar o dia, mudar status ou prazo de tópico, marcar um trabalho como entregue
+ * fora do LEX (ou desfazer). Campo a mais = proposta recusada (o modelo recebe o erro).
  *
  * O que a IA NUNCA faz (não entra aqui, nem como campo opcional):
  *  - apagar qualquer coisa (apagar disciplina leva junto tópicos, metas, aulas, trabalhos, conversas e materiais; não há lixeira);
- *  - nota, situação, título e prazo de trabalho (vêm da faculdade) e o peso do trabalho (muda a projeção de notas);
+ *  - nota, situação, título e prazo de trabalho (vêm da faculdade) e o peso do trabalho (muda a projeção de notas); só a
+ *    anotação "entreguei fora do LEX" é do aluno;
  *  - sessão de estudo (tempo que o aluno não estudou falsificaria o Progresso e a prioridade do plano);
  *  - respostas do diagnóstico e meta semanal;
  *  - conta, sessões de login, administração, LEX, materiais e sincronização;
@@ -83,6 +95,8 @@ export const tutorActionSchema = z.discriminatedUnion('type', [
   goalCreateActionSchema.omit({ ifExists: true }).strict(),
   goalUpdateActionSchema.pick({ type: true, goalId: true, done: true, goalDate: true }).strict(),
   topicUpdateActionSchema.pick({ type: true, topicId: true, status: true, dueDate: true }).strict(),
+  // O Tutor só propõe marcar (desfazer é no app): `delivered` é sempre `true`.
+  assignmentDeliverActionSchema.extend({ delivered: z.literal(true) }).strict(),
 ]);
 export type TutorAction = z.infer<typeof tutorActionSchema>;
 

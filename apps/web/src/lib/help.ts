@@ -69,6 +69,8 @@ export const HELP: Record<string, HelpContent> = {
       'No aviso do favorito, "Baixar materiais (.zip)" salva os arquivos de cada disciplina no seu computador, nas mesmas pastas do LEX.',
       'Toque em "Sincronizar" para ler suas aulas e trabalhos direto da plataforma da faculdade (no LEX, só com a sessão enviada pelo modo avançado).',
       'A leitura é somente leitura: nada é enviado ou alterado na faculdade.',
+      'Entregou um trabalho por e-mail ou em papel? Toque em "Entreguei fora do LEX" no trabalho: o app para de cobrar, e você desfaz com um clique. O LEX continua mostrando o que ele sabe.',
+      'Trabalho que some do LEX fica riscado, com o selo "Saiu do LEX", por 30 dias.',
       'Use as setas para navegar entre as semanas.',
     ],
   },

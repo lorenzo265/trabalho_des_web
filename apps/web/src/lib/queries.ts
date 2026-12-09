@@ -313,7 +313,7 @@ export function useApplyPlanDay() {
   });
 }
 
-/** Ajustes da semana (prova, tempo, trabalho pronto, foco). A chave começa com 'study-plan': o mapa recarrega plano e lista juntos. */
+/** Ajustes da semana (prova, tempo, foco). A chave começa com 'study-plan': o mapa recarrega plano e lista juntos. */
 export const usePlanAdjustments = (today: string) =>
   useQuery({
     queryKey: ['study-plan', 'adjustments', today],
@@ -346,6 +346,19 @@ export function useSetAssignmentWeight() {
   const changed = useInvalidateDomains();
   return useMutation({
     mutationFn: ({ id, weight }: { id: number; weight: number }) => api.patch(`/assignments/${id}`, { weight }, assignmentSchema),
+    onSuccess: () => void changed(['assignments']),
+  });
+}
+
+/**
+ * "Entreguei fora do LEX": anotação do aluno no trabalho (o LEX continua dono da situação). `delivered: false` desfaz.
+ * Recarrega o que lê trabalhos: Aulas, lembretes, notas e o plano (que deixa de marcar etapas do trabalho).
+ */
+export function useSetDeliveredOutside() {
+  const changed = useInvalidateDomains();
+  return useMutation({
+    mutationFn: ({ id, delivered }: { id: number; delivered: boolean }) =>
+      api.patch(`/assignments/${id}`, { deliveredOutside: delivered }, assignmentSchema),
     onSuccess: () => void changed(['assignments']),
   });
 }

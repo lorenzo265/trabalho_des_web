@@ -10,9 +10,10 @@ import { insert, one, run, type Db } from '../../db/db';
 import type { TopicRow } from '../../db/rows';
 import { isRealDate } from '../../lib/dates';
 import { DomainError } from '../../lib/errors';
+import { setDeliveredOutside } from '../lessons/delivered';
 
 /**
- * Ações de estudo: o único caminho de escrita de metas do dia e tópicos.
+ * Ações de estudo: o único caminho de escrita de metas do dia, tópicos e "entreguei fora do LEX".
  *
  * Interface: `applyStudyActions(db, userId, actions, { now })`.
  * - Valida cada ação com o schema dos contratos e confere datas de calendário reais.
@@ -44,6 +45,7 @@ const DOMAIN: Record<StudyAction['type'], Domain> = {
   'goal.update': 'goals',
   'topic.create': 'topics',
   'topic.update': 'topics',
+  'assignment.deliver': 'assignments',
 };
 
 export function applyStudyActions(
@@ -162,6 +164,17 @@ function applyOne(db: Db, userId: number, a: StudyAction, now: string, fail: Fai
         t.id,
       );
       return { type: a.type, id: t.id, outcome: 'updated' };
+    }
+
+    case 'assignment.deliver': {
+      // O mesmo escritor da rota PATCH /assignments/:id; a falha do módulo vira falha desta ação (com o índice).
+      try {
+        const changed = setDeliveredOutside(db, userId, a.assignmentId, a.delivered, now);
+        return { type: a.type, id: a.assignmentId, outcome: changed ? 'updated' : 'skipped' };
+      } catch (e) {
+        if (e instanceof DomainError) throw fail(e.kind, e.message);
+        throw e;
+      }
     }
   }
 }

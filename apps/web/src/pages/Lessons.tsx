@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ChangesCard } from '../components/ChangesCard';
 import { LexConnect } from '../components/LexConnect';
-import { AssignmentRow, LessonRow } from '../components/items';
+import { AssignmentItem, LessonRow } from '../components/items';
 import { Page } from '../components/layout/Page';
 import { Empty, ErrorState, SkeletonList, Spinner } from '../components/ui/bits';
 import { useToast } from '../components/ui/Toast';
@@ -185,7 +185,7 @@ export function LessonsPage() {
           ) : (
             <ul className="items">
               {list.map((a) => (
-                <AssignmentRow key={a.id} assignment={a} />
+                <AssignmentItem key={a.id} assignment={a} />
               ))}
             </ul>
           )}

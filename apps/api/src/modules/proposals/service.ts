@@ -21,7 +21,7 @@ import { DomainError, HttpError, notFound } from '../../lib/errors';
 import { applyStudyActions } from '../actions/apply';
 import { activeAdjustments, addAdjustment } from '../plan/adjustments';
 import { checkAdjustment } from '../plan/engine';
-import { loadStudentSituation, type StudentSituation } from '../situation';
+import { isToDo, loadStudentSituation, type StudentSituation } from '../situation';
 import { describeActions, describeAdjustment } from './describe';
 
 /**
@@ -96,6 +96,12 @@ function checkActions(db: Db, userId: number, s: StudentSituation, actions: read
         if (a.status === undefined && a.dueDate === undefined) bad('A proposta não muda nada no tópico.');
         if (a.dueDate && !isRealDate(a.dueDate)) bad('O prazo do tópico não existe.');
         break;
+      case 'assignment.deliver': {
+        const t = s.assignments.find((x) => x.id === a.assignmentId);
+        if (!t) bad('Não achei esse trabalho entre os seus.');
+        else if (!isToDo(t)) bad(t.leftLexAt !== null ? 'Esse trabalho saiu do LEX.' : 'Esse trabalho já consta como entregue.');
+        break;
+      }
     }
   });
 }

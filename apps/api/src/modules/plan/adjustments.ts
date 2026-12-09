@@ -1,7 +1,6 @@
 import {
   MAX_ACTIVE_ADJUSTMENTS,
   planAdjustmentSchema,
-  READY_ASSIGNMENT_GRACE_DAYS,
   type PlanAdjustment,
   type PlanAdjustmentItem,
 } from '@edumind/contracts';
@@ -12,7 +11,7 @@ import { checkAdjustment } from './engine';
 import type { StudentSituation } from '../situation';
 
 /**
- * Ajustes do plano que o aluno declarou (prova, tempo, trabalho pronto, foco), guardados na tabela `plan_adjustments`.
+ * Ajustes do plano que o aluno declarou (prova, tempo, foco), guardados na tabela `plan_adjustments`.
  * A porta de entrada de quem escreve é `addAdjustment` (valida o formato e confere os ids contra os dados do aluno);
  * a de quem lê é `activeAdjustments` (só os que ainda valem). O motor do plano confere de novo a cada leitura.
  */
@@ -27,7 +26,7 @@ const hoursLabel = (minutes: number) => {
   return m === 0 ? `${h} h` : h === 0 ? `${m} min` : `${h} h ${m} min`;
 };
 
-/** Último dia em que o ajuste vale: a data da prova, o fim do período, ou o prazo do trabalho + 7 dias. */
+/** Último dia em que o ajuste vale: a data da prova ou o fim do período. */
 export function adjustmentEndsOn(s: StudentSituation, a: PlanAdjustment): string {
   switch (a.kind) {
     case 'prova':
@@ -35,10 +34,6 @@ export function adjustmentEndsOn(s: StudentSituation, a: PlanAdjustment): string
     case 'tempo':
     case 'foco':
       return a.until;
-    case 'trabalho_pronto': {
-      const t = s.assignments.find((x) => x.id === a.assignmentId);
-      return addDays(t?.dueDate ?? s.today, READY_ASSIGNMENT_GRACE_DAYS);
-    }
   }
 }
 
@@ -59,10 +54,6 @@ export function adjustmentLabel(s: StudentSituation, a: PlanAdjustment): string 
     }
     case 'tempo':
       return `${hoursLabel(a.weeklyMinutes)} por semana, de ${dayMonth(a.from)} a ${dayMonth(a.until)}`;
-    case 'trabalho_pronto': {
-      const t = s.assignments.find((x) => x.id === a.assignmentId);
-      return `Trabalho pronto: ${t?.title ?? 'trabalho'} (${subjectName(t?.subjectId ?? -1)})`;
-    }
     case 'foco':
       return `Foco em ${subjectName(a.subjectId)} até ${dayLabel(a.until)}`;
   }
@@ -100,6 +91,24 @@ export function activeAdjustments(db: Db, userId: number, s: StudentSituation): 
 }
 
 /**
+ * Lê o formato de um ajuste (422 em português quando não vale). O tipo `trabalho_pronto` deixou de existir: vive agora
+ * como "entreguei fora do LEX", anotação no próprio trabalho. Um app aberto desde antes (PWA) ainda pode mandá-lo, e
+ * recebe a explicação em vez de um erro de formato.
+ */
+export function parseAdjustment(input: unknown): PlanAdjustment {
+  if (typeof input === 'object' && input !== null && (input as { kind?: unknown }).kind === 'trabalho_pronto') {
+    throw new HttpError(
+      422,
+      'validation_error',
+      'Esse ajuste mudou: use "Entreguei fora do LEX" no trabalho (na tela Aulas ou no Plano de estudos). Atualize o app e tente de novo.',
+    );
+  }
+  const parsed = planAdjustmentSchema.safeParse(input);
+  if (!parsed.success) throw new HttpError(422, 'validation_error', parsed.error.issues[0]?.message ?? 'Ajuste inválido.');
+  return parsed.data;
+}
+
+/**
  * Valida e grava um ajuste do aluno. `input` é desconhecido de propósito: quem escreve (formulário, Tutor) passa pelo
  * mesmo caminho. Recusa com 422 e um motivo em português. Pedir o mesmo ajuste de novo devolve o que já existe.
  */
@@ -111,9 +120,7 @@ export function addAdjustment(
   s: StudentSituation,
   now: string,
 ): { item: PlanAdjustmentItem; created: boolean } {
-  const parsed = planAdjustmentSchema.safeParse(input);
-  if (!parsed.success) throw new HttpError(422, 'validation_error', parsed.error.issues[0]?.message ?? 'Ajuste inválido.');
-  const adjustment = parsed.data;
+  const adjustment = parseAdjustment(input);
   const checked = checkAdjustment(s, adjustment);
   if (!checked.ok) throw new HttpError(422, 'validation_error', checked.reason);
 

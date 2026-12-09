@@ -70,6 +70,7 @@ export function demoAnswer(req: TutorRequest): string {
 // ---------------------------------------------------------------------------
 // Propostas de demonstração (sem chave): frases fixas que o demo reconhece, para testar o fluxo sem pagar IA.
 //   "terminei <tópico>" / "concluí <tópico>" (um tópico em aberto do aluno) → marcar o tópico como concluído
+//   "entreguei <trabalho>" (um trabalho a fazer do aluno)                    → marcar o trabalho como entregue fora do LEX
 //   "tenho prova de <disciplina> <dia>" (sexta, quarta-feira… ou 30/10)      → ajuste do plano: prova
 // ---------------------------------------------------------------------------
 
@@ -77,6 +78,7 @@ export function demoAnswer(req: TutorRequest): string {
 const plain = (s: string): string => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 const DONE_RE = /\b(?:terminei|conclui|concluimos|finalizei|acabei(?: de estudar)?)\s+(.+)$/;
+const DELIVERED_RE = /\b(?:entreguei|enviei|mandei)\s+(.+)$/;
 const EXAM_RE = /\btenho (?:uma )?prova (?:de |do |da |em )?(.+)$/;
 const WEEKDAYS = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
 const DATE_TOKEN = new RegExp(`\\b(?:(${WEEKDAYS.join('|')})(?:-feira)?|(\\d{1,2})/(\\d{1,2}))\\b`);
@@ -97,6 +99,24 @@ function topicDoneProposal(req: TutorRequest, text: string): ProposalRequest | n
     input: {
       summary: `Marcar o tópico "${excerpt(topic.title, 80)}" como concluído.`,
       actions: [{ type: 'topic.update', topicId: topic.id, status: 'concluido' }],
+    },
+  };
+}
+
+function deliveredProposal(req: TutorRequest, text: string): ProposalRequest | null {
+  const said = DELIVERED_RE.exec(text)?.[1]?.replace(/[.!?]+$/, '').replace(/^(?:o |a |os |as )?(?:trabalho |projeto |atividade )?(?:de |do |da )?/, '').trim();
+  if (!said || said.length < 3) return null;
+  const hits = (req.refs?.assignments ?? [])
+    .map((a) => ({ a, name: plain(a.title) }))
+    .filter((x) => said.includes(x.name) || (said.length >= 4 && x.name.includes(said)))
+    .sort((a, b) => b.name.length - a.name.length);
+  const assignment = hits[0]?.a;
+  if (!assignment) return null;
+  return {
+    kind: 'study_actions',
+    input: {
+      summary: `Marcar "${excerpt(assignment.title, 80)}" como entregue fora do LEX.`,
+      actions: [{ type: 'assignment.deliver', assignmentId: assignment.id, delivered: true }],
     },
   };
 }
@@ -140,7 +160,7 @@ function examProposal(req: TutorRequest, text: string): ProposalRequest | null {
 /** A proposta que a frase do aluno pede, ou `null` (e aí o demo responde como sempre). */
 export function demoProposal(req: TutorRequest): ProposalRequest | null {
   const text = plain(lastQuestion(req));
-  return topicDoneProposal(req, text) ?? examProposal(req, text);
+  return topicDoneProposal(req, text) ?? deliveredProposal(req, text) ?? examProposal(req, text);
 }
 
 const DEMO_PROPOSAL_ANSWER = (req: TutorRequest): string =>

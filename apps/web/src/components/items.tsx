@@ -2,6 +2,8 @@ import { assignmentState, isInLex, isToDo, type Assignment, type Lesson } from '
 import { CalendarClock, MapPin } from 'lucide-react';
 import { ASSIGNMENT_STATE_LABEL } from '../lib/assignmentStatus';
 import { assignmentDue, diffDays, formatDayMonth, todayLocal, weekdayShort } from '../lib/dates';
+import { useSetDeliveredOutside } from '../lib/queries';
+import { useToast } from './ui/Toast';
 
 export function SubjectDot({ color }: { color: string }) {
   return <span className="dot" style={{ background: color }} aria-hidden />;
@@ -40,7 +42,16 @@ export function LessonRow({ lesson, showDate = true }: { lesson: Lesson; showDat
   );
 }
 
-export function AssignmentRow({ assignment: a }: { assignment: Assignment }) {
+export function AssignmentRow({
+  assignment: a,
+  onDeliveredOutside,
+  pending = false,
+}: {
+  assignment: Assignment;
+  /** Quando passado, mostra "Entreguei fora do LEX" (trabalho a fazer) ou "Desfazer" (já anotado). */
+  onDeliveredOutside?: (delivered: boolean) => void;
+  pending?: boolean;
+}) {
   const today = todayLocal();
   const { text: dueText, overdue } = assignmentDue(a, today);
   const gone = !isInLex(a); // saiu do LEX: riscado e sem cobrança
@@ -56,10 +67,42 @@ export function AssignmentRow({ assignment: a }: { assignment: Assignment }) {
           </span>
           {a.grade !== null && <span className="badge badge-info">Nota {a.grade.toLocaleString('pt-BR')}</span>}
         </div>
+        {onDeliveredOutside && (isToDo(a) || (isInLex(a) && a.deliveredOutsideAt !== null && a.status === 'pendente')) && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            style={{ marginTop: 4, paddingInline: 0 }}
+            disabled={pending}
+            onClick={() => onDeliveredOutside(a.deliveredOutsideAt === null)}
+          >
+            {a.deliveredOutsideAt === null ? 'Entreguei fora do LEX' : 'Desfazer "entreguei fora do LEX"'}
+          </button>
+        )}
       </div>
       <span className={`badge ${gone ? '' : overdue ? 'badge-danger' : isToDo(a) ? 'badge-warning' : 'badge-success'}`}>
         {overdue ? 'Em atraso' : ASSIGNMENT_STATE_LABEL[assignmentState(a, today)]}
       </span>
     </li>
+  );
+}
+
+/** `AssignmentRow` ligado ao servidor: o botão "Entreguei fora do LEX" grava a anotação e avisa se falhar. */
+export function AssignmentItem({ assignment }: { assignment: Assignment }) {
+  const set = useSetDeliveredOutside();
+  const toast = useToast();
+  return (
+    <AssignmentRow
+      assignment={assignment}
+      pending={set.isPending}
+      onDeliveredOutside={(delivered) =>
+        set.mutate(
+          { id: assignment.id, delivered },
+          {
+            onSuccess: () => toast.show(delivered ? 'Anotado. O plano não cobra mais esse trabalho.' : 'Anotação desfeita.'),
+            onError: (err) => toast.error(err),
+          },
+        )
+      }
+    />
   );
 }

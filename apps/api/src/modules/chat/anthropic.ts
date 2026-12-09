@@ -56,10 +56,12 @@ export const PROPOSAL_TOOLS: readonly BetaTool[] = [
   {
     name: 'propose_study_actions',
     description:
-      'Propõe ao aluno, num cartão que ele confirma, mudar as metas do dia ou os tópicos: criar uma meta (de hoje até daqui a 6 dias), ' +
-      'marcar uma meta como feita ou mudar o dia dela, mudar o status ou o prazo de um tópico (inclusive concluído). ' +
-      'Use SOMENTE quando o aluno pedir claramente uma dessas mudanças ("terminei o tópico X", "põe uma meta para amanhã"). ' +
+      'Propõe ao aluno, num cartão que ele confirma, mudar as metas do dia, os tópicos ou um trabalho: criar uma meta (de hoje até daqui a 6 dias), ' +
+      'marcar uma meta como feita ou mudar o dia dela, mudar o status ou o prazo de um tópico (inclusive concluído), ' +
+      'ou marcar um trabalho como entregue fora do LEX (assignment.deliver, quando o aluno diz que já entregou por e-mail, papel ou outro canal). ' +
+      'Use SOMENTE quando o aluno pedir claramente uma dessas mudanças ("terminei o tópico X", "põe uma meta para amanhã", "entreguei o trabalho de BD por e-mail"). ' +
       'NUNCA use para fazer o trabalho ou a lição do aluno, nem por iniciativa sua. Não apaga nada e não mexe em notas, pesos, tempo estudado ou conta. ' +
+      'Entregar fora do LEX é só uma anotação do aluno: não muda a situação, a nota nem o prazo que o LEX mostra. ' +
       'Use só os números (#) do bloco <referencias_das_propostas>. A ferramenta não muda nada sozinha: o aluno confirma depois.',
     eager_input_streaming: true,
     input_schema: toolSchema(tutorProposalInputSchema),
@@ -68,8 +70,9 @@ export const PROPOSAL_TOOLS: readonly BetaTool[] = [
     name: 'propose_plan_adjustment',
     description:
       'Propõe ao aluno, num cartão que ele confirma, um ajuste do plano de estudos da semana: uma prova (disciplina, data e nome), ' +
-      'pouco tempo por semana num período, um trabalho que já está pronto ou foco numa disciplina até uma data. ' +
-      'Use SOMENTE quando o aluno disser que tem uma prova, que a semana está corrida, que já terminou um trabalho ou que quer focar numa disciplina. ' +
+      'pouco tempo por semana num período ou foco numa disciplina até uma data. ' +
+      'Use SOMENTE quando o aluno disser que tem uma prova, que a semana está corrida ou que quer focar numa disciplina. ' +
+      'Trabalho que o aluno já entregou NÃO é ajuste do plano: use propose_study_actions. ' +
       'NUNCA use para fazer o trabalho do aluno nem por iniciativa sua. Não muda nota, peso nem prazo de trabalho. ' +
       'Use só os números (#) do bloco <referencias_das_propostas>. A ferramenta não muda nada sozinha: o aluno confirma depois.',
     eager_input_streaming: true,

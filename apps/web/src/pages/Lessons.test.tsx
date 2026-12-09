@@ -176,4 +176,26 @@ describe('LessonsPage', () => {
     expect(await screen.findByRole('region', { name: 'Novidades da faculdade' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Calendário/ })).toHaveAttribute('href', '/calendario');
   });
+
+  it('"Entreguei fora do LEX" no trabalho a fazer grava a anotação e recarrega os trabalhos', async () => {
+    vi.useRealTimers(); // o userEvent espera timers de verdade
+    let delivered = false;
+    const api = stubApi(
+      routes({
+        'GET /api/assignments': () => ({ items: [fakeAssignment({ id: 1, title: 'Lista de SQL', status: 'pendente', dueDate: '2026-11-08', deliveredOutsideAt: delivered ? '2026-11-06T12:00:00.000Z' : null })] }),
+        'PATCH /api/assignments/1': () => {
+          delivered = true;
+          return fakeAssignment({ id: 1, deliveredOutsideAt: '2026-11-06T12:00:00.000Z' });
+        },
+      }),
+    );
+    renderWithProviders(<LessonsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Entreguei fora do LEX' }));
+    await waitFor(() => expect(api.called('PATCH /api/assignments/1')[0]!.body).toEqual({ deliveredOutside: true }));
+    // recarrega os trabalhos; entregue, o trabalho sai de "a fazer" (volta em "Mostrar concluídos", com "Desfazer")
+    await waitFor(() => expect(api.called('GET /api/assignments').length).toBeGreaterThan(1));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Entreguei fora do LEX' })).not.toBeInTheDocument());
+    await userEvent.click(screen.getByLabelText('Mostrar concluídos'));
+    expect(await screen.findByRole('button', { name: /Desfazer/ })).toBeInTheDocument();
+  });
 });

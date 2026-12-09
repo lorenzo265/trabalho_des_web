@@ -26,6 +26,7 @@ import {
   useAssignments,
   usePlanAdjustmentMutations,
   usePlanAdjustments,
+  useSetDeliveredOutside,
   useStudyPlan,
   useStudyProfile,
   useSubjects,
@@ -148,10 +149,13 @@ function WeekCard({ plan, today }: { plan: StudyPlan; today: string }) {
   );
 }
 
-const ADJUSTMENT_KINDS: { value: PlanAdjustmentKind; label: string }[] = [
+/** "Entreguei fora do LEX" não é ajuste do plano: é uma anotação no trabalho. Fica neste formulário porque é onde o aluno conta o que mudou. */
+type FormKind = PlanAdjustmentKind | 'entregue_fora';
+
+const ADJUSTMENT_KINDS: { value: FormKind; label: string }[] = [
   { value: 'prova', label: 'Tenho uma prova' },
   { value: 'tempo', label: 'Vou ter menos (ou mais) tempo para estudar' },
-  { value: 'trabalho_pronto', label: 'Já terminei um trabalho' },
+  { value: 'entregue_fora', label: 'Entreguei um trabalho fora do LEX' },
   { value: 'foco', label: 'Quero focar numa matéria' },
 ];
 
@@ -161,9 +165,10 @@ function AdjustmentsCard({ today }: { today: string }) {
   const assignments = useAssignments();
   const list = usePlanAdjustments(today);
   const { add, remove } = usePlanAdjustmentMutations(today);
+  const deliver = useSetDeliveredOutside();
   const toast = useToast();
 
-  const [kind, setKind] = useState<PlanAdjustmentKind>('prova');
+  const [kind, setKind] = useState<FormKind>('prova');
   const [subjectId, setSubjectId] = useState('');
   const [assignmentId, setAssignmentId] = useState('');
   const [title, setTitle] = useState('Prova');
@@ -176,6 +181,7 @@ function AdjustmentsCard({ today }: { today: string }) {
   const pending = (assignments.data ?? []).filter(isToDo);
 
   const build = (): PlanAdjustment | string => {
+    if (kind === 'entregue_fora') return ''; // não é ajuste: `submit` trata antes
     if (kind === 'prova') {
       if (!subjectId) return 'Escolha a matéria da prova.';
       if (!examDate) return 'Escolha a data da prova.';
@@ -187,15 +193,27 @@ function AdjustmentsCard({ today }: { today: string }) {
       if (!from || !until) return 'Escolha o período.';
       return { kind, weeklyMinutes: Math.round(h * 60), from, until };
     }
-    if (kind === 'trabalho_pronto') {
-      return assignmentId ? { kind, assignmentId: Number(assignmentId) } : 'Escolha o trabalho que você já terminou.';
-    }
     if (!subjectId) return 'Escolha a matéria.';
     return until ? { kind, subjectId: Number(subjectId), until } : 'Escolha até quando.';
   };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (kind === 'entregue_fora') {
+      if (!assignmentId) return setError('Escolha o trabalho que você entregou.');
+      setError(null);
+      deliver.mutate(
+        { id: Number(assignmentId), delivered: true },
+        {
+          onSuccess: () => {
+            toast.show('Anotado. O plano não cobra mais esse trabalho.');
+            setAssignmentId('');
+          },
+          onError: (err) => setError(err instanceof Error ? err.message : 'Não consegui anotar. Tente de novo.'),
+        },
+      );
+      return;
+    }
     const adjustment = build();
     if (typeof adjustment === 'string') return setError(adjustment);
     setError(null);
@@ -237,7 +255,7 @@ function AdjustmentsCard({ today }: { today: string }) {
             className="select"
             value={kind}
             onChange={(e) => {
-              setKind(e.target.value as PlanAdjustmentKind);
+              setKind(e.target.value as FormKind);
               setError(null);
             }}
           >
@@ -274,8 +292,8 @@ function AdjustmentsCard({ today }: { today: string }) {
             </Field>
           </>
         )}
-        {kind === 'trabalho_pronto' && (
-          <Field label="Qual trabalho?" htmlFor="adj-assignment" hint="O plano para de marcar etapas dele. A situação no portal da faculdade não muda.">
+        {kind === 'entregue_fora' && (
+          <Field label="Qual trabalho?" htmlFor="adj-assignment" hint="Por e-mail, em papel ou por outro canal. O plano para de marcar etapas dele; a situação no LEX não muda e você pode desfazer na tela Aulas.">
             <select id="adj-assignment" className="select" value={assignmentId} onChange={(e) => setAssignmentId(e.target.value)}>
               <option value="">Escolha o trabalho</option>
               {pending.map((a) => (
@@ -302,8 +320,9 @@ function AdjustmentsCard({ today }: { today: string }) {
           </p>
         )}
         <div>
-          <button className="btn btn-primary btn-sm" type="submit" disabled={add.isPending}>
-            {add.isPending ? <Spinner size={16} /> : <Plus size={16} />} Adicionar ao plano
+          <button className="btn btn-primary btn-sm" type="submit" disabled={add.isPending || deliver.isPending}>
+            {add.isPending || deliver.isPending ? <Spinner size={16} /> : <Plus size={16} />}{' '}
+            {kind === 'entregue_fora' ? 'Anotar entrega' : 'Adicionar ao plano'}
           </button>
         </div>
       </form>

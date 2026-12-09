@@ -251,7 +251,7 @@ describe('ajustes do plano (/study-plan/adjustments)', () => {
     expect(await labelOf('Simulado final', '2026-10-26')).toBe('Prova: Simulado final (Inteligência Artificial), segunda 26/10');
   });
 
-  it('trabalho pronto tira as etapas do plano; tempo e foco também mudam o plano', async () => {
+  it('"entreguei fora do LEX" tira as etapas do plano; tempo e foco também mudam o plano', async () => {
     const t = makeApp();
     const { agent, subjects } = await student(t);
     const g2 = (await agent.get('/api/assignments')).body.items.find((a: { title: string }) => a.title === 'Projeto G2');
@@ -260,11 +260,16 @@ describe('ajustes do plano (/study-plan/adjustments)', () => {
     const before = await planOf(agent);
     expect(allItems(before).some((i) => i.assignmentId === g2.id)).toBe(true);
 
-    const ready = await agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'trabalho_pronto', assignmentId: g2.id });
-    expect(ready.status).toBe(201);
-    expect(ready.body.endsOn).toBe('2026-10-30'); // prazo 23/10 + 7 dias
-    expect(ready.body.label).toBe('Trabalho pronto: Projeto G2 (Desenvolvimento Móvel)');
+    const delivered = await agent.patch(`/api/assignments/${g2.id}`).send({ deliveredOutside: true });
+    expect(delivered.status).toBe(200);
+    expect(delivered.body.deliveredOutsideAt).toEqual(expect.any(String));
+    expect(delivered.body.status).toBe('pendente'); // o LEX continua dono da situação
     expect(allItems(await planOf(agent)).some((i) => i.assignmentId === g2.id)).toBe(false);
+    // desfazer devolve as etapas
+    expect((await agent.patch(`/api/assignments/${g2.id}`).send({ deliveredOutside: false })).body.deliveredOutsideAt).toBeNull();
+    expect(allItems(await planOf(agent)).some((i) => i.assignmentId === g2.id)).toBe(true);
+    await agent.patch(`/api/assignments/${g2.id}`).send({ deliveredOutside: true });
+    expect((await agent.get(`${ADJ}?today=${TODAY}`)).body.items).toEqual([]); // não é mais um ajuste
 
     await agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'foco', subjectId: ia.id, until: '2026-10-27' });
     const focus = (await planOf(agent)).priorities.find((p) => p.subjectId === ia.id)!;
@@ -279,7 +284,7 @@ describe('ajustes do plano (/study-plan/adjustments)', () => {
     expect(sum(tight)).toBeLessThan(sum(normal));
     expect(sum(tight)).toBeLessThanOrEqual(180);
     expect((await agent.get(`${ADJ}?today=${TODAY}`)).body.items.map((i: { adjustment: { kind: string } }) => i.adjustment.kind)).toEqual([
-      'trabalho_pronto', 'foco', 'tempo',
+      'foco', 'tempo',
     ]);
   });
 
@@ -300,7 +305,8 @@ describe('ajustes do plano (/study-plan/adjustments)', () => {
     expect(await reason({ kind: 'tempo', weeklyMinutes: 120, from: '2026-10-23', until: '2026-12-01' })).toMatch(/até 14 dias/);
     expect(await reason({ kind: 'tempo', weeklyMinutes: 120, from: '2026-10-28', until: '2026-10-25' })).toBe('O período não é válido.');
     expect(await reason({ kind: 'foco', subjectId: ia, until: '2026-12-01' })).toMatch(/até 14 dias/);
-    expect(await reason({ kind: 'trabalho_pronto', assignmentId: 999_999 })).toBe('Não achei esse trabalho entre os seus.');
+    // app aberto desde antes da mudança: explicação clara, não erro de formato
+    expect(await reason({ kind: 'trabalho_pronto', assignmentId: 1 })).toMatch(/Entreguei fora do LEX/);
     expect(await reason({ kind: 'prova', subjectId: ia, date: '2026-10-30', title: '   ' })).toBe('Dê um nome à prova.');
     // tipos fora da lista fechada: não existe ajuste de nota, peso ou prazo
     expect((await post({ kind: 'nota', assignmentId: 1, grade: 10 })).status).toBe(422);
@@ -317,7 +323,7 @@ describe('ajustes do plano (/study-plan/adjustments)', () => {
     // as disciplinas do B têm outros ids: os do A não existem para ele
     expect(b.subjects.map((s) => s.id)).not.toContain(aSubject);
     expect((await b.agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'foco', subjectId: aSubject, until: '2026-10-27' })).status).toBe(422);
-    expect((await b.agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'trabalho_pronto', assignmentId: aWork.id })).status).toBe(422);
+    expect((await b.agent.patch(`/api/assignments/${aWork.id}`).send({ deliveredOutside: true })).status).toBe(404);
 
     const mine = (await a.agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'foco', subjectId: aSubject, until: '2026-10-27' })).body;
     expect((await b.agent.get(`${ADJ}?today=${TODAY}`)).body.items).toEqual([]);
@@ -363,14 +369,30 @@ describe('ajustes do plano (/study-plan/adjustments)', () => {
     expect(late.priorities.flatMap((p) => p.reasons).join(' ')).not.toMatch(/você informou|pediu foco/);
   });
 
-  it('o trabalho que o LEX passa a mostrar como entregue faz o ajuste "pronto" sair sozinho', async () => {
+  it('"entreguei fora do LEX": só trabalho a fazer; já entregue ou que saiu do LEX recebe 422; desfazer vale sempre', async () => {
     const t = makeApp();
     const { agent } = await student(t);
     const g2 = (await agent.get('/api/assignments')).body.items.find((a: { title: string }) => a.title === 'Projeto G2');
-    await agent.post(`${ADJ}?today=${TODAY}`).send({ kind: 'trabalho_pronto', assignmentId: g2.id });
-    expect((await agent.get(`${ADJ}?today=${TODAY}`)).body.items).toHaveLength(1);
+    const patch = (id: number, body: object) => agent.patch(`/api/assignments/${id}`).send(body);
+    const first = (await patch(g2.id, { deliveredOutside: true })).body.deliveredOutsideAt;
+    expect((await patch(g2.id, { deliveredOutside: true })).body.deliveredOutsideAt).toBe(first); // mantém o instante original
+    // o LEX passa a mostrar como entregue: marcar de novo num trabalho assim é recusado, desfazer continua valendo
     t.db.prepare("update assignments set status = 'entregue' where id = ?").run(g2.id);
-    expect((await agent.get(`${ADJ}?today=${TODAY}`)).body.items).toEqual([]);
+    expect((await patch(g2.id, { deliveredOutside: false })).body.deliveredOutsideAt).toBeNull();
+    const again = await patch(g2.id, { deliveredOutside: true });
+    expect(again.status).toBe(422);
+    expect(again.body.error.message).toBe('Esse trabalho já consta como entregue no LEX.');
+    // saiu do LEX
+    t.db.prepare("update assignments set status = 'pendente', left_lex_at = '2026-10-20T10:00:00.000Z' where id = ?").run(g2.id);
+    expect((await patch(g2.id, { deliveredOutside: true })).body.error.message).toMatch(/saiu do LEX/);
+    // corpo vazio ou com campo que não é do aluno
+    expect((await patch(g2.id, {})).status).toBe(422);
+    expect((await patch(g2.id, { deliveredOutside: 'sim' })).status).toBe(422);
+    // peso e entrega juntos
+    t.db.prepare('update assignments set left_lex_at = null where id = ?').run(g2.id);
+    const both = (await patch(g2.id, { weight: 30, deliveredOutside: true })).body;
+    expect(both).toMatchObject({ weight: 30 });
+    expect(both.deliveredOutsideAt).toEqual(expect.any(String));
   });
 
   it('limita a 20 ajustes valendo', async () => {

@@ -7,6 +7,7 @@ import { notFound } from '../../lib/errors';
 import { intParam, parseBody, qsDate, qsInt } from '../../lib/http';
 import { toAssignment, toLesson } from '../../lib/mappers';
 import { requireAuth } from '../../middleware/auth';
+import { setDeliveredOutside } from './delivered';
 
 /** Aulas e trabalhos lidos da faculdade (somente leitura para o aluno). */
 export function lessonRoutes(ctx: Ctx): Router {
@@ -46,13 +47,18 @@ export function lessonRoutes(ctx: Ctx): Router {
     res.json({ items: rows.map(toAssignment) });
   });
 
-  // Só o PESO é do aluno; título, prazo, situação e nota vêm da faculdade (somente leitura).
+  // Do aluno: o PESO e "entreguei fora do LEX"; título, prazo, situação e nota vêm da faculdade (somente leitura).
   r.patch('/assignments/:id', (req, res) => {
     const userId = req.auth!.user.id;
     const id = intParam(req);
     const patch = parseBody(assignmentPatchSchema, req.body);
     if (!one(db, 'select 1 as x from assignments where id = ? and user_id = ?', id, userId)) throw notFound('Trabalho');
-    run(db, 'update assignments set weight = ?, weight_informed = 1 where id = ? and user_id = ?', patch.weight, id, userId);
+    db.transaction(() => {
+      if (patch.deliveredOutside !== undefined) setDeliveredOutside(db, userId, id, patch.deliveredOutside, ctx.now());
+      if (patch.weight !== undefined) {
+        run(db, 'update assignments set weight = ?, weight_informed = 1 where id = ? and user_id = ?', patch.weight, id, userId);
+      }
+    })();
     const row = one<AssignmentRow>(
       db,
       `select a.*, s.name as subject_name, s.color as subject_color

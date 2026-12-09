@@ -147,7 +147,24 @@ describe('propostas: criar', () => {
     invalid(() => create(w, w.a, study({ type: 'topic.update', topicId: 99999, status: 'concluido' })), /tópico/);
     invalid(() => create(w, w.a, study({ type: 'topic.update', topicId: w.a.topicId })), /não muda nada/);
     invalid(() => create(w, w.a, exam(w.a, { subjectId: w.b.subjectId })), /disciplina/);
-    invalid(() => create(w, w.a, { kind: 'plan_adjustment', input: { summary: 'x', adjustment: { kind: 'trabalho_pronto', assignmentId: w.b.assignmentId } } }), /trabalho/);
+    invalid(() => create(w, w.a, study({ type: 'assignment.deliver', assignmentId: w.b.assignmentId, delivered: true })), /trabalho/);
+    invalid(() => create(w, w.a, study({ type: 'assignment.deliver', assignmentId: 99999, delivered: true })), /trabalho/);
+  });
+
+  it('"entreguei fora do LEX": o cartão diz o que vai acontecer; só trabalho a fazer, só marcar (nunca desfazer pelo Tutor)', () => {
+    const w = world();
+    const deliver = (s: Student, over: Record<string, unknown> = {}) => ({
+      kind: 'study_actions' as const,
+      input: { summary: 'Entregou por e-mail.', actions: [{ type: 'assignment.deliver', assignmentId: s.assignmentId, delivered: true, ...over }] },
+    });
+    const p = create(w, w.a, deliver(w.a));
+    expect(p.details).toEqual(['Marcar "Projeto G2" (Banco de Dados) como entregue fora do LEX.']);
+    invalid(() => create(w, w.a, deliver(w.a, { delivered: false })), /./); // desfazer não é do Tutor
+    invalid(() => create(w, w.a, deliver(w.a, { grade: 10 })), /./); // campo a mais
+    run(w.db, "update assignments set status = 'entregue' where id = ?", w.a.assignmentId);
+    invalid(() => create(w, w.a, deliver(w.a)), /já consta como entregue/);
+    run(w.db, "update assignments set status = 'pendente', left_lex_at = ? where id = ?", NOW, w.a.assignmentId);
+    invalid(() => create(w, w.a, deliver(w.a)), /saiu do LEX/);
   });
 
   it('a conversa tem que ser do aluno', () => {
@@ -283,11 +300,29 @@ describe('propostas: confirmar', () => {
     expect(statusOf(w.db, p.id).status).toBe('failed');
   });
 
+  it('confirmar "entreguei fora do LEX" grava a anotação no trabalho; o LEX continua dono do status', () => {
+    const w = world();
+    const p = create(w, w.a, { kind: 'study_actions', input: { summary: 'Entregou.', actions: [{ type: 'assignment.deliver', assignmentId: w.a.assignmentId, delivered: true }] } });
+    const out = confirmProposal(w.db, w.a.userId, p.id, clock());
+    expect(out.changed).toEqual(['assignments']);
+    expect(one(w.db, 'select status, delivered_outside_at d from assignments where id = ?', w.a.assignmentId)).toEqual({ status: 'pendente', d: NOW });
+    expect(one(w.db, 'select delivered_outside_at d from assignments where id = ?', w.b.assignmentId)).toEqual({ d: null });
+  });
+
+  it('trabalho que o LEX passou a mostrar como entregue entre a proposta e a confirmação: failed (422) e nada gravado', () => {
+    const w = world();
+    const p = create(w, w.a, { kind: 'study_actions', input: { summary: 'Entregou.', actions: [{ type: 'assignment.deliver', assignmentId: w.a.assignmentId, delivered: true }] } });
+    run(w.db, "update assignments set status = 'entregue' where id = ?", w.a.assignmentId);
+    expect(failure(() => confirmProposal(w.db, w.a.userId, p.id, clock()))).toMatchObject({ status: 422, message: expect.stringMatching(/entregue/) });
+    expect(statusOf(w.db, p.id).status).toBe('failed');
+    expect(one(w.db, 'select delivered_outside_at d from assignments where id = ?', w.a.assignmentId)).toEqual({ d: null });
+  });
+
   it('ajuste que deixou de valer entre a proposta e a confirmação: failed (422)', () => {
     const w = world();
-    const p = create(w, w.a, { kind: 'plan_adjustment', input: { summary: 'Pronto.', adjustment: { kind: 'trabalho_pronto', assignmentId: w.a.assignmentId } } });
-    run(w.db, "update assignments set status = 'entregue' where id = ?", w.a.assignmentId); // o LEX passou a mostrar como entregue
-    expect(failure(() => confirmProposal(w.db, w.a.userId, p.id, clock()))).toMatchObject({ status: 422, message: expect.stringMatching(/entregue/) });
+    const p = create(w, w.a, exam(w.a));
+    run(w.db, 'delete from subjects where id = ?', w.a.subjectId); // a disciplina sumiu
+    expect(failure(() => confirmProposal(w.db, w.a.userId, p.id, clock()))).toMatchObject({ status: 422 });
     expect(statusOf(w.db, p.id).status).toBe('failed');
     expect(one(w.db, 'select count(*) n from plan_adjustments')).toEqual({ n: 0 });
   });

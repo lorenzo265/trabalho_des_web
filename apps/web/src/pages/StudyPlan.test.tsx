@@ -139,7 +139,7 @@ describe('StudyPlanPage', () => {
       expect(api.called('GET /api/study-plan/adjustments').length).toBeGreaterThan(1);
     });
 
-    it('cada tipo monta o ajuste certo (tempo em horas, trabalho pronto, foco)', async () => {
+    it('cada tipo monta o ajuste certo (tempo em horas, foco)', async () => {
       const api = stubApi(base({ 'POST /api/study-plan/adjustments': fakeAdjustment() }));
       open();
       await screen.findByRole('heading', { name: 'Ajustar a semana' });
@@ -152,18 +152,27 @@ describe('StudyPlanPage', () => {
       await submit();
       await waitFor(() => expect(last()).toEqual({ kind: 'tempo', weeklyMinutes: 210, from: '2026-11-06', until: '2026-11-12' }));
 
-      await userEvent.selectOptions(kind, 'Já terminei um trabalho');
-      await screen.findByRole('option', { name: /Lista de SQL/ });
-      // só trabalhos a fazer aparecem na lista
-      expect(screen.queryByRole('option', { name: /Lista antiga/ })).not.toBeInTheDocument();
-      await userEvent.selectOptions(screen.getByLabelText('Qual trabalho?'), 'Lista de SQL (Banco de Dados), até 08/11');
-      await submit();
-      await waitFor(() => expect(last()).toEqual({ kind: 'trabalho_pronto', assignmentId: 1 }));
-
       await userEvent.selectOptions(kind, 'Quero focar numa matéria');
       await userEvent.selectOptions(screen.getByLabelText('Matéria'), 'Redes');
       await submit();
       await waitFor(() => expect(last()).toEqual({ kind: 'foco', subjectId: 2, until: '2026-11-12' }));
+    });
+
+    it('"Entreguei um trabalho fora do LEX" anota no trabalho (PATCH), não cria ajuste do plano', async () => {
+      const api = stubApi(base({ 'PATCH /api/assignments/1': () => fakeAssignment({ id: 1, deliveredOutsideAt: '2026-11-06T12:00:00.000Z' }) }));
+      open();
+      await screen.findByRole('heading', { name: 'Ajustar a semana' });
+      await userEvent.selectOptions(screen.getByLabelText('O que mudou?'), 'Entreguei um trabalho fora do LEX');
+      await screen.findByRole('option', { name: /Lista de SQL/ });
+      // só trabalhos a fazer aparecem na lista
+      expect(screen.queryByRole('option', { name: /Lista antiga/ })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Anotar entrega' }));
+      expect(await screen.findByText('Escolha o trabalho que você entregou.')).toBeInTheDocument();
+      await userEvent.selectOptions(screen.getByLabelText('Qual trabalho?'), 'Lista de SQL (Banco de Dados), até 08/11');
+      await userEvent.click(screen.getByRole('button', { name: 'Anotar entrega' }));
+      await waitFor(() => expect(api.called('PATCH /api/assignments/1').at(-1)!.body).toEqual({ deliveredOutside: true }));
+      expect(await screen.findByText('Anotado. O plano não cobra mais esse trabalho.')).toBeInTheDocument();
+      expect(api.called('POST /api/study-plan/adjustments')).toHaveLength(0);
     });
 
     it('campos que faltam são avisados sem chamar o servidor; o motivo do servidor aparece no formulário', async () => {

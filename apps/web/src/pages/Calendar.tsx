@@ -1,6 +1,6 @@
 import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Download, Flag } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { AssignmentRow, LessonRow } from '../components/items';
+import { AssignmentItem, LessonRow } from '../components/items';
 import { Page } from '../components/layout/Page';
 import { Empty, ErrorState, SkeletonList } from '../components/ui/bits';
 import {
@@ -32,7 +32,7 @@ function DayEvents({ events }: { events: CalendarEvent[] }) {
   return (
     <ul className="items">
       {events.map((e) =>
-        e.kind === 'lesson' ? <LessonRow key={`l${e.lesson.id}`} lesson={e.lesson} showDate={false} /> : <AssignmentRow key={`a${e.assignment.id}`} assignment={e.assignment} />,
+        e.kind === 'lesson' ? <LessonRow key={`l${e.lesson.id}`} lesson={e.lesson} showDate={false} /> : <AssignmentItem key={`a${e.assignment.id}`} assignment={e.assignment} />,
       )}
     </ul>
   );

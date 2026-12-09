@@ -60,7 +60,14 @@ export type GradeProjection = z.infer<typeof gradeProjectionSchema>;
 export const GRADE_MAX = 10;
 export const WEIGHT_MAX = 100;
 
-export const assignmentPatchSchema = z.object({
-  weight: z.number().gt(0, 'O peso precisa ser maior que zero.').max(WEIGHT_MAX, `O peso máximo é ${WEIGHT_MAX}.`),
-});
+/**
+ * O que o aluno pode anotar num trabalho: o peso e "entreguei fora do LEX". Título, prazo, situação e nota são do LEX.
+ * Pelo menos um dos dois campos.
+ */
+export const assignmentPatchSchema = z
+  .object({
+    weight: z.number().gt(0, 'O peso precisa ser maior que zero.').max(WEIGHT_MAX, `O peso máximo é ${WEIGHT_MAX}.`).optional(),
+    deliveredOutside: z.boolean().optional(),
+  })
+  .refine((p) => p.weight !== undefined || p.deliveredOutside !== undefined, { message: 'Informe o peso ou se você entregou fora do LEX.' });
 export type AssignmentPatch = z.input<typeof assignmentPatchSchema>;

@@ -306,7 +306,11 @@ describe('ClaudeLlm: ferramentas de proposta', () => {
     expect(tools[0]!.input_schema).toEqual(study);
     expect(JSON.stringify(tools[1]!.input_schema)).toContain('"prova"');
     expect(JSON.stringify(tools[0]!.input_schema)).not.toMatch(/delete|ifExists|grade|weight/i); // a IA não tem como apagar nem mexer em nota
-    expect(JSON.stringify(z.toJSONSchema(planAdjustmentProposalInputSchema, { io: 'input' }))).toContain('trabalho_pronto');
+    // "trabalho pronto" não é mais ajuste do plano: o Tutor o propõe como ação (entregue fora do LEX)
+    expect(JSON.stringify(z.toJSONSchema(planAdjustmentProposalInputSchema, { io: 'input' }))).not.toContain('trabalho_pronto');
+    expect(JSON.stringify(tools[0]!.input_schema)).toContain('assignment.deliver');
+    expect(tools[0]!.description).toMatch(/entregue fora do LEX/);
+    expect(tools[1]!.description).not.toMatch(/já está pronto|já terminou um trabalho/);
   });
 
   it('as ferramentas são iguais em todo pedido (entram no prefixo em cache, antes do system)', async () => {
