@@ -137,6 +137,7 @@ describe('DELETE /me — conta só do Google', () => {
     const start = await agent.get('/api/auth/google');
     const state = new URL(start.headers.location!).searchParams.get('state')!;
     await agent.get(`/api/auth/google/callback?${new URLSearchParams({ code: 'ok', state })}`);
+    expect((await agent.post('/api/auth/google/cadastro').send({ acceptPrivacy: true })).status).toBe(201); // aviso aceito, conta criada
 
     for (const body of [{ password: '' }, { password: 'qualquer-coisa' }, { email: 'outra@gmail.com' }, {}]) {
       const wrong = await agent.delete('/api/me').send(body);

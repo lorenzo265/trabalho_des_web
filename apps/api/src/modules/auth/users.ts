@@ -17,15 +17,18 @@ export interface NewUser {
   role?: 'user' | 'admin';
   level?: UserRow['level'];
   isActive?: boolean;
+  /** Quando o aluno aceitou o aviso de privacidade (cadastro por senha ou Google); ausente = sem aceite registrado. */
+  privacyAcceptedAt?: string;
   createdAt: string;
 }
 
 export function insertUser(db: Db, u: NewUser): UserRow {
   const id = insert(
     db,
-    `insert into users (email, name, password_hash, google_sub, level, role, is_active, created_at)
-     values (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `insert into users (email, name, password_hash, google_sub, level, role, is_active, created_at, privacy_accepted_at)
+     values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     u.email, u.name, u.passwordHash, u.googleSub ?? null, u.level ?? 'superior', u.role ?? 'user', u.isActive === false ? 0 : 1, u.createdAt,
+    u.privacyAcceptedAt ?? null,
   );
   return findUserById(db, id)!;
 }

@@ -2,6 +2,7 @@ import { registerInputSchema } from '@edumind/contracts';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../app/auth';
+import { PrivacyConsent } from '../components/PrivacyConsent';
 import { Field, Spinner } from '../components/ui/bits';
 import { useConfig } from '../lib/queries';
 import { AuthFrame, GoogleButton, PasswordInput } from './Login';
@@ -13,6 +14,7 @@ export function RegisterPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [acceptPrivacy, setAcceptPrivacy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -20,7 +22,7 @@ export function RegisterPage() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
-    const parsed = registerInputSchema.safeParse({ name, email, password });
+    const parsed = registerInputSchema.safeParse({ name, email, password, acceptPrivacy });
     if (!parsed.success) {
       const errs: Record<string, string> = {};
       for (const issue of parsed.error.issues) errs[String(issue.path[0])] ??= issue.message;
@@ -77,6 +79,7 @@ export function RegisterPage() {
         <Field label="Senha" htmlFor="password" error={errors.password} hint="Mínimo de 8 caracteres.">
           <PasswordInput id="password" value={password} onChange={setPassword} invalid={!!errors.password} autoComplete="new-password" />
         </Field>
+        <PrivacyConsent checked={acceptPrivacy} onChange={setAcceptPrivacy} error={errors.acceptPrivacy} />
         <button className="btn btn-navy btn-block" type="submit" disabled={busy}>
           {busy ? <Spinner /> : null} Criar conta
         </button>

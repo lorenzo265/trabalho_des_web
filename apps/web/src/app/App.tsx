@@ -4,9 +4,11 @@ import { AppShell } from '../components/layout/AppShell';
 import { PwaStatus } from '../components/PwaStatus';
 import { CalendarPage } from '../pages/Calendar';
 import { DashboardPage } from '../pages/Dashboard';
+import { GoogleSignupPage } from '../pages/GoogleSignup';
 import { LessonsPage } from '../pages/Lessons';
 import { ImportLexPage } from '../pages/ImportLex';
 import { LoginPage } from '../pages/Login';
+import { PrivacyPage } from '../pages/Privacy';
 import { ProfilePage } from '../pages/Profile';
 import { ProgressPage } from '../pages/Progress';
 import { RegisterPage } from '../pages/Register';
@@ -35,6 +37,9 @@ export function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/cadastro" element={<RegisterPage />} />
         </Route>
+        {/* Fora dos guardas: o aviso é lido antes de criar a conta, e a conta Google ainda não existe quando a tela abre. */}
+        <Route path="/privacidade" element={<PrivacyPage />} />
+        <Route path="/cadastro/google" element={<GoogleSignupPage />} />
         <Route element={<RequireAuth />}>
           <Route element={<AppShell />}>
             <Route index element={<DashboardPage />} />

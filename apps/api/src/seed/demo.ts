@@ -316,7 +316,7 @@ export async function seedDemo(db: Db, opts: SeedOptions): Promise<SeedSummary> 
   if (!findUserByEmail(db, 'aluno@edumind.local')) {
     const gustavo = insertUser(db, {
       name: 'Gustavo Peixoto', email: 'aluno@edumind.local', passwordHash,
-      createdAt: iso(new Date(now.getTime() - 14 * DAY)),
+      createdAt: iso(new Date(now.getTime() - 14 * DAY)), privacyAcceptedAt: iso(new Date(now.getTime() - 14 * DAY)),
     });
     summary.usersCreated.push(gustavo.email);
     summary.demoDataCreated = true;
@@ -330,7 +330,7 @@ export async function seedDemo(db: Db, opts: SeedOptions): Promise<SeedSummary> 
     if (findUserByEmail(db, u.email)) continue;
     const user = insertUser(db, {
       name: u.name, email: u.email, passwordHash, isActive: u.active !== false,
-      createdAt: iso(new Date(now.getTime() - u.daysAgo * DAY)),
+      createdAt: iso(new Date(now.getTime() - u.daysAgo * DAY)), privacyAcceptedAt: iso(new Date(now.getTime() - u.daysAgo * DAY)),
     });
     summary.usersCreated.push(user.email);
     db.transaction(() => {
