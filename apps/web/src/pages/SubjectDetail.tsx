@@ -1,6 +1,6 @@
 import type { Topic, TopicStatus } from '@edumind/contracts';
 import { subjectProgress } from '../lib/subject';
-import { Bot, CalendarDays, ClipboardList, FolderOpen, ListChecks, MapPin, Pencil, Play, Plus, Trash2, User } from 'lucide-react';
+import { Bot, CalendarDays, ClipboardList, Eye, EyeOff, FolderOpen, ListChecks, MapPin, Pencil, Play, Plus, Trash2, User } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { GradesPanel } from '../components/GradesPanel';
@@ -156,13 +156,29 @@ export function SubjectDetailPage() {
   const confirm = useConfirm();
   const toast = useToast();
   const subject = useSubject(id);
-  const { remove } = useSubjectMutations();
+  const { remove, update } = useSubjectMutations();
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<'topics' | 'lessons' | 'assignments' | 'materials'>('topics');
 
   if (!Number.isInteger(id)) return <Navigate to="/disciplinas" replace />;
 
   const s = subject.data;
+  // Disciplina que o LEX ainda traz não se apaga (voltaria na próxima importação): o aluno a oculta.
+  const fromLex = s?.officialName != null && s.leftLexAt === null;
+
+  function setHidden(hidden: boolean) {
+    if (!s) return;
+    update.mutate(
+      { id: s.id, patch: { hidden } },
+      {
+        onSuccess: () => {
+          toast.show(hidden ? 'Disciplina oculta. Ela fica em "Ocultas", na tela Disciplinas.' : 'A disciplina voltou para as suas listas.');
+          if (hidden) navigate('/disciplinas', { replace: true });
+        },
+        onError: (e) => toast.error(e),
+      },
+    );
+  }
 
   async function onDelete() {
     if (!s) return;
@@ -193,15 +209,31 @@ export function SubjectDetailPage() {
             <button className="btn btn-ghost btn-icon" aria-label="Editar disciplina" onClick={() => setEditing(true)}>
               <Pencil size={20} />
             </button>
-            <button className="btn btn-ghost btn-icon" aria-label="Excluir disciplina" onClick={() => void onDelete()}>
-              <Trash2 size={20} />
-            </button>
+            {fromLex ? (
+              !s.hiddenAt && (
+                <button className="btn btn-ghost btn-icon" aria-label="Ocultar disciplina" title="Ocultar disciplina" onClick={() => setHidden(true)} disabled={update.isPending}>
+                  <EyeOff size={20} />
+                </button>
+              )
+            ) : (
+              <button className="btn btn-ghost btn-icon" aria-label="Excluir disciplina" onClick={() => void onDelete()}>
+                <Trash2 size={20} />
+              </button>
+            )}
           </>
         )
       }
     >
       {subject.isLoading && <SkeletonList n={1} h={140} />}
       {subject.isError && <ErrorState error={subject.error} onRetry={() => void subject.refetch()} />}
+      {s?.hiddenAt && (
+        <div className="card row-wrap" role="status" style={{ justifyContent: 'space-between', gap: 8, marginBottom: 12 }}>
+          <span className="small">Esta disciplina está oculta: ela não aparece nas listas, no plano, nos lembretes nem no Tutor.</span>
+          <button className="btn btn-outline btn-sm" onClick={() => setHidden(false)} disabled={update.isPending}>
+            <Eye size={15} aria-hidden /> Mostrar de novo
+          </button>
+        </div>
+      )}
       {s && (
         <>
           <section className="subject-hero" style={{ background: s.color, color: onColor(s.color) }}>

@@ -29,7 +29,7 @@ export function calendarRoutes(ctx: Ctx): Router {
       db,
       `select l.*, s.name as subject_name, s.color as subject_color
        from lessons l join subjects s on s.id = l.subject_id
-       where l.user_id = ?${lr.sql} order by l.date, l.start_time, l.id limit 2000`,
+       where l.user_id = ? and s.hidden_at is null${lr.sql} order by l.date, l.start_time, l.id limit 2000`,
       userId, ...lr.params,
     );
     const ar = range('a.due_date');
@@ -37,7 +37,7 @@ export function calendarRoutes(ctx: Ctx): Router {
       db,
       `select a.*, s.name as subject_name, s.color as subject_color
        from assignments a join subjects s on s.id = a.subject_id
-       where a.user_id = ? and a.left_lex_at is null${ar.sql} order by a.due_date, a.id limit 2000`,
+       where a.user_id = ? and a.left_lex_at is null and s.hidden_at is null${ar.sql} order by a.due_date, a.id limit 2000`,
       userId, ...ar.params,
     );
 

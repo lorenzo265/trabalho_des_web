@@ -67,6 +67,10 @@ export function searchMaterials(
   if (opts.subjectId !== null) {
     filtroDisciplina = 'and c.subject_id = ?';
     params.push(opts.subjectId);
+  } else {
+    // Busca geral: as disciplinas que o aluno ocultou ficam de fora (pela própria disciplina ainda dá para consultar).
+    filtroDisciplina = 'and c.subject_id in (select id from subjects where user_id = ? and hidden_at is null)';
+    params.push(opts.userId);
   }
   let linhas: Linha[];
   try {

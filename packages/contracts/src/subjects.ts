@@ -44,6 +44,8 @@ export const subjectPatchSchema = z.object({
   targetAverage: z.number().min(0, 'A média desejada vai de 0 a 10.').max(10, 'A média desejada vai de 0 a 10.').optional(),
   /** Só em disciplina do LEX: o apelido do aluno (texto vazio ou `null` limpa). */
   alias: z.string().trim().max(LIMITS.subjectNameMax).nullable().optional(),
+  /** Ocultar (`true`) ou mostrar de novo (`false`): a oculta sai das listas, do plano, dos lembretes e do Tutor. */
+  hidden: z.boolean().optional(),
 });
 export type SubjectPatch = z.input<typeof subjectPatchSchema>;
 

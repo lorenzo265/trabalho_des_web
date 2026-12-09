@@ -84,26 +84,27 @@ export function loadStudentSituation(db: Db, userId: number, today: string): Stu
   const user = one<{ weekly_goal_minutes: number }>(db, 'select weekly_goal_minutes from users where id = ?', userId);
   const subjects = all<{ id: number; name: string; official_name: string | null; color: string; target_average: number }>(
     db,
-    'select id, name, official_name, color, target_average from subjects where user_id = ? order by name collate nocase, id',
+    'select id, name, official_name, color, target_average from subjects where user_id = ? and hidden_at is null order by name collate nocase, id',
     userId,
   );
   const topics = all<{ id: number; subject_id: number; title: string; status: SituationTopic['status']; due_date: string | null; done_at: string | null }>(
     db,
     `select t.id, t.subject_id, t.title, t.status, t.due_date, t.done_at
      from topics t join subjects s on s.id = t.subject_id
-     where s.user_id = ? order by t.subject_id, t.position, t.id`,
+     where s.user_id = ? and s.hidden_at is null order by t.subject_id, t.position, t.id`,
     userId,
   );
   const assignments = all<{ id: number; subject_id: number; title: string; due_date: string; status: SituationAssignment['status']; grade: number | null; weight: number; weight_informed: number; delivered_outside_at: string | null; left_lex_at: string | null }>(
     db,
-    `select id, subject_id, title, due_date, status, grade, weight, weight_informed, delivered_outside_at, left_lex_at
-     from assignments where user_id = ? order by due_date, id`,
+    `select a.id, a.subject_id, a.title, a.due_date, a.status, a.grade, a.weight, a.weight_informed, a.delivered_outside_at, a.left_lex_at
+     from assignments a join subjects s on s.id = a.subject_id
+     where a.user_id = ? and s.hidden_at is null order by a.due_date, a.id`,
     userId,
   );
   const lessons = all<{ subject_id: number; date: string; start_time: string; end_time: string; topic: string | null; room: string | null }>(
     db,
-    `select subject_id, date, start_time, end_time, topic, room from lessons
-     where user_id = ? and date between ? and ? order by date, start_time, id`,
+    `select l.subject_id, l.date, l.start_time, l.end_time, l.topic, l.room from lessons l join subjects s on s.id = l.subject_id
+     where l.user_id = ? and s.hidden_at is null and l.date between ? and ? order by l.date, l.start_time, l.id`,
     userId, addDays(today, -LESSONS_BACK_DAYS), addDays(today, LESSONS_AHEAD_DAYS),
   );
   const minutes = all<{ subject_id: number; minutes: number }>(

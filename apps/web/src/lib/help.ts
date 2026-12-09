@@ -40,7 +40,9 @@ export const HELP: Record<string, HelpContent> = {
     tips: [
       'Toque em "+ Adicionar nova matéria" para cadastrar nome, professor, local e cor.',
       'Abra uma disciplina para ver tópicos, aulas e trabalhos.',
-      'Disciplinas com o selo "Sincronizada" vieram da faculdade; você pode ajustar a cor e os tópicos.',
+      'Disciplinas com o selo "Sincronizada" vieram da faculdade; você pode ajustar a cor, o apelido e os tópicos. Nome e professor são do LEX.',
+      'Para tirar uma disciplina do LEX da sua tela, abra-a e toque em "Ocultar". Ela some das listas e do plano, e volta por "Ocultas" no fim desta tela.',
+      'Em "Períodos anteriores" ficam as disciplinas que o LEX parou de trazer: o histórico delas continua com você.',
     ],
   },
   subject: {

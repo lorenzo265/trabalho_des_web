@@ -109,6 +109,10 @@ export const useConfig = () =>
 export const useSubjects = () =>
   useQuery({ queryKey: ['subjects'], queryFn: async () => (await api.get('/subjects', listOf(subjectSchema))).items });
 
+/** As que o aluno ocultou ("Ocultas" em Disciplinas). A chave começa com 'subjects': ocultar e mostrar de novo recarregam as duas listas. */
+export const useHiddenSubjects = () =>
+  useQuery({ queryKey: ['subjects', 'hidden'], queryFn: async () => (await api.get('/subjects?hidden=1', listOf(subjectSchema))).items });
+
 export const useSubject = (id: number) =>
   useQuery({ queryKey: ['subject', id], queryFn: () => api.get(`/subjects/${id}`, subjectSchema) });
 

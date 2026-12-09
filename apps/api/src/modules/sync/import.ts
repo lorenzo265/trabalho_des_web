@@ -51,6 +51,7 @@ interface SubjectLite {
   professor: string | null;
   room: string | null;
   external_id: string | null;
+  hidden_at: string | null;
 }
 
 /**
@@ -83,8 +84,10 @@ export function importScrape(
     const baseline = opts.baseline ?? !one(db, "select 1 as x from sync_runs where user_id = ? and status = 'ok' limit 1", userId);
     const changes: ChangeInput[] = [];
     const newSubjectIds = new Set<number>(); // disciplina nova: o aviso é um só, não um por aula/trabalho
+    // Disciplina oculta continua sendo atualizada, mas não gera novidades (o aluno disse que não quer vê-la).
+    let quiet = false;
     const note = (c: ChangeInput) => {
-      if (!baseline) changes.push(c);
+      if (!baseline && !quiet) changes.push(c);
     };
 
     // Dados de demonstração do seed (external_id "seed:*") dão lugar aos dados reais da fonte.
@@ -95,7 +98,7 @@ export function importScrape(
     for (const course of result.courses) {
       let subject = one<SubjectLite>(
         db,
-        'select id, name, official_name, professor, room, external_id from subjects where user_id = ? and external_id = ?',
+        'select id, name, official_name, professor, room, external_id, hidden_at from subjects where user_id = ? and external_id = ?',
         userId, course.externalId,
       );
 
@@ -117,7 +120,7 @@ export function importScrape(
       } else {
         const byName = one<SubjectLite>(
           db,
-          'select id, name, official_name, professor, room, external_id from subjects where user_id = ? and name = ? and external_id is null',
+          'select id, name, official_name, professor, room, external_id, hidden_at from subjects where user_id = ? and name = ? and external_id is null',
           userId, course.name,
         );
         if (byName) {
@@ -142,13 +145,14 @@ export function importScrape(
              values (?, ?, ?, ?, ?, ?, 'scraper', ?, ?)`,
             userId, name, course.name, course.professor, course.room, SUBJECT_COLORS[count % SUBJECT_COLORS.length]!, course.externalId, nowIso,
           );
-          subject = { id, name, official_name: course.name, professor: course.professor, room: course.room, external_id: course.externalId };
+          subject = { id, name, official_name: course.name, professor: course.professor, room: course.room, external_id: course.externalId, hidden_at: null };
           stats.created++;
           newSubjectIds.add(id);
           note({ subjectId: id, kind: 'subject_new', title: name });
         }
       }
       const subjectId = subject.id;
+      quiet = subject.hidden_at !== null;
       const subjectName = subject.name;
       const isNewSubject = newSubjectIds.has(subjectId);
       const newLessons: ChangeInput[] = [];

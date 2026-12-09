@@ -22,7 +22,9 @@ export function lessonRoutes(ctx: Ctx): Router {
     const subjectId = qsInt(req, 'subjectId');
     if (from) (where.push('l.date >= ?'), params.push(from));
     if (to) (where.push('l.date <= ?'), params.push(to));
+    // Disciplina oculta sai da agenda; pedindo por ela mesma (tela da disciplina), as aulas aparecem.
     if (subjectId !== undefined) (where.push('l.subject_id = ?'), params.push(subjectId));
+    else where.push('s.hidden_at is null');
     const rows = all<LessonRow>(
       db,
       `select l.*, s.name as subject_name, s.color as subject_color
@@ -38,7 +40,7 @@ export function lessonRoutes(ctx: Ctx): Router {
       db,
       `select a.*, s.name as subject_name, s.color as subject_color
        from assignments a join subjects s on s.id = a.subject_id
-       where a.user_id = ? order by a.due_date, a.id limit 1000`,
+       where a.user_id = ? and s.hidden_at is null order by a.due_date, a.id limit 1000`,
       req.auth!.user.id,
     );
     res.json({ items: rows.map(toAssignment) });

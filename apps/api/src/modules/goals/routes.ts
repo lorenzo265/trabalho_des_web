@@ -29,7 +29,7 @@ export function goalRoutes(ctx: Ctx): Router {
     if (!date) throw new HttpError(422, 'validation_error', 'Informe a data (date=AAAA-MM-DD).');
     const rows = all<GoalRow>(
       db,
-      `${GOAL_SQL} where g.user_id = ? and g.goal_date = ? order by g.done, g.id`,
+      `${GOAL_SQL} where g.user_id = ? and g.goal_date = ? and s.hidden_at is null order by g.done, g.id`,
       req.auth!.user.id, date,
     );
     res.json({ items: rows.map(toGoal) });

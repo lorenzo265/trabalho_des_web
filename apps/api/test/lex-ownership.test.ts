@@ -12,7 +12,7 @@ import { T0, makeApp, signup, type TestApp } from './helpers';
 
 const TODAY = '2026-10-23';
 
-type CourseSpec = { id: string; name: string; professor?: string | null; assignments?: { id: string; title: string; due?: string; status?: 'pendente' | 'entregue' | 'corrigido'; grade?: number | null }[] };
+type CourseSpec = { id: string; name: string; professor?: string | null; lessons?: { id: string; date: string }[]; assignments?: { id: string; title: string; due?: string; status?: 'pendente' | 'entregue' | 'corrigido'; grade?: number | null }[] };
 
 const reading = (courses: CourseSpec[], fetchedAt = T0): ScrapeResult => ({
   source: 'portal',
@@ -22,7 +22,7 @@ const reading = (courses: CourseSpec[], fetchedAt = T0): ScrapeResult => ({
     name: c.name,
     professor: c.professor ?? null,
     room: null,
-    lessons: [],
+    lessons: (c.lessons ?? []).map((l) => ({ externalId: l.id, date: l.date, start: '19:00', end: '20:30', topic: null, room: null })),
     assignments: (c.assignments ?? []).map((a) => ({
       externalId: a.id,
       title: a.title,
@@ -363,5 +363,132 @@ describe('o Tutor vê o apelido e o nome do LEX', () => {
     expect(system).toContain('disciplina "Redes" (no LEX: "Redes de Computadores II")');
     expect(system).toContain('Disciplina em foco: Redes (no LEX: Redes de Computadores II)');
     expect(demoAnswer(req)).toContain('**Redes (no LEX: Redes de Computadores II)**');
+  });
+});
+
+describe('ocultar em vez de apagar', () => {
+  const hide = (agent: Agent, id: number, hidden = true) => agent.patch(`/api/subjects/${id}`).send({ hidden });
+  const withLessons = (): CourseSpec[] => [{ ...REDES, lessons: [{ id: 'l-redes', date: '2026-10-26' }] }, { ...BANCO, lessons: [{ id: 'l-bd', date: '2026-10-27' }] }];
+
+  it('disciplina do LEX ainda presente não se apaga (409 lex_subject); manual e de período anterior, sim', async () => {
+    const t = makeApp();
+    const { agent } = await student(t);
+    const [banco, redes] = await subjectsOf(agent);
+    const refused = await agent.delete(`/api/subjects/${redes!.id}`);
+    expect(refused.status).toBe(409);
+    expect(refused.body.error).toMatchObject({ code: 'lex_subject' });
+    expect(refused.body.error.message).toMatch(/Oculte/);
+    expect(await subjectsOf(agent)).toHaveLength(2);
+
+    const mine = (await agent.post('/api/subjects').send({ name: 'Inglês', color: '#059669' })).body as { id: number };
+    expect((await agent.delete(`/api/subjects/${mine.id}`)).status).toBe(204);
+
+    // O LEX deixou de trazer "Banco de Dados": agora é período anterior e pode sair (com os trabalhos dela).
+    t.clock.advance(MINUTE);
+    await importing(agent, reading([REDES], new Date(t.clock.now()).toISOString()));
+    expect((await agent.delete(`/api/subjects/${banco!.id}`)).status).toBe(204);
+    expect((await subjectsOf(agent)).map((s) => s.name)).toEqual(['Redes de Computadores II']);
+    expect((await assignmentsOf(agent)).map((a) => a.title).sort()).toEqual(['Lista 1', 'Projeto final']);
+  });
+
+  it('PATCH { hidden } liga e desliga; a oculta some das listas, mas continua acessível pelo id e nas notas', async () => {
+    const t = makeApp();
+    const { agent, user } = await student(t, reading(withLessons()));
+    const redes = (await subjectsOf(agent)).find((s) => s.name === 'Redes de Computadores II')!;
+    await agent.post('/api/goals').send({ subjectId: redes.id, goalDate: TODAY, description: 'Estudar roteamento' });
+    expect((await agent.get(`/api/goals?date=${TODAY}`)).body.items).toHaveLength(1);
+
+    t.clock.advance(MINUTE);
+    const hidden = await hide(agent, redes.id);
+    expect(hidden.status).toBe(200);
+    expect(hidden.body.hiddenAt).toBe('2026-10-23T15:01:00.000Z');
+
+    expect((await subjectsOf(agent)).map((s) => s.name)).toEqual(['Banco de Dados']);
+    expect((await agent.get('/api/subjects?hidden=1')).body.items.map((s: { name: string }) => s.name)).toEqual(['Redes de Computadores II']);
+    expect((await agent.get(`/api/subjects/${redes.id}`)).body.hiddenAt).not.toBeNull();
+    expect((await agent.get(`/api/subjects/${redes.id}/grades?today=${TODAY}`)).status).toBe(200);
+    expect((await assignmentsOf(agent)).map((a) => a.title)).toEqual(['Modelo ER']);
+    expect((await agent.get('/api/lessons')).body.items.map((l: { subjectName: string }) => l.subjectName)).toEqual(['Banco de Dados']);
+    expect((await agent.get(`/api/lessons?subjectId=${redes.id}`)).body.items).toHaveLength(1); // pela própria disciplina, ainda dá para ver
+    expect((await agent.get(`/api/goals?date=${TODAY}`)).body.items).toHaveLength(0);
+    const ics = (await agent.get('/api/calendar.ics')).text;
+    expect(ics).toContain('Modelo ER');
+    expect(ics).not.toContain('Lista 1');
+    expect((await planItems(agent)).every((i) => !i.title.includes('Lista 1') && !i.title.includes('Projeto final'))).toBe(true);
+    expect((await agent.get(`/api/study-plan?today=${TODAY}`)).body.priorities.map((p: { name: string }) => p.name)).toEqual(['Banco de Dados']);
+    const refs = proposalRefs(t.db, user.id, loadStudentSituation(t.db, user.id, TODAY), null);
+    expect(refs.subjects.map((s) => s.name)).toEqual(['Banco de Dados']);
+    expect(refs.assignments.every((a) => a.title === 'Modelo ER')).toBe(true);
+
+    // Mostrar de novo restaura tudo.
+    const shown = await hide(agent, redes.id, false);
+    expect(shown.body.hiddenAt).toBeNull();
+    expect((await subjectsOf(agent)).map((s) => s.name)).toEqual(['Banco de Dados', 'Redes de Computadores II']);
+    expect((await assignmentsOf(agent))).toHaveLength(3);
+    expect((await agent.get(`/api/goals?date=${TODAY}`)).body.items).toHaveLength(1);
+  });
+
+  it('a oculta continua atualizada pela importação, mas não gera novidades, e a importação não desfaz a ocultação nem o apelido', async () => {
+    const t = makeApp();
+    const { agent } = await student(t);
+    const redes = (await subjectsOf(agent)).find((s) => s.name === 'Redes de Computadores II')!;
+    await agent.patch(`/api/subjects/${redes.id}`).send({ alias: 'Redes' });
+    await hide(agent, redes.id);
+
+    t.clock.advance(MINUTE);
+    const moved: CourseSpec[] = [
+      { ...REDES, name: 'Redes III', assignments: [{ id: 'a-lista', title: 'Lista 1', due: '2026-10-30' }, { id: 'a-projeto', title: 'Projeto final', due: '2026-10-28' }] },
+      { ...BANCO, assignments: [{ id: 'a-er', title: 'Modelo ER', due: '2026-10-29' }] },
+    ];
+    const res = await importing(agent, reading(moved, new Date(t.clock.now()).toISOString()));
+    expect(res.status).toBe(201);
+    expect(res.body.stats.changes).toBe(1); // só o prazo do Modelo ER (Banco de Dados), nada da disciplina oculta
+    const kinds = (await agent.get('/api/changes')).body;
+    expect(kinds.items.map((c: { title: string }) => c.title)).toEqual(['Modelo ER']);
+    expect(kinds.unseen).toBe(1);
+
+    // Os dados da oculta foram atualizados mesmo assim.
+    const after = (await agent.get('/api/subjects?hidden=1')).body.items[0];
+    expect(after).toMatchObject({ id: redes.id, name: 'Redes', alias: 'Redes', officialName: 'Redes III' });
+    expect(after.hiddenAt).not.toBeNull();
+    await hide(agent, redes.id, false);
+    expect((await assignmentsOf(agent)).find((a) => a.title === 'Lista 1')).toBeDefined();
+  });
+
+  it('novidades já registradas de uma disciplina que depois foi ocultada saem da lista e do contador', async () => {
+    const t = makeApp();
+    const { agent } = await student(t);
+    t.clock.advance(MINUTE);
+    await importing(agent, reading([{ ...REDES, assignments: [{ id: 'a-lista', title: 'Lista 1', due: '2026-10-30' }, { id: 'a-projeto', title: 'Projeto final', due: '2026-10-28' }] }, BANCO], new Date(t.clock.now()).toISOString()));
+    expect((await agent.get('/api/changes')).body).toMatchObject({ unseen: 1 });
+    const redes = (await subjectsOf(agent)).find((s) => s.name === 'Redes de Computadores II')!;
+    await hide(agent, redes.id);
+    expect((await agent.get('/api/changes')).body).toMatchObject({ items: [], unseen: 0 });
+  });
+
+  it('a busca nos materiais sem disciplina deixa de fora as ocultas; pela própria disciplina ainda acha', async () => {
+    const { searchMaterials } = await import('../src/modules/materials/search');
+    const t = makeApp();
+    const { agent, user } = await student(t);
+    const [banco, redes] = await subjectsOf(agent);
+    for (const [sid, name] of [[banco!.id, 'bd.txt'], [redes!.id, 'redes.txt']] as const) {
+      const m = t.db.prepare("insert into materials (user_id, subject_id, file_name, mime_type, size, sha256, status, created_at) values (?, ?, ?, 'text/plain', 1, 'x', 'ok', ?)").run(user.id, sid, name, T0);
+      t.db.prepare("insert into material_chunks (text, ref, material_id, subject_id, user_id) values ('protocolo de roteamento', '', ?, ?, ?)").run(m.lastInsertRowid, sid, user.id);
+    }
+    const files = (subjectId: number | null) => searchMaterials(t.db, { userId: user.id, subjectId, query: 'roteamento', limit: 10 }).map((h) => h.fileName).sort();
+    expect(files(null)).toEqual(['bd.txt', 'redes.txt']);
+    await hide(agent, redes!.id);
+    expect(files(null)).toEqual(['bd.txt']);
+    expect(files(redes!.id)).toEqual(['redes.txt']);
+  });
+
+  it('nome repetido de uma disciplina oculta dá 409 dizendo que ela está oculta', async () => {
+    const t = makeApp();
+    const { agent } = await student(t);
+    const redes = (await subjectsOf(agent)).find((s) => s.name === 'Redes de Computadores II')!;
+    await hide(agent, redes.id);
+    const taken = await agent.post('/api/subjects').send({ name: 'redes de computadores ii', color: '#059669' });
+    expect(taken.status).toBe(409);
+    expect(taken.body.error).toMatchObject({ code: 'name_taken', message: expect.stringMatching(/oculta/) });
   });
 });

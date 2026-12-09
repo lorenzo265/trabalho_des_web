@@ -190,7 +190,7 @@ describe('novidades do sync', () => {
     expect((await anon.post('/api/changes/seen')).status).toBe(401);
   });
 
-  it('excluir a disciplina apaga as novidades dela', async () => {
+  it('excluir uma disciplina de período anterior apaga as novidades dela', async () => {
     const { t, current } = appWith();
     const { agent } = await signup(t.app);
     await sync(t, agent);
@@ -198,7 +198,10 @@ describe('novidades do sync', () => {
     current.value.courses[0]!.assignments[0]!.dueDate = '2026-10-31';
     await sync(t, agent);
     const subjectId = (await changes(agent)).items[0].subjectId;
-    await agent.delete(`/api/subjects/${subjectId}`);
+    // Disciplina que o LEX ainda traz não se apaga (409): só a de período anterior, que o LEX deixou de trazer.
+    expect((await agent.delete(`/api/subjects/${subjectId}`)).status).toBe(409);
+    t.db.prepare("update subjects set left_lex_at = '2026-10-23T15:00:00.000Z' where id = ?").run(subjectId);
+    expect((await agent.delete(`/api/subjects/${subjectId}`)).status).toBe(204);
     expect(await changes(agent)).toEqual({ items: [], unseen: 0 });
   });
 

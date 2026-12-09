@@ -24,10 +24,16 @@ export function listChanges(db: Db, userId: number, limit: number): { items: Cha
     db,
     `select c.*, s.name as subject_name, s.color as subject_color
      from change_events c join subjects s on s.id = c.subject_id
-     where c.user_id = ? order by c.id desc limit ?`,
+     where c.user_id = ? and s.hidden_at is null order by c.id desc limit ?`,
     userId, limit,
   );
-  const unseen = one<{ n: number }>(db, 'select count(*) as n from change_events where user_id = ? and seen_at is null', userId)!.n;
+  // Novidade de disciplina oculta não entra nem no contador.
+  const unseen = one<{ n: number }>(
+    db,
+    `select count(*) as n from change_events c join subjects s on s.id = c.subject_id
+     where c.user_id = ? and c.seen_at is null and s.hidden_at is null`,
+    userId,
+  )!.n;
   return { items, unseen };
 }
 
