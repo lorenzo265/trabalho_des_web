@@ -2,7 +2,8 @@ import { existsSync } from 'node:fs';
 import type { ApiConfig } from '../../config';
 import { insert, one, run, type Db } from '../../db/db';
 import type { MaterialRow } from '../../db/rows';
-import { chunkParts, extractText } from './extract';
+import { chunkParts } from './extract';
+import { createExtractRunner, type ExtractFn } from './extract-runner';
 import { materialFile } from './storage';
 
 /**
@@ -17,8 +18,22 @@ export interface MaterialIndexer {
 
 type Outcome = { status: 'ok'; chunks: { ref: string; text: string }[] } | { status: 'skipped' | 'failed'; error: string };
 
-export function createMaterialIndexer(deps: { db: Db; config: ApiConfig; now: () => string }): MaterialIndexer {
+const DEFAULT_EXTRACT_TIMEOUT_MS = 60_000;
+
+export function createMaterialIndexer(deps: {
+  db: Db;
+  config: ApiConfig;
+  now: () => string;
+  /** Limite de tempo da extração de um material (padrão: `config.materialsExtractTimeoutMs`, 60 s). */
+  extractTimeoutMs?: number;
+  /** Troca o worker por uma função no próprio processo (testes). */
+  extract?: ExtractFn;
+}): MaterialIndexer {
   const { db, config, now } = deps;
+  const runner = createExtractRunner({
+    timeoutMs: deps.extractTimeoutMs ?? config.materialsExtractTimeoutMs ?? DEFAULT_EXTRACT_TIMEOUT_MS,
+    extract: deps.extract,
+  });
   let scheduled = false;
   let running: Promise<void> | null = null;
 
@@ -26,7 +41,7 @@ export function createMaterialIndexer(deps: { db: Db; config: ApiConfig; now: ()
     try {
       const path = materialFile(config, m.user_id, m.id);
       if (!existsSync(path)) return { status: 'failed', error: 'arquivo não encontrado' };
-      const res = await extractText(path, m.mime_type, m.file_name);
+      const res = await runner.run(path, m.mime_type, m.file_name);
       if (res.kind === 'skipped') return { status: 'skipped', error: res.reason };
       const chunks = chunkParts(res.parts);
       return chunks.length ? { status: 'ok', chunks } : { status: 'skipped', error: 'sem texto' };
@@ -92,6 +107,7 @@ export function createMaterialIndexer(deps: { db: Db; config: ApiConfig; now: ()
       .catch((e) => console.warn('[materiais] fila interrompida:', e))
       .finally(() => {
         running = null;
+        void runner.close().catch(() => {}); // fila vazia: o worker não fica ocupando memória
         // Algo entrou na fila depois da última consulta: recomeça.
         try {
           if (one(db, `select 1 as x from materials where status = 'pending' limit 1`)) enqueue();
