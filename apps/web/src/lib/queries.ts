@@ -2,6 +2,7 @@ import {
   accessLogEntrySchema,
   adminOverviewSchema,
   adminUserRowSchema,
+  aiQuotaSchema,
   appConfigSchema,
   applyPlanDayResultSchema,
   assignmentSchema,
@@ -66,6 +67,7 @@ export const QUERY_READS = {
   grades: ['assignments', 'subjects'], // média-alvo + notas e pesos
   changes: ['changes', 'subjects'],
   threads: ['chat', 'subjects'],
+  'ai-quota': ['chat'], // o teto diário de perguntas ao Tutor: cada pergunta enviada o muda
   thread: ['chat', 'subjects'],
   proposals: ['chat'], // propostas do Tutor guardadas com a conversa; confirmar/recusar recarrega a lista direto
   materials: ['materials'],
@@ -360,6 +362,10 @@ export function useMarkChangesSeen() {
 /* ---------- Tutor ---------- */
 export const useThreads = () =>
   useQuery({ queryKey: ['threads'], queryFn: async () => (await api.get('/chats', listOf(threadSchema))).items });
+
+/** Quantas perguntas ao Tutor ainda cabem hoje (teto diário de IA, ADR 0003). `enabled` falso (demonstração) não pergunta ao servidor. */
+export const useAiQuota = (enabled: boolean) =>
+  useQuery({ queryKey: ['ai-quota'], queryFn: () => api.get('/chats/quota', aiQuotaSchema), enabled });
 
 export const useThread = (id: number | null) =>
   useQuery({

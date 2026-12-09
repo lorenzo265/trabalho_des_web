@@ -43,6 +43,7 @@ Limites conhecidos:
 | `OPENROUTER_API_KEY` | opcional | tutor de IA real pelo OpenRouter; sem esta e sem `TUTOR_ANTHROPIC_API_KEY` roda em modo demonstração (o padrão) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | opcional (juntos) | login com Google; sem eles o botão fica "em breve" (veja abaixo) |
 | `PUBLIC_URL` | recomendado em PaaS | endereço público (`https://seu.dominio`): retorno do Google e origem aceita nos formulários, mesmo se o proxy trocar o `Host` |
+| `AI_DAILY_LIMIT` | opcional | teto diário de perguntas ao Tutor por aluno (padrão `30`), só com IA real (Claude ou OpenRouter); gravado no banco, não zera com deploy nem ao apagar a conversa. Valor que não seja um inteiro de 1 em diante impede a API de subir. Veja `docs/adr/0003-cadastro-aberto-com-teto-de-ia.md` |
 | `LLM_MODEL` | opcional | modelo do tutor no OpenRouter (padrão `anthropic/claude-haiku-4.5`) |
 | `DB_PATH`, `WEB_DIST`, `PORT`, `TRUST_PROXY`, `COOKIE_SECURE` | já definidos na imagem | `/data/edumind.db`, `/app/apps/web/dist`, `3000`, `true`, `true` |
 | `MATERIALS_DIR` | não (padrão `/data/materials`) | onde ficam os arquivos que os alunos enviam na aba Materiais; fica no mesmo volume do banco |

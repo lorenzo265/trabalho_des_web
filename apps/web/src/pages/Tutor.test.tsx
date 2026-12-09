@@ -276,6 +276,82 @@ describe('TutorPage — trechos dos materiais no aviso', () => {
   });
 });
 
+describe('TutorPage — teto diário (restam N perguntas hoje)', () => {
+  const REAL = { 'GET /api/config': { ...CONFIG, aiMode: 'anthropic', aiProvider: 'Anthropic (Claude)' } };
+
+  it('com IA real mostra quantas perguntas restam hoje', async () => {
+    stubApi(base({ ...REAL, 'GET /api/chats/quota': { limit: 30, remaining: 28 } }));
+    open();
+    expect(await screen.findByText('Restam 28 perguntas hoje.')).toBeInTheDocument();
+  });
+
+  it('no singular, e sem alarme enquanto sobra', async () => {
+    stubApi(base({ ...REAL, 'GET /api/chats/quota': { limit: 30, remaining: 1 } }));
+    open();
+    expect(await screen.findByText('Resta 1 pergunta hoje.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enviar pergunta' })).toBeDisabled(); // sem texto
+  });
+
+  it('esgotado: diz que acabou e não deixa enviar', async () => {
+    stubApi(base({ ...REAL, 'GET /api/chats/quota': { limit: 30, remaining: 0 } }));
+    open();
+    expect(await screen.findByText(/Você usou as 30 perguntas de hoje/)).toBeInTheDocument();
+    await userEvent.type(composer(), 'Oi');
+    expect(screen.getByRole('button', { name: 'Enviar pergunta' })).toBeDisabled();
+  });
+
+  it('em demonstração não há teto: não mostra nada e nem pergunta ao servidor', async () => {
+    const api = stubApi(base());
+    open();
+    await screen.findByText(/Modo demonstração/);
+    expect(screen.queryByText(/perguntas? hoje/)).not.toBeInTheDocument();
+    expect(api.called('GET /api/chats/quota')).toHaveLength(0);
+  });
+
+  it('depois de cada pergunta o número é recarregado', async () => {
+    let remaining = 12;
+    const api = stubApi(
+      base({
+        ...REAL,
+        'GET /api/chats/quota': () => ({ limit: 30, remaining }),
+        'GET /api/chats/3/messages': { thread: fakeThread({ id: 3 }), items: [] },
+        'POST /api/chats/3/messages': () => {
+          remaining = 11;
+          return sseResponse([
+            { event: 'token', data: { t: 'Claro.' } },
+            { event: 'done', data: fakeMessage({ id: 11, threadId: 3, role: 'assistant', content: 'Claro.' }) },
+          ]);
+        },
+      }),
+    );
+    open('/tutor/3');
+    expect(await screen.findByText('Restam 12 perguntas hoje.')).toBeInTheDocument();
+    await userEvent.type(composer(), 'Explique{Enter}');
+    expect(await screen.findByText('Restam 11 perguntas hoje.')).toBeInTheDocument();
+    expect(api.called('POST /api/chats/3/messages')).toHaveLength(1);
+  });
+
+  it('se o servidor barrar (429), a mensagem amigável aparece e o número é recarregado', async () => {
+    let remaining = 1;
+    stubApi(
+      base({
+        ...REAL,
+        'GET /api/chats/quota': () => ({ limit: 30, remaining }),
+        'GET /api/chats/3/messages': { thread: fakeThread({ id: 3 }), items: [] },
+        'POST /api/chats/3/messages': () => {
+          remaining = 0;
+          return jsonError(429, 'ai_daily_limit', 'Você usou as 30 perguntas de hoje ao Professor Tutor. Ele volta a responder em cerca de 24 h.');
+        },
+      }),
+    );
+    open('/tutor/3');
+    await screen.findByText('Resta 1 pergunta hoje.');
+    await userEvent.type(composer(), 'Explique{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Você usou as 30 perguntas de hoje ao Professor Tutor. Ele volta a responder em cerca de 24 h.');
+    await waitFor(() => expect(screen.getAllByText(/Você usou as 30 perguntas de hoje/).length).toBeGreaterThan(1));
+  });
+});
+
 describe('TutorPage — conversa existente e histórico', () => {
   const threads = {
     items: [

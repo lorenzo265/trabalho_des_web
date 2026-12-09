@@ -28,6 +28,11 @@ export interface ApiConfig {
   /** Profundidade do raciocínio (padrão `low`): `low`, `medium`, `high`, `xhigh` ou `max`. */
   anthropicEffort: string;
   openRouterBaseUrl: string;
+  /**
+   * Teto diário de perguntas ao Tutor por aluno (padrão 30), só com provedor real de IA (ADR 0003). Gravado no banco
+   * (`rate_limit_hits`), então sobrevive a deploy e a conversas apagadas.
+   */
+  aiDailyLimit: number;
   scraperSource: 'mock' | 'portal';
   portalUrl: string;
   portalUser: string;
@@ -92,6 +97,9 @@ export function configProblems(c: ApiConfig): string[] {
   if (!CLAUDE_EFFORTS.includes(c.anthropicEffort)) {
     out.push(`TUTOR_ANTHROPIC_EFFORT deve ser um de: ${CLAUDE_EFFORTS.join(', ')} (recebi "${c.anthropicEffort}").`);
   }
+  if (!Number.isInteger(c.aiDailyLimit) || c.aiDailyLimit < 1) {
+    out.push(`AI_DAILY_LIMIT deve ser um número inteiro de 1 em diante (perguntas por aluno por dia; recebi "${c.aiDailyLimit}").`);
+  }
   for (const [name, value] of [['GOOGLE_AUTH_URL', c.googleAuthUrl], ['GOOGLE_TOKEN_URL', c.googleTokenUrl]] as const) {
     const u = parseUrl(value);
     if (!u || (u.protocol !== 'https:' && !isLocalHttp(u))) out.push(`${name} deve ser https:// (http só em localhost, para testes).`);
@@ -129,6 +137,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     anthropicApiKey: str('TUTOR_ANTHROPIC_API_KEY'),
     anthropicModel: str('TUTOR_ANTHROPIC_MODEL') ?? 'claude-opus-5-5',
     anthropicEffort: (str('TUTOR_ANTHROPIC_EFFORT') ?? 'low').toLowerCase(),
+    aiDailyLimit: Number(str('AI_DAILY_LIMIT') ?? 30),
     scraperSource: str('SCRAPER_SOURCE') === 'portal' ? 'portal' : 'mock',
     portalUrl: str('PORTAL_URL') ?? 'http://localhost:4010',
     portalUser: str('PORTAL_USER') ?? 'aluno@portal.local',
