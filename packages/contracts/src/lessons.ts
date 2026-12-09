@@ -56,8 +56,12 @@ export const syncRunSchema = z.object({
       updated: z.number().int(),
       /** Novidades detectadas nesta execução (0 na linha de base e em execuções antigas). */
       changes: z.number().int().default(0),
+      /** Trabalhos que sumiram do LEX e ganharam a marca "saiu do LEX" nesta execução (0 em execuções antigas). */
+      leftLex: z.number().int().default(0),
     })
     .nullable(),
+  /** Instante em que o LEX foi lido (o `fetchedAt` da leitura, no máximo "agora"); `null` em execuções antigas e com erro. */
+  fetchedAt: isoDateTime.nullable().default(null),
   error: z.string().nullable(),
 });
 export type SyncRun = z.infer<typeof syncRunSchema>;

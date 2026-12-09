@@ -1,4 +1,4 @@
-import { GRADE_MAX, WEIGHT_MAX, assignmentState, isToDo, type GradeItem } from '@edumind/contracts';
+import { GRADE_MAX, WEIGHT_MAX, assignmentState, isInLex, isToDo, type GradeItem } from '@edumind/contracts';
 import { Calculator, ClipboardList } from 'lucide-react';
 import { ASSIGNMENT_STATE_LABEL } from '../lib/assignmentStatus';
 import { assignmentDue, formatDayMonth, todayLocal } from '../lib/dates';
@@ -13,16 +13,17 @@ function GradeRow({ item, subjectColor }: { item: GradeItem; subjectColor: strin
   const setWeight = useSetAssignmentWeight();
   const toast = useToast();
   const { text: dueText, overdue } = assignmentDue(item, today);
+  const gone = !isInLex(item);
   return (
-    <li className="item">
+    <li className="item" style={gone ? { opacity: 0.7 } : undefined}>
       <span className="item-bar" style={{ background: subjectColor }} aria-hidden />
       <div className="item-body">
-        <div style={{ fontWeight: 700 }}>{item.title}</div>
+        <div style={{ fontWeight: 700, textDecoration: gone ? 'line-through' : undefined }}>{item.title}</div>
         <div className="row-wrap small muted" style={{ marginTop: 2 }}>
           <span>
             {formatDayMonth(item.dueDate)} · {dueText}
           </span>
-          <span className={`badge ${overdue ? 'badge-danger' : isToDo(item) ? 'badge-warning' : 'badge-success'}`}>
+          <span className={`badge ${gone ? '' : overdue ? 'badge-danger' : isToDo(item) ? 'badge-warning' : 'badge-success'}`}>
             {overdue ? 'Em atraso' : ASSIGNMENT_STATE_LABEL[assignmentState(item, today)]}
           </span>
           {item.grade !== null ? (

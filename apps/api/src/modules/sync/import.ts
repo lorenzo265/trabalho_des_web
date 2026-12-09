@@ -11,6 +11,8 @@ export interface ImportStats {
   updated: number;
   /** Novidades registradas (0 na primeira sincronização com sucesso, que é só a linha de base). */
   changes: number;
+  /** Trabalhos que sumiram do LEX nesta leitura e ganharam a marca "saiu do LEX" (os já marcados não contam de novo). */
+  leftLex: number;
 }
 
 export interface ImportOptions {
@@ -37,6 +39,11 @@ interface SubjectLite {
  * Importação IDEMPOTENTE do resultado do scraper, numa transação:
  * rodar duas vezes com os mesmos dados não duplica nada e não conta mudanças.
  * Disciplina: por `external_id`; senão vincula pelo nome a uma existente; senão cria.
+ *
+ * O LEX é dono do que lê (ADR 0001). O que a leitura traz é escrito aqui; o que ela NÃO traz ganha a marca `left_lex_at`
+ * (nada é apagado): trabalho ausente de uma disciplina presente, e disciplina ausente da leitura (vai para "período
+ * anterior"; os trabalhos dela ficam sem marca, para manter as notas). Isso só é seguro porque a leitura do LEX é tudo ou
+ * nada (uma disciplina que falha derruba a leitura inteira) e porque uma leitura sem disciplina nenhuma não marca nada.
  */
 export function importScrape(
   db: Db,
@@ -45,7 +52,7 @@ export function importScrape(
   nowIso: string,
   opts: ImportOptions = {},
 ): ImportStats {
-  const stats: ImportStats = { subjects: result.courses.length, lessons: 0, assignments: 0, created: 0, updated: 0, changes: 0 };
+  const stats: ImportStats = { subjects: result.courses.length, lessons: 0, assignments: 0, created: 0, updated: 0, changes: 0, leftLex: 0 };
 
   db.transaction(() => {
     // Linha de base: sem sync anterior bem-sucedido, tudo é "novo" e não vale como novidade.
@@ -77,6 +84,7 @@ export function importScrape(
           run(db, 'update subjects set name = ?, professor = ?, room = ? where id = ?', name, professor, room, subject.id);
           stats.updated++;
         }
+        run(db, 'update subjects set left_lex_at = null where id = ? and left_lex_at is not null', subject.id); // o LEX voltou a trazer
       } else {
         const byName = one<SubjectLite>(
           db,
@@ -89,7 +97,7 @@ export function importScrape(
           const room = course.room ?? byName.room;
           run(
             db,
-            'update subjects set external_id = ?, name = ?, professor = ?, room = ? where id = ?',
+            'update subjects set external_id = ?, name = ?, professor = ?, room = ?, left_lex_at = null where id = ?',
             course.externalId, course.name, professor, room, byName.id, // mesmo nome, só a grafia oficial
           );
           subject = { ...byName, name: course.name, professor, room, external_id: course.externalId };
@@ -162,7 +170,7 @@ export function importScrape(
 
       for (const a of course.assignments) {
         stats.assignments++;
-        const cur = one<{ id: number; subject_id: number; title: string; description: string | null; due_date: string; status: string; grade: number | null }>(
+        const cur = one<{ id: number; subject_id: number; title: string; description: string | null; due_date: string; status: string; grade: number | null; left_lex_at: string | null }>(
           db, 'select * from assignments where user_id = ? and external_id = ?', userId, a.externalId,
         );
         if (!cur) {
@@ -176,11 +184,12 @@ export function importScrape(
           if (!isNewSubject) note({ subjectId, kind: 'assignment_new', title: a.title, newValue: a.dueDate });
         } else if (
           cur.subject_id !== subjectId || cur.title !== a.title || cur.description !== a.description ||
-          cur.due_date !== a.dueDate || cur.status !== a.status || cur.grade !== a.grade
+          cur.due_date !== a.dueDate || cur.status !== a.status || cur.grade !== a.grade || cur.left_lex_at !== null
         ) {
+          // Só os campos do LEX: o peso e "entreguei fora do LEX" são do aluno e nunca entram aqui. Voltou a aparecer: limpa a marca.
           run(
             db,
-            `update assignments set subject_id = ?, title = ?, description = ?, due_date = ?, status = ?, grade = ?, updated_at = ?
+            `update assignments set subject_id = ?, title = ?, description = ?, due_date = ?, status = ?, grade = ?, left_lex_at = null, updated_at = ?
              where id = ?`,
             subjectId, a.title, a.description, a.dueDate, a.status, a.grade, nowIso, cur.id,
           );
@@ -199,6 +208,30 @@ export function importScrape(
             note({ subjectId, kind: 'assignment_status_changed', title: a.title, oldValue: cur.status, newValue: a.status });
           }
         }
+      }
+    }
+
+    // Depois do laço, com o banco já atualizado: o que a leitura não trouxe.
+    if (result.courses.length) {
+      const present = new Set<string>();
+      for (const course of result.courses) {
+        present.add(course.externalId);
+        const subjectId = one<{ id: number }>(db, 'select id from subjects where user_id = ? and external_id = ?', userId, course.externalId)!.id;
+        const brought = new Set(course.assignments.map((a) => a.externalId));
+        for (const a of all<{ id: number; external_id: string }>(
+          db,
+          "select id, external_id from assignments where user_id = ? and subject_id = ? and left_lex_at is null and external_id not like 'seed:%'",
+          userId, subjectId,
+        )) {
+          if (brought.has(a.external_id)) continue;
+          run(db, 'update assignments set left_lex_at = ? where id = ?', nowIso, a.id);
+          stats.leftLex++;
+        }
+      }
+      for (const s of all<{ id: number; external_id: string }>(
+        db, 'select id, external_id from subjects where user_id = ? and external_id is not null and left_lex_at is null', userId,
+      )) {
+        if (!present.has(s.external_id)) run(db, 'update subjects set left_lex_at = ? where id = ?', nowIso, s.id);
       }
     }
 

@@ -102,7 +102,8 @@ export const fakeUser = (over: Record<string, unknown> = {}) => ({
 });
 
 export const fakeSubject = (over: Record<string, unknown> = {}) => ({
-  id: 1, name: 'Banco de Dados', professor: 'Prof. Marcos', room: 'Lab 2', color: '#2563EB', source: 'manual', createdAt: ISO, topicCount: 4, doneCount: 1, targetAverage: 7, ...over,
+  id: 1, name: 'Banco de Dados', professor: 'Prof. Marcos', room: 'Lab 2', color: '#2563EB', source: 'manual', createdAt: ISO, topicCount: 4, doneCount: 1, targetAverage: 7,
+  officialName: null, alias: null, hiddenAt: null, leftLexAt: null, ...over,
 });
 
 export const fakeDevice = (over: Record<string, unknown> = {}) => ({
@@ -156,7 +157,7 @@ export const fakeWeekStats = (over: Record<string, unknown> = {}) => ({
 
 export const fakeSyncRun = (over: Record<string, unknown> = {}) => ({
   id: 1, source: 'mock', status: 'ok', startedAt: '2026-11-06T11:59:00.000Z', finishedAt: '2026-11-06T12:00:00.000Z',
-  stats: { subjects: 5, lessons: 31, assignments: 12, created: 0, updated: 0, changes: 0 }, error: null, ...over,
+  stats: { subjects: 5, lessons: 31, assignments: 12, created: 0, updated: 0, changes: 0, leftLex: 0 }, error: null, fetchedAt: '2026-11-06T11:59:00.000Z', ...over,
 });
 
 export const fakeAdminUser = (over: Record<string, unknown> = {}) => ({

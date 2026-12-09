@@ -54,6 +54,10 @@ export const toSubject = (r: SubjectRow): Subject => ({
   topicCount: r.topic_count,
   doneCount: r.done_count,
   targetAverage: r.target_average,
+  officialName: r.official_name,
+  alias: r.alias,
+  hiddenAt: r.hidden_at,
+  leftLexAt: r.left_lex_at,
 });
 
 export const toTopic = (r: TopicRow): Topic => ({
@@ -120,8 +124,8 @@ export const toAssignment = (r: AssignmentRow): Assignment => ({
   status: r.status,
   grade: r.grade,
   weight: r.weight,
-  deliveredOutsideAt: null,
-  leftLexAt: null,
+  deliveredOutsideAt: r.delivered_outside_at,
+  leftLexAt: r.left_lex_at,
 });
 
 export const toChange = (r: ChangeRow): ChangeEvent => ({
@@ -174,6 +178,7 @@ export const toSyncRun = (r: SyncRunRow): SyncRun => ({
   finishedAt: r.finished_at,
   stats: r.stats_json ? (JSON.parse(r.stats_json) as SyncRun['stats']) : null,
   error: r.error,
+  fetchedAt: r.fetched_at,
 });
 
 export type { AdminUserRow };

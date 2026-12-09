@@ -70,6 +70,30 @@ describe('favorito do LEX: leitura no navegador do aluno', () => {
     }
   });
 
+  it('leitura é tudo ou nada: se uma disciplina falha, a leitura inteira falha (a API só marca "saiu do LEX" por causa disso)', async () => {
+    const two = {
+      ...ROUTES,
+      '/learn/api/v1/users/me/memberships': {
+        body: {
+          results: [
+            { courseId: '_11524_1', course: { name: '2026/2 - CIC1P0413N0178 - DISPOSITIVOS MÓVEIS', startDate: '2026-08-03T00:00:00Z', endDate: '2026-12-22T00:00:00Z' } },
+            { courseId: '_200_1', course: { name: '2026/2 - CIC1P0413N0179 - BANCO DE DADOS', startDate: '2026-08-03T00:00:00Z', endDate: '2026-12-22T00:00:00Z' } },
+          ],
+        },
+      },
+      // A segunda disciplina falha no meio da leitura (o LEX respondeu 500).
+      '/learn/api/public/v1/courses/_200_1/gradebook/columns': { status: 500 },
+      '/learn/api/public/v1/courses/_200_1/gradebook/users/_8277_1': { body: { results: [] } },
+      '/learn/api/public/v1/courses/_200_1/users': { body: { results: [] } },
+    };
+    const { fn } = fakeFetch(two);
+    const onProgress = vi.fn();
+    await expect(collectFromLex(BASE, fetchApi(fn), onProgress, () => NOW)).rejects.toBeInstanceOf(ScrapeError);
+    // Com as duas respondendo, a mesma leitura traz as duas: o erro acima é mesmo da falha, não do formato.
+    const ok = fakeFetch({ ...two, '/learn/api/public/v1/courses/_200_1/gradebook/columns': { body: { results: [] } } });
+    expect((await collectFromLex(BASE, fetchApi(ok.fn), undefined, () => NOW)).courses.map((c) => c.externalId)).toEqual(['_11524_1', '_200_1']);
+  });
+
   it('mensagens curtas para LEX fora do ar, formato estranho e erro qualquer', () => {
     expect(friendlyError(new ScrapeError('unreachable'))).toMatch(/não respondeu/);
     expect(friendlyError(new ScrapeError('layout_changed'))).toMatch(/formato/);

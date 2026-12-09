@@ -17,6 +17,14 @@ export const subjectSchema = z.object({
   doneCount: z.number().int(),
   /** Média desejada na disciplina (0–10); base da projeção de notas. */
   targetAverage: z.number(),
+  /** Nome que o LEX dá à disciplina; `null` em disciplina criada pelo aluno. `name` é o nome exibido (apelido ou este). */
+  officialName: z.string().nullable(),
+  /** Apelido do aluno para uma disciplina do LEX; `null` sem apelido. */
+  alias: z.string().nullable(),
+  /** Quando o aluno ocultou a disciplina; `null` enquanto aparece. */
+  hiddenAt: isoDateTime.nullable(),
+  /** Quando o LEX deixou de trazer a disciplina (período anterior); `null` enquanto traz. */
+  leftLexAt: isoDateTime.nullable(),
 });
 export type Subject = z.infer<typeof subjectSchema>;
 

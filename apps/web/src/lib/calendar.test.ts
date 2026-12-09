@@ -74,6 +74,12 @@ describe('groupByDate', () => {
     expect(map.get('2026-11-01')).toBeUndefined();
   });
 
+  it('trabalho que saiu do LEX não é prazo e fica fora do calendário', () => {
+    const gone: Assignment = { ...assignment(9, '2026-11-06', 'Sumiu'), leftLexAt: '2026-11-05T12:00:00.000Z' };
+    const map = groupByDate([], [assignment(1, '2026-11-06', 'Fica'), gone]);
+    expect(map.get('2026-11-06')!.map((e) => (e.kind === 'assignment' ? e.assignment.title : ''))).toEqual(['Fica']);
+  });
+
   it('vazio gera mapa vazio', () => expect(groupByDate([], []).size).toBe(0));
 });
 

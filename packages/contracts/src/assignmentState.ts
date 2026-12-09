@@ -27,6 +27,13 @@ export const LEFT_LEX_RETENTION_DAYS = 30;
 /** O trabalho ainda aparece no LEX. */
 export const isInLex = (a: Pick<AssignmentFacts, 'leftLexAt'>): boolean => a.leftLexAt === null;
 
+/**
+ * Saiu do LEX há menos de `LEFT_LEX_RETENTION_DAYS` dias (pela data UTC da marca): é o que a tela ainda mostra, riscado.
+ * Passado esse prazo o app esquece o trabalho (a retenção apaga o que não tem nota nem anotação).
+ */
+export const isRecentlyLeftLex = (a: Pick<AssignmentFacts, 'leftLexAt'>, today: string): boolean =>
+  a.leftLexAt !== null && daysUntil(a.leftLexAt.slice(0, 10), today) > -LEFT_LEX_RETENTION_DAYS;
+
 /** O aluno já entregou: o LEX recebeu (`entregue`, `corrigido`) ou o aluno avisou que entregou por fora. */
 export const isDelivered = (a: Pick<AssignmentFacts, 'status' | 'deliveredOutsideAt'>): boolean =>
   a.status !== 'pendente' || a.deliveredOutsideAt !== null;

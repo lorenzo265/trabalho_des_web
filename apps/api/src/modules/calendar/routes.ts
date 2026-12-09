@@ -37,7 +37,7 @@ export function calendarRoutes(ctx: Ctx): Router {
       db,
       `select a.*, s.name as subject_name, s.color as subject_color
        from assignments a join subjects s on s.id = a.subject_id
-       where a.user_id = ?${ar.sql} order by a.due_date, a.id limit 2000`,
+       where a.user_id = ? and a.left_lex_at is null${ar.sql} order by a.due_date, a.id limit 2000`,
       userId, ...ar.params,
     );
 

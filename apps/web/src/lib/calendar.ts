@@ -1,4 +1,4 @@
-import type { Assignment, Lesson } from '@edumind/contracts';
+import { isInLex, type Assignment, type Lesson } from '@edumind/contracts';
 import { addDays, capitalize, parseLocalDate, toLocalDate, weekStartOf } from './dates';
 
 /** Lógica pura do Calendário (grade do mês, agrupamento por dia). A semana começa na segunda-feira. */
@@ -55,6 +55,7 @@ export function groupByDate(lessons: readonly Lesson[], assignments: readonly As
     .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start) || a.id - b.id)
     .forEach((lesson) => push({ kind: 'lesson', date: lesson.date, lesson }));
   [...assignments]
+    .filter(isInLex) // o que saiu do LEX não é prazo
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title, 'pt-BR'))
     .forEach((assignment) => push({ kind: 'assignment', date: assignment.dueDate, assignment }));
   return map;

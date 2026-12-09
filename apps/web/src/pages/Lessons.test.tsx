@@ -149,6 +149,27 @@ describe('LessonsPage', () => {
     expect(box.getByText('Nota 9')).toBeInTheDocument();
   });
 
+  it('trabalho que saiu do LEX há menos de 30 dias aparece riscado; depois disso some', async () => {
+    stubApi(
+      routes({
+        'GET /api/assignments': {
+          items: [
+            fakeAssignment({ id: 1, title: 'Lista de SQL' }),
+            fakeAssignment({ id: 4, title: 'Trabalho que sumiu', leftLexAt: '2026-10-20T12:00:00.000Z' }),
+            fakeAssignment({ id: 5, title: 'Trabalho esquecido', leftLexAt: '2026-09-20T12:00:00.000Z' }),
+          ],
+        },
+      }),
+    );
+    renderWithProviders(<LessonsPage />);
+    const box = within(await screen.findByRole('region', { name: 'Trabalhos e prazos' }));
+    const gone = await box.findByText('Trabalho que sumiu');
+    expect(gone).toHaveStyle({ textDecoration: 'line-through' });
+    expect(box.getByText('Saiu do LEX')).toBeInTheDocument();
+    expect(box.getByText('Lista de SQL')).not.toHaveStyle({ textDecoration: 'line-through' });
+    expect(box.queryByText('Trabalho esquecido')).not.toBeInTheDocument();
+  });
+
   it('inclui o cartão de novidades e o atalho para o calendário', async () => {
     stubApi(routes({ 'GET /api/changes': { unseen: 0, items: [] } }));
     renderWithProviders(<LessonsPage />);

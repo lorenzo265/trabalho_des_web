@@ -1,4 +1,4 @@
-import { isToDo } from '@edumind/contracts';
+import { isInLex, isRecentlyLeftLex, isToDo } from '@edumind/contracts';
 import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, ClipboardList, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -106,8 +106,9 @@ export function LessonsPage() {
     return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [lessons.data]);
 
+  // O que saiu do LEX há menos de 30 dias fica à vista, riscado, mesmo sem "Mostrar concluídos".
   const list = (assignments.data ?? [])
-    .filter((a) => showDone || isToDo(a))
+    .filter((a) => isRecentlyLeftLex(a, today) || (showDone ? isInLex(a) : isToDo(a)))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
   return (

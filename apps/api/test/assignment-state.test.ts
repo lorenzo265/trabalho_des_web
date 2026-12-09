@@ -6,6 +6,7 @@ import {
   isActionable,
   isDelivered,
   isInLex,
+  isRecentlyLeftLex,
   isStale,
   isToDo,
   openDeadlines,
@@ -25,6 +26,16 @@ describe('isInLex', () => {
   it('é verdade enquanto não houver saída do LEX', () => {
     expect(isInLex(facts())).toBe(true);
     expect(isInLex(facts({ leftLexAt: LEFT }))).toBe(false);
+  });
+});
+
+describe('isRecentlyLeftLex', () => {
+  it('só o que saiu do LEX há menos de 30 dias (a data da marca é UTC)', () => {
+    expect(isRecentlyLeftLex(facts(), TODAY)).toBe(false); // ainda está no LEX
+    expect(isRecentlyLeftLex(facts({ leftLexAt: LEFT }), TODAY)).toBe(true);
+    expect(isRecentlyLeftLex(facts({ leftLexAt: '2026-10-22T08:00:00.000Z' }), TODAY)).toBe(true); // 29 dias
+    expect(isRecentlyLeftLex(facts({ leftLexAt: '2026-10-21T08:00:00.000Z' }), TODAY)).toBe(false); // 30 dias
+    expect(LEFT_LEX_RETENTION_DAYS).toBe(30);
   });
 });
 

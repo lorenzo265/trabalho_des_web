@@ -91,9 +91,10 @@ export function loadStudentSituation(db: Db, userId: number, today: string): Stu
      where s.user_id = ? order by t.subject_id, t.position, t.id`,
     userId,
   );
-  const assignments = all<{ id: number; subject_id: number; title: string; due_date: string; status: SituationAssignment['status']; grade: number | null; weight: number; weight_informed: number }>(
+  const assignments = all<{ id: number; subject_id: number; title: string; due_date: string; status: SituationAssignment['status']; grade: number | null; weight: number; weight_informed: number; delivered_outside_at: string | null; left_lex_at: string | null }>(
     db,
-    'select id, subject_id, title, due_date, status, grade, weight, weight_informed from assignments where user_id = ? order by due_date, id',
+    `select id, subject_id, title, due_date, status, grade, weight, weight_informed, delivered_outside_at, left_lex_at
+     from assignments where user_id = ? order by due_date, id`,
     userId,
   );
   const lessons = all<{ subject_id: number; date: string; start_time: string; end_time: string; topic: string | null; room: string | null }>(
@@ -120,7 +121,7 @@ export function loadStudentSituation(db: Db, userId: number, today: string): Stu
     const list = gradeInputs.get(a.subject_id) ?? [];
     list.push({
       id: a.id, title: a.title, dueDate: a.due_date, status: a.status, grade: a.grade, weight: a.weight,
-      deliveredOutsideAt: null, leftLexAt: null,
+      deliveredOutsideAt: a.delivered_outside_at, leftLexAt: a.left_lex_at,
     });
     gradeInputs.set(a.subject_id, list);
   }
@@ -159,8 +160,8 @@ export function loadStudentSituation(db: Db, userId: number, today: string): Stu
       dueDate: a.due_date,
       status: a.status,
       grade: a.grade,
-      deliveredOutsideAt: null,
-      leftLexAt: null,
+      deliveredOutsideAt: a.delivered_outside_at,
+      leftLexAt: a.left_lex_at,
       share: shareOf.get(a.id) ?? 0,
       defaultWeight: !weighted.has(a.subject_id),
     })),

@@ -31,7 +31,7 @@ export function gradeRoutes(ctx: Ctx): Router {
         subject.target_average,
         rows.map((a) => ({
           id: a.id, title: a.title, dueDate: a.due_date, status: a.status, grade: a.grade, weight: a.weight,
-          deliveredOutsideAt: null, leftLexAt: null,
+          deliveredOutsideAt: a.delivered_outside_at, leftLexAt: a.left_lex_at,
         })),
         today,
       ),

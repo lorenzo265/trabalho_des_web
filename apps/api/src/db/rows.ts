@@ -59,6 +59,10 @@ export interface SubjectRow {
   topic_count: number;
   done_count: number;
   target_average: number;
+  official_name: string | null;
+  alias: string | null;
+  hidden_at: string | null;
+  left_lex_at: string | null;
 }
 
 export interface TopicRow {
@@ -145,6 +149,8 @@ export interface AssignmentRow {
   status: 'pendente' | 'entregue' | 'corrigido';
   grade: number | null;
   weight: number;
+  delivered_outside_at: string | null;
+  left_lex_at: string | null;
   updated_at: string;
 }
 
@@ -171,6 +177,7 @@ export interface SyncRunRow {
   finished_at: string | null;
   stats_json: string | null;
   error: string | null;
+  fetched_at: string | null;
 }
 
 export interface MaterialRow {

@@ -32,6 +32,13 @@ describe('AssignmentRow: texto do prazo', () => {
     expect(li).not.toHaveTextContent('Em atraso');
   });
 
+  it('saiu do LEX: título riscado, selo "Saiu do LEX" e nenhuma cobrança de prazo', () => {
+    const li = row({ leftLexAt: '2026-11-05T12:00:00.000Z' });
+    expect(li).toHaveTextContent('Saiu do LEX');
+    expect(li).not.toHaveTextContent('Em atraso');
+    expect(screen.getByText('Lista de SQL')).toHaveStyle({ textDecoration: 'line-through' });
+  });
+
   it('pendente que vence amanhã: "amanhã", sem atraso', () => {
     const li = row({ dueDate: '2026-11-07' });
     expect(li).toHaveTextContent('07/11 · amanhã');
