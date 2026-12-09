@@ -5,24 +5,54 @@ Os mesmos nomes valem na tela, nos textos do Tutor e no código (identificadores
 ## Dados do aluno
 
 **Situação do aluno** (`StudentSituation`, `apps/api/src/modules/situation`)
-Retrato do que o aluno tem hoje: disciplinas, tópicos, trabalhos, aulas e a data local dele. Uma leitura só no banco (`loadStudentSituation`); o Plano, o Tutor e as propostas recebem esse retrato em vez de consultar por conta própria. As definições de "a fazer", "em aberto" e "hoje" ficam em `rules.ts`.
+Retrato do que o aluno tem hoje: disciplinas, tópicos, trabalhos, aulas e a data local dele. Uma leitura só no banco (`loadStudentSituation`); o Plano, o Tutor e as propostas recebem esse retrato em vez de consultar por conta própria. As definições de trabalho "a fazer" e "acionável" ficam em `packages/contracts/src/assignmentState.ts` (`rules.ts` as reexporta); "em aberto" (de um tópico) e "hoje" ficam em `rules.ts`.
 _Evite:_ contexto, snapshot, estado do aluno.
 
-**A fazer** (`isToDo`, status `pendente`)
-Trabalho que o LEX ainda não recebeu como entregue. Na tela e no prompt é sempre "a fazer"; o valor guardado continua `pendente`.
+**A fazer** (`isToDo`, `packages/contracts/src/assignmentState.ts`)
+Trabalho que está no LEX, tem status `pendente` e não foi marcado como entregue fora do LEX. Na tela e no prompt é sempre "a fazer"; o valor guardado do status continua `pendente`. Até a fase 2 não existem as marcas "saiu do LEX" e "entregue fora do LEX", e a função só olha o status.
 _Evite:_ pendente (na tela), em andamento.
 
 **Aguardando nota** (status `entregue`)
 Trabalho entregue e ainda sem correção. Depois da nota vira "corrigido". Os rótulos estão em `apps/web/src/lib/assignmentStatus.ts`.
 _Evite:_ entregue (na tela), em correção.
 
-**Prazo, atrasado e antigo** (`packages/contracts/src/deadlines.ts`)
-Um trabalho a fazer que venceu há até 7 dias (`DEADLINE_OVERDUE_DAYS`) ainda pede ação: aparece nos lembretes, no plano, no painel e no Tutor. Com mais de 7 dias ele é "antigo" (`stale`): sai dessas listas e o Tutor só recebe a contagem. "Em breve" é vencer em até 3 dias. É uma regra pura, sem relógio nem fuso: `today` sempre vem de fora.
+**Prazo, atrasado e antigo** (`packages/contracts/src/deadlines.ts` e `assignmentState.ts`)
+Um trabalho a fazer que venceu há até 7 dias (`DEADLINE_OVERDUE_DAYS`) ainda pede ação: aparece nos lembretes, no plano, no painel e no Tutor. Com mais de 7 dias ele é "antigo" (`isStale`): sai dessas listas, o Tutor só recebe a contagem e, na projeção de notas, ele conta como nota zero. A aritmética de datas fica em `deadlines.ts`; `openDeadlines`, que escolhe os trabalhos que pedem ação, mudou para `assignmentState.ts`. "Em breve" é vencer em até 3 dias. É uma regra pura, sem relógio nem fuso: `today` sempre vem de fora.
 _Evite:_ vencido (sem dizer há quantos dias), expirado.
 
 **Domínio alterado** (`changed`, `packages/contracts/src/domains.ts`)
 Parte dos dados do aluno que uma escrita mexeu (`goals`, `topics`, `plan_adjustments`...). Toda escrita (rota, ação de estudo, proposta confirmada, evento do chat) devolve a lista `changed`, e o front recarrega só as consultas que leem esses domínios (`QUERY_READS`). A lista `DOMAINS` é única.
 _Evite:_ chave de cache, invalidar a consulta X.
+
+## Quem manda no dado
+
+**Fato do LEX** (`apps/api/src/modules/sync/import.ts`, ADR 0001)
+Todo campo que o LEX informa: nome da disciplina, professor, sala, trabalhos, prazos, status e notas. Só a importação o escreve; o aluno não o edita. Disciplina criada pelo aluno é manual e não tem fatos do LEX.
+_Evite:_ dado oficial, dado do scraper, dado sincronizado.
+
+**Anotação** (a partir da fase 2)
+O que o aluno acrescenta a um item do LEX sem alterar o fato: apelido da disciplina, ocultar, peso do trabalho e Entregue fora do LEX. A importação nunca apaga uma anotação.
+_Evite:_ edição, personalização, override.
+
+**Saiu do LEX** (`leftLexAt`, a partir da fase 2)
+Marca de um trabalho que existia numa leitura anterior e não aparece na última. Ele deixa de entrar em qualquer contagem, é mostrado riscado por 30 dias e depois apagado, desde que não tenha nota nem anotação. Se o LEX voltar a trazê-lo, a marca some. Em disciplina, a mesma marca a leva para Período anterior.
+_Evite:_ removido, excluído, arquivado.
+
+**Entregue fora do LEX** (`deliveredOutsideAt`, a partir da fase 2)
+Anotação do aluno num trabalho a fazer: ele entregou por outro canal e o LEX ainda não sabe. Tira o trabalho de "a fazer" no plano, nos lembretes e na projeção. Substitui o ajuste `trabalho_pronto`.
+_Evite:_ trabalho pronto, concluído, feito.
+
+**Período anterior** (a partir da fase 2)
+Disciplina que o LEX deixou de trazer, em geral no fim do semestre. Nunca é apagada sozinha: aparece recolhida em Disciplinas, com as notas e os trabalhos.
+_Evite:_ disciplina arquivada, concluída, antiga.
+
+**Prazo de guarda** (`apps/api/src/modules/retention`, ADR 0002, a partir da fase 4)
+Tempo máximo que o app guarda um tipo de dado, apagado por uma rotina diária. Conversas, materiais, tópicos e metas ficam até o aluno apagá-los ou apagar a conta. Não confundir com o prazo de um trabalho.
+_Evite:_ expiração, TTL, limpeza.
+
+**Teto diário de IA** (`AI_DAILY_LIMIT`, `apps/api/src/config.ts`, ADR 0003, a partir da fase 5)
+Número máximo de perguntas ao Tutor por aluno por dia, 30 por padrão, contado num registro que sobrevive a deploy e à exclusão de conversas. Vale só com provedor real de IA.
+_Evite:_ cota, limite de requisições (esse é o limite por minuto, outro mecanismo).
 
 ## Estudo
 
@@ -39,7 +69,7 @@ Data do plano, antes do prazo real do trabalho, em que as etapas devem estar pro
 _Evite:_ deadline, meta de entrega.
 
 **Ajuste do plano** (`PlanAdjustment`, tabela `plan_adjustments`)
-Fato que o aluno (ou o Tutor, com confirmação) informa ao plano: `prova`, `tempo`, `trabalho_pronto` ou `foco`. Cada um vale por um tempo (`tempo` e `foco` até 14 dias; `prova` até a data, no máximo 60 dias à frente; `trabalho_pronto` até o LEX mudar o trabalho ou 7 dias após o prazo). Uma prova é um ajuste, não um trabalho. O texto mostrado (`label`) é montado pelo servidor.
+Fato que o aluno (ou o Tutor, com confirmação) informa ao plano: `prova`, `tempo`, `trabalho_pronto` ou `foco`. Cada um vale por um tempo (`tempo` e `foco` até 14 dias; `prova` até a data, no máximo 60 dias à frente; `trabalho_pronto` até o LEX mudar o trabalho ou 7 dias após o prazo). A partir da fase 2 o `trabalho_pronto` deixa de ser ajuste e vira a anotação Entregue fora do LEX. Uma prova é um ajuste, não um trabalho. O texto mostrado (`label`) é montado pelo servidor.
 _Evite:_ configuração do plano, evento, lembrete de prova.
 
 **Ação de estudo** (`StudyAction`, `apps/api/src/modules/actions`)
