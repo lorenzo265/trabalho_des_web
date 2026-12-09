@@ -9,6 +9,7 @@ import { HttpError, notFound } from '../../lib/errors';
 import { intParam, likeEscape, pagination, parseBody, qs, qsDate, qsInt } from '../../lib/http';
 import { requireAdmin } from '../../middleware/auth';
 import { activeSessionsAll, exportAccessLogs, listAccessLogs, type AccessLogFilter } from '../access/repo';
+import { deleteAccount } from '../account';
 import { findUserById } from '../auth/users';
 
 const METHOD_LABEL = { password: 'E-mail e senha', google: 'Google' } as const;
@@ -116,10 +117,7 @@ export function adminRoutes(ctx: Ctx): Router {
     if (target.role === 'admin' && target.is_active === 1 && activeAdmins() <= 1) {
       throw new HttpError(409, 'last_admin', 'Não é possível excluir o último administrador ativo.');
     }
-    db.transaction(() => {
-      access.endAllForUser(target.id, 'admin'); // fecha os logs abertos antes de apagar a conta
-      run(db, 'delete from users where id = ?', target.id);
-    })();
+    deleteAccount(db, ctx.config, target.id, 'admin', ctx.now()); // o mesmo caminho do aluno (DELETE /me)
     res.status(204).end();
   });
 

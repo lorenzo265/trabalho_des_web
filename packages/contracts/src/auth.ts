@@ -46,6 +46,16 @@ export const profilePatchSchema = z.object({
 });
 export type ProfilePatch = z.infer<typeof profilePatchSchema>;
 
+/**
+ * Apagar a própria conta: conta com senha confirma com a senha; conta só do Google (sem senha), digitando o próprio
+ * e-mail. O servidor decide qual dos dois vale (`hasPassword`); o outro campo é ignorado.
+ */
+export const deleteAccountInputSchema = z.object({
+  password: z.string().max(200).optional(),
+  email: z.string().max(200).optional(),
+});
+export type DeleteAccountInput = z.infer<typeof deleteAccountInputSchema>;
+
 export const authResponseSchema = z.object({ user: userSchema });
 export type AuthResponse = z.infer<typeof authResponseSchema>;
 
