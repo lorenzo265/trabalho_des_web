@@ -66,10 +66,15 @@ export function runRetention(db: Db, config: Pick<ApiConfig, 'materialsDir'>, no
   return { ...r, orphanFolders: removeOrphanFolders(db, config) };
 }
 
-/** Pastas `MATERIALS_DIR/<id>` de usuário que não existe mais (exclusões feitas antes de a pasta sair junto). Só mexe em nome numérico. */
+/**
+ * Pastas `MATERIALS_DIR/<id>` de usuário que não existe mais (exclusões feitas antes de a pasta sair junto). Só mexe em
+ * nome numérico. Com o banco sem nenhum usuário não apaga nada: o mais provável é um banco novo apontado para a pasta de
+ * outro (volume trocado), e apagar tudo seria irreversível.
+ */
 function removeOrphanFolders(db: Db, config: Pick<ApiConfig, 'materialsDir'>): number {
   if (!existsSync(config.materialsDir)) return 0;
   const users = new Set(all<{ id: number }>(db, 'select id from users').map((u) => String(u.id)));
+  if (users.size === 0) return 0;
   let removed = 0;
   for (const entry of readdirSync(config.materialsDir, { withFileTypes: true })) {
     if (!entry.isDirectory() || !/^\d+$/.test(entry.name) || users.has(entry.name)) continue;

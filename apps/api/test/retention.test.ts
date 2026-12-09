@@ -142,6 +142,13 @@ describe('órfãos de exclusões antigas', () => {
     expect(existsSync(join(dir, 'solto.txt'))).toBe(true);
   });
 
+  it('banco sem nenhum usuário (provável volume trocado) não apaga pasta nenhuma', () => {
+    mkdirSync(join(dir, '5'));
+    writeFileSync(join(dir, '5', '1'), 'x');
+    expect(retain().orphanFolders).toBe(0);
+    expect(existsSync(join(dir, '5', '1'))).toBe(true);
+  });
+
   it('sem a pasta de materiais, não falha', () => {
     rmSync(dir, { recursive: true, force: true });
     expect(() => retain()).not.toThrow();
