@@ -170,6 +170,7 @@ Imagem Docker única (API + front, LEX por HTTP, sem navegador no servidor): vej
 - [Reconhecimento do portal da faculdade](docs/recon/README.md) (`npm run recon`)
 - [Técnicas de estudo com evidência](docs/pesquisa/tecnicas-de-estudo.md): base do Diagnóstico e do Plano de estudos
 - [Revisão de arquitetura](docs/arquitetura/revisao-arquitetura-2026-12-08.html) e [avaliação de viabilidade dos 7 candidatos](docs/arquitetura/viabilidade/README.md), com os protótipos em `docs/arquitetura/viabilidade/spikes/`
+- [Fluxograma: o que a IA faz no app](docs/arquitetura/fluxo-da-ia.html): o caminho de uma pergunta ao Tutor, o que vai para o modelo, os três modos (Claude, OpenRouter, demonstração) e as propostas que o aluno confirma. Abra o arquivo no navegador; ele é gerado por `node docs/arquitetura/fluxo-da-ia.build.mjs`
 - [Briefing](docs/superpowers/specs/2026-10-09-studypilot-briefing-design.md) e [SDD](docs/superpowers/specs/2026-10-09-studypilot-sdd-design.md) — visão de longo prazo (escala)
 
 ## Contribuindo
