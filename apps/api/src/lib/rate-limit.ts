@@ -58,12 +58,21 @@ export class RateLimiter implements Limiter {
  * entre uma coisa e outra.
  */
 export class SqliteRateLimiter implements Limiter {
+  /**
+   * `scope` separa limitadores que dividem a tabela: com ele, a chave gravada é `<scope>:<key>`, e o `chat` do aluno 7 não
+   * soma com a importação do LEX do mesmo aluno. Sem ele a chave vai como veio (o teto de IA já passa `ai:<id>`).
+   */
   constructor(
     private readonly db: Db,
     private readonly max: number,
     private readonly windowMs: number,
     private readonly clock: Clock,
+    private readonly scope?: string,
   ) {}
+
+  private k(key: string): string {
+    return this.scope ? `${this.scope}:${key}` : key;
+  }
 
   private cutoff(): number {
     return this.clock().getTime() - this.windowMs;
@@ -71,7 +80,7 @@ export class SqliteRateLimiter implements Limiter {
 
   /** Quantas batidas ainda valem na janela (e, delas, a mais velha). */
   private inWindow(key: string): { n: number; oldest: number | null } {
-    return one<{ n: number; oldest: number | null }>(this.db, 'select count(*) n, min(at) oldest from rate_limit_hits where key = ? and at > ?', key, this.cutoff())!;
+    return one<{ n: number; oldest: number | null }>(this.db, 'select count(*) n, min(at) oldest from rate_limit_hits where key = ? and at > ?', this.k(key), this.cutoff())!;
   }
 
   retryAfter(key: string): number | null {
@@ -86,11 +95,11 @@ export class SqliteRateLimiter implements Limiter {
   }
 
   hit(key: string): void {
-    run(this.db, 'insert into rate_limit_hits (key, at) values (?, ?)', key, this.clock().getTime());
+    run(this.db, 'insert into rate_limit_hits (key, at) values (?, ?)', this.k(key), this.clock().getTime());
   }
 
   reset(key: string): void {
-    run(this.db, 'delete from rate_limit_hits where key = ?', key);
+    run(this.db, 'delete from rate_limit_hits where key = ?', this.k(key));
   }
 }
 

@@ -111,7 +111,8 @@ describe('teto diário de perguntas à IA (AI_DAILY_LIMIT)', () => {
     const { agent, thread } = await chatWith(t);
     for (let i = 0; i < 6; i++) expect((await ask(t, agent, thread.id)).status).toBe(200);
     expect(await quota(agent)).toEqual({ limit: null, remaining: null });
-    expect((t.db.prepare('select count(*) n from rate_limit_hits').get() as { n: number }).n).toBe(0);
+    // O limite por minuto do chat também grava na tabela (escopo `chat:`); o teto diário (`ai:`) não conta nada.
+    expect((t.db.prepare("select count(*) n from rate_limit_hits where key like 'ai:%'").get() as { n: number }).n).toBe(0);
   });
 
   it('o limite de 20 por minuto continua valendo por cima e não gasta o teto diário', async () => {

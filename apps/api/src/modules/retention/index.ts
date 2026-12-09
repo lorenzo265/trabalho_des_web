@@ -4,6 +4,7 @@ import { LEFT_LEX_RETENTION_DAYS } from '@edumind/contracts';
 import { DAY, type Clock } from '../../clock';
 import type { ApiConfig } from '../../config';
 import { all, run, type Db } from '../../db/db';
+import { pruneRateLimitHits } from '../../lib/rate-limit';
 
 /**
  * Prazos de guarda (ADR 0002). Mudar um prazo é mudar uma constante aqui e a tabela do ADR.
@@ -30,6 +31,8 @@ export interface RetentionResult {
   proposals: number;
   planAdjustments: number;
   orphanChunks: number;
+  /** Batidas dos limitadores de tentativa (`rate_limit_hits`) que já saíram de qualquer janela. */
+  rateLimitHits: number;
   orphanFolders: number;
 }
 
@@ -61,6 +64,7 @@ export function runRetention(db: Db, config: Pick<ApiConfig, 'materialsDir'>, no
     ).changes,
     planAdjustments: run(db, 'delete from plan_adjustments where ends_on < ?', day(RETENTION_DAYS.planAdjustments)).changes,
     orphanChunks: run(db, 'delete from material_chunks where material_id not in (select id from materials)').changes,
+    rateLimitHits: pruneRateLimitHits(db, new Date(now)),
   }))();
 
   return { ...r, orphanFolders: removeOrphanFolders(db, config) };
@@ -96,6 +100,7 @@ export function describeRetention(r: RetentionResult): string {
     r.proposals && plural(r.proposals, 'proposta', 'propostas'),
     r.planAdjustments && plural(r.planAdjustments, 'ajuste do plano', 'ajustes do plano'),
     r.orphanChunks && plural(r.orphanChunks, 'trecho órfão', 'trechos órfãos'),
+    r.rateLimitHits && plural(r.rateLimitHits, 'tentativa antiga', 'tentativas antigas'),
     r.orphanFolders && plural(r.orphanFolders, 'pasta órfã', 'pastas órfãs'),
   ].filter(Boolean);
   return parts.join(', ');

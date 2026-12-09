@@ -27,7 +27,7 @@ Limites conhecidos:
 
 - A sessão vence depois de um tempo (medimos 45+ minutos de uso; o limite real é do LEX). Reconectar é rápido, mas é manual.
 - O LEX **não publica horário nem sala de aula**: `Aulas` ficam vazias na importação (trabalhos e prazos vêm normalmente).
-- É **uma instância só**: SQLite em arquivo e limite de tentativas em memória. Não escale horizontalmente sem trocar isso.
+- É **uma instância só**: SQLite em arquivo, e os limites de tentativa (login, cadastro, chat, importação e o teto diário de IA) ficam nesse mesmo banco, na tabela `rate_limit_hits`: um deploy não os zera. Não escale horizontalmente sem trocar o SQLite.
 
 ## Variáveis de ambiente
 

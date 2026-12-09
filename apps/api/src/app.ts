@@ -4,7 +4,7 @@ import express, { type Express } from 'express';
 import { googleEnabled } from './config';
 import type { AppDeps, Ctx } from './context';
 import { DAY, systemClock, MINUTE } from './clock';
-import { RateLimiter, SqliteRateLimiter } from './lib/rate-limit';
+import { SqliteRateLimiter } from './lib/rate-limit';
 import { SecretBox } from './lib/secret-box';
 import { attachAuth } from './middleware/auth';
 import { errorHandler, notFoundHandler } from './middleware/errors';
@@ -65,10 +65,11 @@ export function createApp(deps: AppDeps): Express {
     materials: createMaterialIndexer({ db, config, now: () => clock().toISOString() }),
     secrets: config.lexSessionKey ? new SecretBox(config.lexSessionKey) : null,
     limiters: {
-      login: new RateLimiter(10, 10 * MINUTE, clock),
-      register: new RateLimiter(10, 10 * MINUTE, clock),
-      chat: new RateLimiter(20, MINUTE, clock),
-      lexImport: new RateLimiter(20, 10 * MINUTE, clock),
+      // No banco (rate_limit_hits): um deploy não zera as tentativas de senha nem os cadastros por IP.
+      login: new SqliteRateLimiter(db, 10, 10 * MINUTE, clock, 'login'),
+      register: new SqliteRateLimiter(db, 10, 10 * MINUTE, clock, 'register'),
+      chat: new SqliteRateLimiter(db, 20, MINUTE, clock, 'chat'),
+      lexImport: new SqliteRateLimiter(db, 20, 10 * MINUTE, clock, 'lex-import'),
     },
     aiDaily: new SqliteRateLimiter(db, config.aiDailyLimit, DAY, clock),
     activeStreams: new Set(),

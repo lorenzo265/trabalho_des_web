@@ -156,9 +156,17 @@ describe('órfãos de exclusões antigas', () => {
 });
 
 describe('rotina', () => {
+  it('apaga as batidas dos limitadores com mais de 24 h; mantém as recentes', async () => {
+    const at = (ms: number) => t.db.prepare('insert into rate_limit_hits (key, at) values (?, ?)').run('login:k', t.clock.now().getTime() - ms);
+    at(DAY + 1000);
+    at(DAY - 1000);
+    expect(retain().rateLimitHits).toBe(1);
+    expect(count('rate_limit_hits')).toBe(1);
+  });
+
   it('devolve zeros quando não há o que apagar, e rodar de novo não muda nada', async () => {
     await aluno();
-    expect(retain()).toEqual({ accessLogs: 0, sessions: 0, changeEvents: 0, assignments: 0, proposals: 0, planAdjustments: 0, orphanChunks: 0, orphanFolders: 0 });
+    expect(retain()).toEqual({ accessLogs: 0, sessions: 0, changeEvents: 0, assignments: 0, proposals: 0, planAdjustments: 0, orphanChunks: 0, rateLimitHits: 0, orphanFolders: 0 });
   });
 
   it('startRetention roda na partida e a cada 24 h, sem segurar o processo', async () => {

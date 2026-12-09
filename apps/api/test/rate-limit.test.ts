@@ -104,6 +104,29 @@ describe('SqliteRateLimiter', () => {
   });
 });
 
+describe('SqliteRateLimiter com escopo', () => {
+  it('limitadores de escopos diferentes no mesmo banco não somam as batidas da mesma chave', () => {
+    const clock = new FakeClock(START);
+    const db = openDb(':memory:');
+    const chat = new SqliteRateLimiter(db, 1, MINUTE, clock.now, 'chat');
+    const lex = new SqliteRateLimiter(db, 1, MINUTE, clock.now, 'lex-import');
+    chat.hit('7');
+    expect(chat.retryAfter('7')).not.toBeNull();
+    expect(lex.retryAfter('7')).toBeNull();
+    lex.hit('7');
+    chat.reset('7');
+    expect(chat.retryAfter('7')).toBeNull();
+    expect(lex.retryAfter('7')).not.toBeNull();
+  });
+
+  it('o mesmo escopo num limitador novo sobre o mesmo banco continua a conta', () => {
+    const clock = new FakeClock(START);
+    const db = openDb(':memory:');
+    new SqliteRateLimiter(db, 1, MINUTE, clock.now, 'login').hit('ip|a@b.com');
+    expect(new SqliteRateLimiter(db, 1, MINUTE, clock.now, 'login').retryAfter('ip|a@b.com')).not.toBeNull();
+  });
+});
+
 describe('pruneRateLimitHits', () => {
   const hits = (db: Db) => (db.prepare('select count(*) n from rate_limit_hits').get() as { n: number }).n;
 
