@@ -4,6 +4,7 @@ import { createApp } from '../src/app';
 import { loadConfig } from '../src/config';
 import { openDb } from '../src/db/db';
 import { DemoLlm } from '../src/modules/chat/demo';
+import { hashPassword } from '../src/lib/password';
 import { seedDemo } from '../src/seed/demo';
 
 const NOW = new Date('2026-10-23T15:00:00.000Z'); // sexta-feira
@@ -72,10 +73,18 @@ describe('seed de demonstração', () => {
     expect((await request(app).post('/api/auth/login').send({ email: 'visitante@edumind.local', password: 'aluno12345' })).body.error.code).toBe('account_disabled');
   });
 
-  it('promove um usuário existente a admin sem trocar a senha', async () => {
+  it('promove um usuário existente a admin sem trocar a senha (só se a senha confere)', async () => {
     const db = openDb(':memory:');
-    db.prepare("insert into users (email, name, password_hash, created_at) values ('admin@edumind.local', 'Já Existia', 'scrypt$1$1$1$AA==$AA==', ?)").run(NOW.toISOString());
+    const hash = await hashPassword(admin.password);
+    db.prepare("insert into users (email, name, password_hash, created_at) values ('admin@edumind.local', 'Já Existia', ?, ?)").run(hash, NOW.toISOString());
     expect((await seedDemo(db, { now: NOW, admin })).admin).toBe('promoted');
-    expect(db.prepare("select role, password_hash from users where email = 'admin@edumind.local'").get()).toEqual({ role: 'admin', password_hash: 'scrypt$1$1$1$AA==$AA==' });
+    expect(db.prepare("select role, password_hash from users where email = 'admin@edumind.local'").get()).toEqual({ role: 'admin', password_hash: hash });
+  });
+
+  it('não promove um usuário existente com outra senha', async () => {
+    const db = openDb(':memory:');
+    db.prepare("insert into users (email, name, password_hash, created_at) values ('admin@edumind.local', 'Outro', ?, ?)").run('scrypt$1$1$1$AA==$AA==', NOW.toISOString());
+    expect((await seedDemo(db, { now: NOW, admin })).admin).toBe('conflict');
+    expect((db.prepare("select role from users where email = 'admin@edumind.local'").get() as any).role).toBe('user');
   });
 });
