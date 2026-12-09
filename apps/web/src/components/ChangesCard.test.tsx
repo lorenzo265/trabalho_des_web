@@ -68,11 +68,11 @@ describe('ChangesCard', () => {
 });
 
 describe('ChangesNotice', () => {
-  it('aparece no singular e no plural, e leva para Aulas', async () => {
+  it('aparece no singular e no plural, e leva para Trabalhos', async () => {
     stubApi({ 'GET /api/changes': { unseen: 1, items: [] } });
     const { unmount } = renderWithProviders(<ChangesNotice />);
     const link = await screen.findByRole('link', { name: /1 novidades da faculdade/i });
-    expect(link).toHaveAttribute('href', '/aulas');
+    expect(link).toHaveAttribute('href', '/trabalhos');
     expect(link).toHaveTextContent('1 novidade da faculdade');
     unmount();
 

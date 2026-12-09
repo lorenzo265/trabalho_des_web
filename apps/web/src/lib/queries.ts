@@ -219,6 +219,17 @@ export const useLessons = (from: string, to: string, subjectId?: number) =>
     placeholderData: keepPreviousData,
   });
 
+/**
+ * O aluno tem alguma aula? A interface de aulas (agenda, "próximas aulas", aba da disciplina) só existe quando há fonte
+ * (ADR 0004): o LEX não publica horário, então para quase todo aluno real a resposta é não. `undefined` enquanto carrega
+ * (ou se falhar): quem usa trata como "ainda não mostrar".
+ */
+export const useHasLessons = (): boolean | undefined =>
+  useQuery({
+    queryKey: ['lessons', 'any'],
+    queryFn: async () => (await api.get('/lessons', listOf(lessonSchema))).items.length > 0,
+  }).data;
+
 export const useAssignments = () =>
   useQuery({ queryKey: ['assignments'], queryFn: async () => (await api.get('/assignments', listOf(assignmentSchema))).items });
 

@@ -4,7 +4,7 @@ PoC **local** (só `localhost`) em TypeScript, com foco no frontend. O projeto e
 
 | Frente | Pasta | O que faz |
 |---|---|---|
-| **1. Telas** | `apps/web` | Interface React (mobile-first): Login, Dashboard, Disciplinas, Tutor IA (propostas com confirmação), Plano de estudos, Progresso, Aulas, Calendário, Perfil, Admin |
+| **1. Telas** | `apps/web` | Interface React (mobile-first): Login, Dashboard, Disciplinas, Tutor IA (propostas com confirmação), Plano de estudos, Progresso, Trabalhos, Calendário, Perfil, Admin |
 | **2. Acessos** | `apps/api` (módulos `auth`, `access`, `admin`) | Cadastro/login, sessão por dispositivo, **log de acesso**, área do administrador |
 | **3. Aulas** | `apps/scraper` (+ `sync`/`lessons`/`changes`/`calendar` na API) | Scraper Playwright que lê disciplinas, aulas e trabalhos (com um portal mock para desenvolver), detecta o que mudou a cada sincronização e exporta a agenda em `.ics` |
 
@@ -35,8 +35,8 @@ você escolher, sem scripts e com dados pessoais mascarados, para escrever o ada
 
 ## O que o app faz além do básico
 
-- **Novidades da faculdade:** a cada sincronização o app compara com a anterior e mostra trabalho novo, prazo alterado, nota lançada, aula remarcada e sala alterada (cartão em *Aulas*, aviso no *Início* e selo no menu). A primeira sincronização é só a linha de base e não gera novidades. Para ver isso na demonstração: sincronize, rode `npm run portal:mudar` (o portal mock passa a mostrar mudanças) e sincronize de novo; `npm run portal:reset` desfaz. As datas do portal mock são relativas ao dia de hoje em Brasília, e os dois comandos congelam esse dia (até o próximo `portal:reset` ou até o portal reiniciar): assim a virada da meia-noite entre uma sincronização e outra não aparece como novidade.
-- **Lembretes de prazo** no *Início*: o que vence hoje, amanhã, em até 3 dias ou venceu há até 7 dias; dá para dispensar, e o lembrete volta se a urgência aumentar. Não há push nem e-mail (fora do PoC). A regra de quais prazos contam é uma só, em `packages/contracts/src/deadlines.ts`, usada pelo front (lembretes, *Prazos próximos*) e pela API (Tutor, plano): trabalho a fazer que venceu há mais de 7 dias sai dessas listas e continua na tela *Aulas*; o Tutor só recebe quantos são, para sugerir marcá-los como entregues.
+- **Novidades da faculdade:** a cada sincronização o app compara com a anterior e mostra trabalho novo, prazo alterado, nota lançada, aula remarcada e sala alterada (cartão em *Trabalhos*, aviso no *Início* e selo no menu). A primeira sincronização é só a linha de base e não gera novidades. Para ver isso na demonstração: sincronize, rode `npm run portal:mudar` (o portal mock passa a mostrar mudanças) e sincronize de novo; `npm run portal:reset` desfaz. As datas do portal mock são relativas ao dia de hoje em Brasília, e os dois comandos congelam esse dia (até o próximo `portal:reset` ou até o portal reiniciar): assim a virada da meia-noite entre uma sincronização e outra não aparece como novidade.
+- **Lembretes de prazo** no *Início*: o que vence hoje, amanhã, em até 3 dias ou venceu há até 7 dias; dá para dispensar, e o lembrete volta se a urgência aumentar. Não há push nem e-mail (fora do PoC). A regra de quais prazos contam é uma só, em `packages/contracts/src/deadlines.ts`, usada pelo front (lembretes, *Prazos próximos*) e pela API (Tutor, plano): trabalho a fazer que venceu há mais de 7 dias sai dessas listas e continua na tela *Trabalhos*; o Tutor só recebe quantos são, para sugerir marcá-los como entregues.
 - **Calendário** (mês e semana) com aulas e prazos nas cores das disciplinas e **exportação `.ics`** para Google Agenda, Outlook ou Calendário da Apple. O arquivo é um download autenticado (não é um feed assinável: o app roda só em `localhost`).
 - **Notas e projeção** por disciplina (aba *Trabalhos*): média ponderada, meta de média e *quanto preciso tirar* nos trabalhos que faltam. Meta e pesos são do aluno e o sync não os sobrescreve; a nota, o prazo e a situação vêm da faculdade. Mudar um peso marca o trabalho como "peso informado": é isso que libera o plano a dizer "vale X% da média".
 - **Modelo do Tutor:** o padrão é a **demonstração** (respostas simuladas, sem chave e sem custo). Com `TUTOR_ANTHROPIC_API_KEY` o Tutor usa o Claude pelo SDK oficial da Anthropic (modelo e esforço em `TUTOR_ANTHROPIC_MODEL` e `TUTOR_ANTHROPIC_EFFORT`, cache de prompt, recusa e corte tratados); com `OPENROUTER_API_KEY`, o OpenRouter. Se as duas chaves existirem, vale a da Anthropic e o log avisa. O nome da variável do Claude é próprio para que um `ANTHROPIC_API_KEY` do seu terminal não ligue a IA paga sem querer. Com IA real, a tela do Tutor avisa o aluno do que é enviado (inclusive notas e trechos dos materiais). O custo com chave real ainda não foi medido (ver `docs/deploy.md`). Cada turno é um módulo (`runTutorTurn`, em `apps/api/src/modules/chat/turn.ts`) que devolve os eventos do contrato SSE; a rota só os emoldura.
@@ -117,7 +117,7 @@ Para regerar o PDF depois de editar `proposta.html`: `node docs/proposta/build_p
 O adaptador do LEX está em `apps/scraper/src/adapters/blackboard.ts`. Como o LEX exige senha e MFA, o EduMind **nunca** faz login no
 LEX por conta própria. Há dois jeitos de trazer os dados:
 
-**1. Favorito "EduMind ← LEX" (recomendado, não instala nada).** Em *Aulas → Conta do LEX*, o aluno arrasta o botão
+**1. Favorito "EduMind ← LEX" (recomendado, não instala nada).** Em *Trabalhos → Conta do LEX*, o aluno arrasta o botão
 **EduMind ← LEX** para a barra de favoritos uma vez. Depois, com o LEX aberto e logado normalmente, clica no favorito: o mesmo adaptador,
 empacotado no build do front (`apps/scraper/src/browser/`, plugin `lexBookmarklet` em `apps/web/vite.config.ts`), lê o LEX **dentro
 da página do LEX**, só com GET na própria origem, e abre `/importar-lex` com o resultado no fragmento do endereço (`#dados=`, que não vai
@@ -148,7 +148,7 @@ npm run scrape      # lê as disciplinas do semestre em curso e grava data/scrap
 ```
 
 O que o LEX entrega: disciplinas do período em curso, professor, e os **trabalhos** (colunas de nota com prazo) com situação e nota
-(0–10). **Aulas não vêm**: o LEX não publica horário nem sala, então `lessons` fica vazio e as aulas seguem sendo cadastradas no EduMind.
+(0–10). **Aulas não vêm**: o LEX não publica horário nem sala, então `lessons` fica vazio e o EduMind esconde a interface de aulas (agenda, "próximas aulas", aba da disciplina) enquanto não houver nenhuma; não há cadastro manual (ADR 0004). A antiga tela *Aulas* virou *Trabalhos* (`/aulas` redireciona para `/trabalhos`).
 Se a sessão vencer, o sync avisa para rodar `npm run lex:login` de novo.
 
 A senha nunca passa pelo app. O arquivo de sessão vale como senha enquanto estiver ativo: fica em `data/` (fora do git) e não deve ser enviado a ninguém.

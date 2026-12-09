@@ -2,7 +2,7 @@
   "id": "/",
   "name": "EduMind — Organizador de Estudos com IA",
   "short_name": "EduMind",
-  "description": "Disciplinas, aulas, prazos, notas e um Tutor com IA num só lugar.",
+  "description": "Disciplinas, trabalhos, prazos, notas e um Tutor com IA num só lugar.",
   "lang": "pt-BR",
   "dir": "ltr",
   "start_url": "/",
@@ -18,7 +18,7 @@
   ],
   "shortcuts": [
     { "name": "Tutor IA", "short_name": "Tutor", "url": "/tutor", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Aulas e novidades", "short_name": "Aulas", "url": "/aulas", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Trabalhos e novidades", "short_name": "Trabalhos", "url": "/trabalhos", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Calendário", "url": "/calendario", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

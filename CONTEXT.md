@@ -76,6 +76,18 @@ _Evite:_ configuração do plano, evento, lembrete de prova.
 Escrita em metas do dia e tópicos (`goal.create`, `goal.update`, `topic.create`, `topic.update`). Tudo passa por `applyStudyActions`: valida, confere o dono, aplica o lote numa transação só e devolve o resultado de cada ação e os domínios alterados. O Tutor só pode propor um recorte delas (`tutorActionSchema`).
 _Evite:_ comando, mutação, atualização direta.
 
+**Meta com vínculo** (`daily_goals.topic_id` e `assignment_id`)
+Meta do dia que lembra de que tópico ou trabalho veio: o "Levar para as metas" do Plano de estudos copia o vínculo do item, e o Tutor pode citar o tópico (nunca o trabalho). Serve para mostrar "Tópico: X" e para o plano não repetir a meta quando o aluno muda o texto dela. Meta criada à mão fica sem vínculo; se o tópico ou o trabalho for apagado, a meta continua.
+_Evite:_ meta ligada, meta do plano.
+
+**Sessão de estudo** (`study_sessions`, `GET|PATCH|DELETE /study-sessions`)
+Tempo estudado numa disciplina num dia, vindo do cronômetro ou do registro manual. O aluno pode corrigir minutos, dia e disciplina ou apagar a sessão em Progresso ("Sessões recentes"); o Tutor nunca mexe nelas.
+_Evite:_ registro de estudo, log de tempo.
+
+**Trabalhos** (a página `/trabalhos`, antiga Aulas, ADR 0004)
+Sincronização com a faculdade, novidades e "Trabalhos e prazos". A agenda semanal de aulas, "Próximas aulas" do Início, a aba de aulas da disciplina e o bloco de aulas do Tutor só aparecem quando o aluno tem aulas (`useHasLessons`); `/aulas` redireciona para cá.
+_Evite:_ Aulas (como nome da página).
+
 ## Tutor
 
 **Proposta** (`apps/api/src/modules/proposals`)

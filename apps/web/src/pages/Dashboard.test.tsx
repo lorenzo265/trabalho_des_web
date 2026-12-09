@@ -140,6 +140,20 @@ describe('DashboardPage', () => {
     expect(due.getByText('Projeto final')).toBeInTheDocument();
   });
 
+  it('sem aulas (ADR 0004) não há "Próximas aulas"; com aulas, mas nenhuma nos próximos dias, a seção explica', async () => {
+    stubApi(routes({ 'GET /api/lessons': { items: [] } }));
+    const { unmount } = renderWithProviders(<DashboardPage />);
+    await screen.findByText('Metas de hoje');
+    await screen.findByRole('region', { name: /Lembretes/ });
+    expect(screen.queryByRole('region', { name: 'Próximas aulas' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Sem aulas nos próximos dias')).not.toBeInTheDocument();
+    unmount();
+
+    stubApi(routes({ 'GET /api/lessons': (c: { query: string }) => ({ items: c.query === '' ? [fakeLesson({ date: '2026-12-20' })] : [] }) }));
+    renderWithProviders(<DashboardPage />);
+    expect(await screen.findByText('Sem aulas nos próximos dias')).toBeInTheDocument();
+  });
+
   it('prazos próximos e lembretes concordam: trabalhos perdidos há meses não escondem o que vence logo', async () => {
     const old = [1, 2, 3, 4].map((n) => fakeAssignment({ id: 10 + n, title: `Lista antiga ${n}`, dueDate: `2026-09-0${n}` }));
     stubApi(routes({ 'GET /api/assignments': { items: [...old, fakeAssignment({ id: 1, title: 'Lista de SQL', dueDate: '2026-11-08' })] } }));
@@ -148,14 +162,14 @@ describe('DashboardPage', () => {
     expect(reminders.getByText('Lista de SQL')).toBeInTheDocument();
     const due = within(screen.getByRole('region', { name: 'Prazos próximos' }));
     expect(due.getByText('Lista de SQL')).toBeInTheDocument();
-    expect(due.queryByText('Lista antiga 1')).not.toBeInTheDocument(); // venceu há 2 meses: fica na tela de Aulas, não aqui
+    expect(due.queryByText('Lista antiga 1')).not.toBeInTheDocument(); // venceu há 2 meses: fica na tela Trabalhos, não aqui
   });
 
   it('avisa das novidades da faculdade quando há não vistas', async () => {
     stubApi(routes({ 'GET /api/changes': { items: [], unseen: 3 } }));
     renderWithProviders(<DashboardPage />);
     const notice = await screen.findByRole('link', { name: /3 novidades da faculdade/ });
-    expect(notice).toHaveAttribute('href', '/aulas');
+    expect(notice).toHaveAttribute('href', '/trabalhos');
   });
 
   it('conta nova: estados vazios orientam o aluno e "Nova meta" fica desabilitada', async () => {
@@ -170,7 +184,6 @@ describe('DashboardPage', () => {
     renderWithProviders(<DashboardPage />);
     expect(await screen.findByText('Nenhuma disciplina ainda')).toBeInTheDocument();
     expect(await screen.findByText('Nenhuma meta para hoje. Que tal definir a primeira?')).toBeInTheDocument();
-    expect(await screen.findByText('Sem aulas nos próximos dias')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Nova meta/ })).toBeDisabled();
     expect(screen.queryByRole('region', { name: /Lembretes/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Prazos próximos' })).not.toBeInTheDocument();

@@ -206,8 +206,8 @@ console.log('\n[2] Mesma conta em outro dispositivo + telas da conta demo (deskt
     await page.getByText('Prof. João').first().waitFor();
     await shot(page, '12-disciplinas-desktop');
   });
-  await step('aulas: agenda e sincronização com o portal', async () => {
-    await page.getByRole('link', { name: 'Aulas' }).first().click();
+  await step('trabalhos: sincronização com o portal', async () => {
+    await page.getByRole('link', { name: 'Trabalhos' }).first().click();
     await page.getByRole('heading', { name: 'Sincronizar com a faculdade' }).waitFor();
     await page.getByRole('button', { name: 'Sincronizar' }).click();
     await page.getByText('Lendo suas disciplinas').waitFor({ timeout: 5000 }).catch(() => {});

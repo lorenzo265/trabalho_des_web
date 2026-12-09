@@ -30,7 +30,7 @@ export const HELP: Record<string, HelpContent> = {
     title: 'Como usar o Início',
     tips: [
       'Os cartões coloridos mostram o quanto você já concluiu de cada disciplina.',
-      'Em "Lembretes" aparecem os trabalhos que vencem em até 3 dias (ou venceram há até 7 dias). Toque no X para dispensar. Trabalhos a fazer que venceram há mais tempo ficam só na tela Aulas.',
+      'Em "Lembretes" aparecem os trabalhos que vencem em até 3 dias (ou venceram há até 7 dias). Toque no X para dispensar. Trabalhos a fazer que venceram há mais tempo ficam só na tela Trabalhos.',
       'Em "Metas de hoje", marque a caixinha quando terminar cada tarefa.',
       'Toque em "Tutor IA" para tirar uma dúvida a qualquer momento.',
     ],
@@ -61,13 +61,13 @@ export const HELP: Record<string, HelpContent> = {
     ],
   },
   lessons: {
-    title: 'Como usar Aulas',
+    title: 'Como usar Trabalhos',
     tips: [
       'Com o LEX: arraste o botão "EduMind ← LEX" para a barra de favoritos uma vez. Depois, com o LEX aberto e logado, clique no favorito para trazer disciplinas, trabalhos e notas.',
       'No aviso do favorito, "Baixar materiais (.zip)" salva os arquivos de cada disciplina no seu computador, nas mesmas pastas do LEX.',
-      'Toque em "Sincronizar" para ler suas aulas e trabalhos direto da plataforma da faculdade (no LEX, só com a sessão enviada pelo modo avançado).',
+      'Toque em "Sincronizar" para ler suas disciplinas, trabalhos e notas direto da plataforma da faculdade (no LEX, só com a sessão enviada pelo modo avançado).',
       'A leitura é somente leitura: nada é enviado ou alterado na faculdade.',
-      'Use as setas para navegar entre as semanas.',
+      'Em "Trabalhos e prazos", marque "Mostrar concluídos" para ver também o que já foi entregue ou corrigido. Se a faculdade passar a trazer aulas, a agenda da semana aparece aqui sozinha.',
     ],
   },
   tutor: {

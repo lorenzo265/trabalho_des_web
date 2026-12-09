@@ -20,7 +20,8 @@ import type { ApiAdapter, CourseRef, ReadOnlyApi } from './types';
  *                   Graded → corrigido · NeedsGrading → entregue · sem entrada → pendente.
  *    A nota vai para a escala 0–10 do EduMind (pontos ÷ máximo da coluna × 10).
  *  - aulas        ← o LEX não publica grade horária (nem horário nem sala): o calendário só traz prazos
- *                   de notas. Por isso `lessons` vem vazio; as aulas continuam sendo cadastradas no EduMind.
+ *                   de notas. Por isso `lessons` vem vazio, e não há outra fonte de aulas: o EduMind não tem cadastro
+ *                   manual e esconde a interface de aulas enquanto o aluno não tiver nenhuma (docs/adr/0004).
  */
 
 const TIME_ZONE = 'America/Sao_Paulo';

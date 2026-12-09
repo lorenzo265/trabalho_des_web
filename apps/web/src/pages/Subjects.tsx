@@ -29,7 +29,7 @@ export function SubjectsPage() {
       ) : (subjects.data ?? []).length === 0 ? (
         <div className="card">
           <Empty icon={<BookOpen size={26} />} title="Cadastre sua primeira matéria" action={<button className="btn btn-primary" onClick={() => setOpen(true)}>Adicionar matéria</button>}>
-            Ou use "Sincronizar" na tela Aulas para trazer suas disciplinas da faculdade.
+            Ou use "Sincronizar" na tela Trabalhos para trazer suas disciplinas da faculdade.
           </Empty>
         </div>
       ) : (

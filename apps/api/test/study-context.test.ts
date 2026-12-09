@@ -153,6 +153,22 @@ async function seedSubject(t: TestApp) {
 }
 
 describe('loadStudyData', () => {
+  it('sem aulas (ADR 0004): o bloco do Tutor não tem "Próximas aulas"; com aula futura, tem', async () => {
+    const t = makeApp();
+    const { user, subject } = await seedSubject(t);
+    t.db.prepare(
+      `insert into assignments (user_id, subject_id, external_id, title, due_date, status, grade, updated_at) values (?, ?, 'a1', 'Projeto', '2026-11-12', 'pendente', null, 'x')`,
+    ).run(user.id, subject.id);
+    const without = renderStudyContext(loadStudyData(t.db, user.id, null, '2026-11-06'))!;
+    expect(without).toContain('Trabalhos:');
+    expect(without).not.toMatch(/aulas/i);
+
+    t.db.prepare(
+      `insert into lessons (user_id, subject_id, external_id, date, start_time, end_time, topic, room, updated_at) values (?, ?, 'l1', '2026-11-09', '19:00', '20:30', 'Joins', null, 'x')`,
+    ).run(user.id, subject.id);
+    expect(renderStudyContext(loadStudyData(t.db, user.id, null, '2026-11-06'))).toContain('Próximas aulas:');
+  });
+
   it('uma disciplina: tópicos abertos (prazo primeiro), contagem, aulas futuras, pendentes e notas', async () => {
     const t = makeApp();
     const { user, subject } = await seedSubject(t);

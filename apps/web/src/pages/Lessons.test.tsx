@@ -121,18 +121,45 @@ describe('LessonsPage', () => {
     const agenda = within(await screen.findByRole('region', { name: /Agenda/ }));
     expect(await agenda.findByText('Redes')).toBeInTheDocument();
     expect(agenda.getByText('hoje')).toBeInTheDocument();
-    expect(api.called('GET /api/lessons')[0]!.query).toBe('?from=2026-11-02&to=2026-11-08');
+    const weeks = () => api.called('GET /api/lessons').filter((c) => c.query !== '');
+    expect(weeks()[0]!.query).toBe('?from=2026-11-02&to=2026-11-08');
 
     await userEvent.click(screen.getByRole('button', { name: 'Próxima semana' }));
-    await waitFor(() => expect(api.called('GET /api/lessons').at(-1)!.query).toBe('?from=2026-11-09&to=2026-11-15'));
+    await waitFor(() => expect(weeks().at(-1)!.query).toBe('?from=2026-11-09&to=2026-11-15'));
     await userEvent.click(screen.getByRole('button', { name: 'Hoje' }));
-    await waitFor(() => expect(api.called('GET /api/lessons').at(-1)!.query).toBe('?from=2026-11-02&to=2026-11-08'));
+    await waitFor(() => expect(weeks().at(-1)!.query).toBe('?from=2026-11-02&to=2026-11-08'));
   });
 
-  it('semana sem aulas mostra o estado vazio', async () => {
-    stubApi(routes({ 'GET /api/lessons': { items: [] } }));
+  it('semana sem aulas (mas com aulas em outras semanas) mostra o estado vazio da agenda', async () => {
+    stubApi(routes({ 'GET /api/lessons': (c: { query: string }) => ({ items: c.query === '' ? [fakeLesson()] : [] }) }));
     renderWithProviders(<LessonsPage />);
     expect(await screen.findByText('Nenhuma aula nesta semana')).toBeInTheDocument();
+  });
+
+  it('a página se chama Trabalhos', async () => {
+    stubApi(routes());
+    renderWithProviders(<LessonsPage />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Trabalhos' })).toBeInTheDocument();
+  });
+
+  it('sem aulas (ADR 0004): não mostra a agenda nem busca a semana, e mantém a sincronização e os trabalhos', async () => {
+    const api = stubApi(routes({ 'GET /api/lessons': { items: [] } }));
+    renderWithProviders(<LessonsPage />);
+    expect(await screen.findByRole('region', { name: 'Trabalhos e prazos' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /Sincronizar com a faculdade/ })).toBeInTheDocument();
+    await waitFor(() => expect(api.called('GET /api/lessons').length).toBeGreaterThan(0));
+    expect(screen.queryByRole('region', { name: /Agenda/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('Nenhuma aula nesta semana')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Próxima semana' })).not.toBeInTheDocument();
+    expect(api.called('GET /api/lessons').filter((c) => c.query !== '')).toHaveLength(0);
+  });
+
+  it('a sincronização não conta "0 aulas" quando a fonte não traz aulas', async () => {
+    stubApi(routes({ 'GET /api/lessons': { items: [] }, 'GET /api/sync': { ...idle, last: fakeSyncRun({ stats: { subjects: 5, lessons: 0, assignments: 12, created: 0, updated: 0, changes: 0, leftLex: 0 } }) } }));
+    renderWithProviders(<LessonsPage />);
+    const card = within(await screen.findByRole('region', { name: /Sincronizar com a faculdade/ }));
+    expect(await card.findByText(/5 disciplinas, 12 trabalhos/)).toBeInTheDocument();
+    expect(card.queryByText(/aulas/)).not.toBeInTheDocument();
   });
 
   it('trabalhos: só os pendentes por padrão; "Mostrar concluídos" inclui os outros', async () => {
@@ -174,6 +201,6 @@ describe('LessonsPage', () => {
     stubApi(routes({ 'GET /api/changes': { unseen: 0, items: [] } }));
     renderWithProviders(<LessonsPage />);
     expect(await screen.findByRole('region', { name: 'Novidades da faculdade' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Calendário/ })).toHaveAttribute('href', '/calendario');
+    expect(await screen.findByRole('link', { name: /Calendário/ })).toHaveAttribute('href', '/calendario');
   });
 });

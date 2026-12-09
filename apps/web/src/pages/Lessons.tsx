@@ -11,7 +11,7 @@ import { Empty, ErrorState, SkeletonList, Spinner } from '../components/ui/bits'
 import { useToast } from '../components/ui/Toast';
 import { addDays, formatDateTime, formatDayMonthLong, todayLocal, weekdayShort, weekStartOf, formatDayMonth, relativeTime } from '../lib/dates';
 import { HELP } from '../lib/help';
-import { refreshAfterSync, useAssignments, useConfig, useLessons, useLexSession, useStartSync, useSyncStatus } from '../lib/queries';
+import { refreshAfterSync, useAssignments, useConfig, useHasLessons, useLessons, useLexSession, useStartSync, useSyncStatus } from '../lib/queries';
 
 function SyncCard() {
   const status = useSyncStatus();
@@ -35,7 +35,8 @@ function SyncCard() {
     refreshAfterSync(qc);
     if (last.status === 'ok' && last.stats) {
       const n = last.stats.changes;
-      toast.show(`Sincronizado: ${last.stats.lessons} aulas e ${last.stats.assignments} trabalhos${n > 0 ? ` · ${n} ${n === 1 ? 'novidade' : 'novidades'}` : ''}.`);
+      const counted = last.stats.lessons > 0 ? `${last.stats.lessons} aulas e ${last.stats.assignments} trabalhos` : `${last.stats.assignments} trabalhos`;
+      toast.show(`Sincronizado: ${counted}${n > 0 ? ` · ${n} ${n === 1 ? 'novidade' : 'novidades'}` : ''}.`);
     }
     if (last.status === 'error') toast.show(last.error ?? 'A sincronização falhou.', 'error');
   }, [startedId, last, qc, toast]);
@@ -59,12 +60,12 @@ function SyncCard() {
           </p>
           <p className="small" style={{ marginTop: 8 }} aria-live="polite">
             {running ? (
-              'Lendo suas disciplinas, aulas e trabalhos…'
+              'Lendo suas disciplinas e trabalhos…'
             ) : last ? (
               last.status === 'ok' ? (
                 <>
                   <span className="badge badge-success">OK</span> Última sincronização {relativeTime(last.finishedAt ?? last.startedAt)} ({formatDateTime(last.finishedAt ?? last.startedAt)})
-                  {last.stats && ` · ${last.stats.subjects} disciplinas, ${last.stats.lessons} aulas, ${last.stats.assignments} trabalhos`}
+                  {last.stats && ` · ${last.stats.subjects} disciplinas, ${last.stats.lessons > 0 ? `${last.stats.lessons} aulas, ` : ''}${last.stats.assignments} trabalhos`}
                 </>
               ) : (
                 <>
@@ -92,13 +93,12 @@ function SyncCard() {
   );
 }
 
-export function LessonsPage() {
+/** Agenda semanal de aulas. Só entra na página quando o aluno tem aulas (ADR 0004). */
+function WeekAgenda() {
   const today = todayLocal();
   const [weekStart, setWeekStart] = useState(weekStartOf(today));
   const weekEnd = addDays(weekStart, 6);
   const lessons = useLessons(weekStart, weekEnd);
-  const assignments = useAssignments();
-  const [showDone, setShowDone] = useState(false);
 
   const byDay = useMemo(() => {
     const map = new Map<string, NonNullable<typeof lessons.data>>();
@@ -106,67 +106,78 @@ export function LessonsPage() {
     return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [lessons.data]);
 
+  return (
+    <section aria-labelledby="h-agenda">
+      <div className="section-head">
+        <h2 id="h-agenda" className="section-title" style={{ marginBottom: 0 }}>
+          Agenda · {formatDayMonthLong(weekStart)} – {formatDayMonthLong(weekEnd)}
+        </h2>
+        <div className="row" style={{ gap: 4 }}>
+          <Link to="/calendario" className="btn btn-outline btn-sm">
+            <CalendarRange size={16} /> Calendário
+          </Link>
+          <button className="btn btn-outline btn-sm btn-icon" aria-label="Semana anterior" onClick={() => setWeekStart(addDays(weekStart, -7))}>
+            <ChevronLeft size={18} />
+          </button>
+          <button className="btn btn-outline btn-sm" onClick={() => setWeekStart(weekStartOf(today))} disabled={weekStart === weekStartOf(today)}>
+            Hoje
+          </button>
+          <button className="btn btn-outline btn-sm btn-icon" aria-label="Próxima semana" onClick={() => setWeekStart(addDays(weekStart, 7))}>
+            <ChevronRight size={18} />
+          </button>
+        </div>
+      </div>
+      {lessons.isLoading ? (
+        <SkeletonList n={3} h={72} />
+      ) : lessons.isError ? (
+        <ErrorState error={lessons.error} onRetry={() => void lessons.refetch()} />
+      ) : byDay.length === 0 ? (
+        <div className="card">
+          <Empty icon={<CalendarDays size={26} />} title="Nenhuma aula nesta semana">
+            Use as setas para ver outras semanas ou sincronize com a faculdade.
+          </Empty>
+        </div>
+      ) : (
+        <div className="stack">
+          {byDay.map(([date, items]) => (
+            <div key={date} className="card">
+              <div className="day-head">
+                <strong style={{ textTransform: 'capitalize' }}>
+                  {weekdayShort(date)}, {formatDayMonth(date)}
+                </strong>
+                {date === today && <span className="badge badge-info">hoje</span>}
+              </div>
+              <ul className="items">
+                {items.map((l) => (
+                  <LessonRow key={l.id} lesson={l} showDate={false} />
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function LessonsPage() {
+  const today = todayLocal();
+  const hasLessons = useHasLessons();
+  const assignments = useAssignments();
+  const [showDone, setShowDone] = useState(false);
+
   // O que saiu do LEX há menos de 30 dias fica à vista, riscado, mesmo sem "Mostrar concluídos".
   const list = (assignments.data ?? [])
     .filter((a) => isRecentlyLeftLex(a, today) || (showDone ? isInLex(a) : isToDo(a)))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
   return (
-    <Page title="Aulas" help={HELP.lessons}>
+    <Page title="Trabalhos" help={HELP.lessons}>
       <SyncCard />
       <ChangesCard />
 
-      <div className="grid-2">
-        <section aria-labelledby="h-agenda">
-          <div className="section-head">
-            <h2 id="h-agenda" className="section-title" style={{ marginBottom: 0 }}>
-              Agenda · {formatDayMonthLong(weekStart)} – {formatDayMonthLong(weekEnd)}
-            </h2>
-            <div className="row" style={{ gap: 4 }}>
-              <Link to="/calendario" className="btn btn-outline btn-sm">
-                <CalendarRange size={16} /> Calendário
-              </Link>
-              <button className="btn btn-outline btn-sm btn-icon" aria-label="Semana anterior" onClick={() => setWeekStart(addDays(weekStart, -7))}>
-                <ChevronLeft size={18} />
-              </button>
-              <button className="btn btn-outline btn-sm" onClick={() => setWeekStart(weekStartOf(today))} disabled={weekStart === weekStartOf(today)}>
-                Hoje
-              </button>
-              <button className="btn btn-outline btn-sm btn-icon" aria-label="Próxima semana" onClick={() => setWeekStart(addDays(weekStart, 7))}>
-                <ChevronRight size={18} />
-              </button>
-            </div>
-          </div>
-          {lessons.isLoading ? (
-            <SkeletonList n={3} h={72} />
-          ) : lessons.isError ? (
-            <ErrorState error={lessons.error} onRetry={() => void lessons.refetch()} />
-          ) : byDay.length === 0 ? (
-            <div className="card">
-              <Empty icon={<CalendarDays size={26} />} title="Nenhuma aula nesta semana">
-                Use as setas para ver outras semanas ou sincronize com a faculdade.
-              </Empty>
-            </div>
-          ) : (
-            <div className="stack">
-              {byDay.map(([date, items]) => (
-                <div key={date} className="card">
-                  <div className="day-head">
-                    <strong style={{ textTransform: 'capitalize' }}>
-                      {weekdayShort(date)}, {formatDayMonth(date)}
-                    </strong>
-                    {date === today && <span className="badge badge-info">hoje</span>}
-                  </div>
-                  <ul className="items">
-                    {items.map((l) => (
-                      <LessonRow key={l.id} lesson={l} showDate={false} />
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+      <div className={hasLessons ? 'grid-2' : undefined}>
+        {hasLessons && <WeekAgenda />}
 
         <section aria-labelledby="h-assign" className="card" style={{ alignSelf: 'start' }}>
           <div className="card-title">

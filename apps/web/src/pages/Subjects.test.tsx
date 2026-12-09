@@ -33,7 +33,7 @@ describe('SubjectsPage', () => {
     stubApi({ 'GET /api/subjects': { items: [] } });
     renderWithProviders(<SubjectsPage />);
     expect(await screen.findByText('Cadastre sua primeira matéria')).toBeInTheDocument();
-    expect(screen.getByText(/use "Sincronizar" na tela Aulas/i)).toBeInTheDocument();
+    expect(screen.getByText(/use "Sincronizar" na tela Trabalhos/i)).toBeInTheDocument();
   });
 
   it('erro da API mostra o estado de erro com "tentar de novo" que recarrega', async () => {
