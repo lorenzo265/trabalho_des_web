@@ -50,6 +50,8 @@ function GoalRow({ goal: g }: { goal: Goal }) {
         <div className="row small muted" style={{ gap: 6 }}>
           <SubjectDot color={g.subjectColor} /> {g.subjectName}
           {g.targetMinutes ? ` · ${g.targetMinutes} min` : ''}
+          {g.topicTitle ? ` · Tópico: ${g.topicTitle}` : ''}
+          {g.assignmentTitle ? ` · Trabalho: ${g.assignmentTitle}` : ''}
         </div>
       </div>
       <button className="btn btn-ghost btn-icon btn-sm" aria-label={`Excluir meta: ${g.description}`} onClick={() => remove.mutate(g.id, { onError: (err) => toast.error(err) })}>

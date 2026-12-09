@@ -84,6 +84,23 @@ describe('DashboardPage', () => {
     expect(await goalsBox.findByText('1 de 1')).toBeInTheDocument();
   });
 
+  it('meta que veio do plano mostra o tópico e o trabalho de onde saiu; meta à mão não mostra nada', async () => {
+    stubApi(routes({
+      'GET /api/goals': {
+        items: [
+          fakeGoal({ id: 1, topicId: 5, topicTitle: 'Normalização' }),
+          fakeGoal({ id: 2, description: 'Entregar a lista', assignmentId: 3, assignmentTitle: 'Lista de SQL' }),
+          fakeGoal({ id: 3, description: 'Ler capítulo 3' }),
+        ],
+      },
+    }));
+    renderWithProviders(<DashboardPage />);
+    const goals = await screen.findByRole('region', { name: 'Metas de hoje' });
+    expect(await within(goals).findByText(/Tópico: Normalização/)).toBeInTheDocument();
+    expect(within(goals).getByText(/Trabalho: Lista de SQL/)).toBeInTheDocument();
+    expect(within(goals).getAllByText(/Tópico:|Trabalho:/)).toHaveLength(2);
+  });
+
   it('se a API recusar a marcação, a caixa volta ao valor do servidor e avisa', async () => {
     stubApi(routes({ 'PATCH /api/goals/1': new Response(JSON.stringify({ error: { code: 'x', message: 'Não foi possível salvar a meta.' } }), { status: 500 }) }));
     renderWithProviders(<DashboardPage />);

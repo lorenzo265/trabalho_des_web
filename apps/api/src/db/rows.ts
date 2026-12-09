@@ -87,6 +87,10 @@ export interface GoalRow {
   target_minutes: number | null;
   done: number;
   done_at: string | null;
+  topic_id: number | null;
+  topic_title: string | null;
+  assignment_id: number | null;
+  assignment_title: string | null;
 }
 
 export interface ThreadRow {

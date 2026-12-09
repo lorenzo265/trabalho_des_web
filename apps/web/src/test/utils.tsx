@@ -138,7 +138,7 @@ export const jsonError = (status: number, code: string, message: string) =>
   new Response(JSON.stringify({ error: { code, message } }), { status });
 
 export const fakeGoal = (over: Record<string, unknown> = {}) => ({
-  id: 1, subjectId: 1, subjectName: 'Banco de Dados', subjectColor: '#2563EB', goalDate: '2026-11-06', description: 'Revisar joins', targetMinutes: 30, done: false, doneAt: null, ...over,
+  id: 1, subjectId: 1, subjectName: 'Banco de Dados', subjectColor: '#2563EB', goalDate: '2026-11-06', description: 'Revisar joins', targetMinutes: 30, done: false, doneAt: null, topicId: null, topicTitle: null, assignmentId: null, assignmentTitle: null, ...over,
 });
 
 export const fakeLesson = (over: Record<string, unknown> = {}) => ({

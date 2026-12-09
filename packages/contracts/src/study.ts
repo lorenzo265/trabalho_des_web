@@ -12,6 +12,11 @@ export const goalSchema = z.object({
   targetMinutes: z.number().int().nullable(),
   done: z.boolean(),
   doneAt: isoDateTime.nullable(),
+  /** Tópico (e trabalho) de onde a meta veio, quando veio do Plano de estudos ou do Tutor; `null` nas metas criadas à mão. */
+  topicId: z.number().int().nullable(),
+  topicTitle: z.string().nullable(),
+  assignmentId: z.number().int().nullable(),
+  assignmentTitle: z.string().nullable(),
 });
 export type Goal = z.infer<typeof goalSchema>;
 

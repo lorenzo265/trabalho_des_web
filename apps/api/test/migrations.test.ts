@@ -170,4 +170,27 @@ describe('migrar sem perder dados', () => {
     expect(db.prepare('select fetched_at f from sync_runs').all()).toEqual([]);
     expect(db.pragma('foreign_key_check')).toEqual([]);
   });
+  it('migração 11: metas ganham tópico e trabalho nulos; apagar o tópico ou o trabalho solta o vínculo e mantém a meta', () => {
+    const db = new Database(':memory:');
+    db.pragma('foreign_keys = ON');
+    migrate(db, MIGRATIONS.slice(0, 10));
+    db.exec(`insert into users (email, name, password_hash, created_at) values ('a@b.c', 'A', 'x', '2026-01-01');
+      insert into subjects (user_id, name, color, created_at) values (1, 'Física', '#2563EB', '2026-01-01');
+      insert into topics (subject_id, title) values (1, 'Cinemática');
+      insert into assignments (user_id, subject_id, external_id, title, due_date, updated_at) values (1, 1, 'e1', 'Lista 1', '2026-12-10', 'x');
+      insert into daily_goals (user_id, subject_id, goal_date, description, done) values (1, 1, '2026-12-01', 'Meta antiga', 1);`);
+    migrate(db);
+
+    expect(version(db)).toBe(MIGRATIONS.length);
+    expect(db.prepare('select description, done, topic_id t, assignment_id a from daily_goals').all()).toEqual([
+      { description: 'Meta antiga', done: 1, t: null, a: null },
+    ]);
+    db.exec(`insert into daily_goals (user_id, subject_id, goal_date, description, topic_id, assignment_id) values (1, 1, '2026-12-02', 'Com vínculo', 1, 1);`);
+    db.exec('delete from topics where id = 1; delete from assignments where id = 1;');
+    expect(db.prepare('select description, topic_id t, assignment_id a from daily_goals order by id').all()).toEqual([
+      { description: 'Meta antiga', t: null, a: null },
+      { description: 'Com vínculo', t: null, a: null },
+    ]);
+    expect(db.pragma('foreign_key_check')).toEqual([]);
+  });
 });
