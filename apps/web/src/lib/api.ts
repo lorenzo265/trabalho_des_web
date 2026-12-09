@@ -81,7 +81,7 @@ export const api = {
     request('POST', path, body ?? {}, schema),
   patch: <S extends z.ZodType>(path: string, body: unknown, schema: S) => request('PATCH', path, body, schema),
   put: <S extends z.ZodType>(path: string, body: unknown, schema: S) => request('PUT', path, body, schema),
-  del: (path: string) => request('DELETE', path),
+  del: (path: string, body?: unknown) => request('DELETE', path, body),
 };
 
 export function qs(params: Record<string, string | number | undefined | null>): string {
