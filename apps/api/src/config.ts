@@ -102,6 +102,9 @@ export function configProblems(c: ApiConfig): string[] {
   if (!Number.isInteger(c.aiDailyLimit) || c.aiDailyLimit < 1) {
     out.push(`AI_DAILY_LIMIT deve ser um número inteiro de 1 em diante (perguntas por aluno por dia; recebi "${c.aiDailyLimit}").`);
   }
+  if (!Number.isFinite(c.materialsExtractTimeoutMs) || c.materialsExtractTimeoutMs <= 0) {
+    out.push(`MATERIALS_EXTRACT_TIMEOUT_S deve ser um número de segundos maior que zero (recebi "${c.materialsExtractTimeoutMs / 1000}").`);
+  }
   for (const [name, value] of [['GOOGLE_AUTH_URL', c.googleAuthUrl], ['GOOGLE_TOKEN_URL', c.googleTokenUrl]] as const) {
     const u = parseUrl(value);
     if (!u || (u.protocol !== 'https:' && !isLocalHttp(u))) out.push(`${name} deve ser https:// (http só em localhost, para testes).`);

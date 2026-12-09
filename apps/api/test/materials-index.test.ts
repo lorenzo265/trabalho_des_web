@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { ApiConfig } from '../src/config';
+import { configProblems, loadConfig, type ApiConfig } from '../src/config';
 import { insert, one, openDb, run, type Db } from '../src/db/db';
 import type { MaterialRow } from '../src/db/rows';
 import { chunkParts, extractText } from '../src/modules/materials/extract';
@@ -300,5 +300,16 @@ describe('indexer e busca', () => {
     await normal.idle();
     expect(status(id).status).toBe('ok');
     expect(one<{ ref: string }>(db, 'select ref from material_chunks where material_id = ?', id)!.ref).toBe('p. 1');
+  });
+});
+
+describe('MATERIALS_EXTRACT_TIMEOUT_S na configuração', () => {
+  it('padrão 60 s; lê segundos do ambiente; valor que não é número positivo é problema de configuração', () => {
+    expect(loadConfig({}).materialsExtractTimeoutMs).toBe(60_000);
+    expect(loadConfig({ MATERIALS_EXTRACT_TIMEOUT_S: '5' }).materialsExtractTimeoutMs).toBe(5_000);
+    expect(configProblems(loadConfig({ MATERIALS_EXTRACT_TIMEOUT_S: '5' }))).toEqual([]);
+    for (const bad of ['abc', '0', '-3']) {
+      expect(configProblems(loadConfig({ MATERIALS_EXTRACT_TIMEOUT_S: bad })).join(' ')).toMatch(/MATERIALS_EXTRACT_TIMEOUT_S/);
+    }
   });
 });
