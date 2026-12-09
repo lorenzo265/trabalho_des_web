@@ -51,3 +51,9 @@ _Evite:_ comando, mutação, atualização direta.
 **Proposta** (`apps/api/src/modules/proposals`)
 O que o Tutor sugere mudar (ações de estudo ou um Ajuste do plano). Ele propõe, o aluno confirma, e só então se aplica. Estados: `pending` (espera o aluno), `applied`, `rejected`, `expired` (passou de 24 h, `PROPOSAL_TTL_HOURS`) e `failed` (a confirmação não pôde ser aplicada e nada foi gravado). A confirmação confere tudo de novo. A IA nunca apaga nem mexe em notas, pesos, sessões de estudo, conta, LEX ou textos do aluno.
 _Evite:_ sugestão, comando da IA, ação automática.
+
+## Navegação
+
+**Menu** (antigo Dashboard / Início)
+Tela-índice do app: atalhos para Disciplinas, Aulas, Plano de estudos, Calendário, Progresso e as demais áreas, cada atalho com um resumo vivo (ex.: "3 a fazer", "próxima aula 14h"). Não é a tela inicial; substitui a lista longa da barra lateral.
+_Evite:_ dashboard, painel, início.
