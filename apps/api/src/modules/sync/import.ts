@@ -1,5 +1,6 @@
-import { SUBJECT_COLORS, type ScrapeResult } from '@edumind/contracts';
+import { SUBJECT_COLORS, isStaleReading, type ScrapeResult } from '@edumind/contracts';
 import { all, insert, one, run, type Db } from '../../db/db';
+import { HttpError } from '../../lib/errors';
 import { recordChange, type ChangeInput } from '../changes/repo';
 import { subjectNameTaken } from '../subjects/repo';
 
@@ -24,6 +25,22 @@ export interface ImportOptions {
 
 /** Quantas aulas novas de uma mesma disciplina viram um aviso só ("12 aulas novas"). */
 const LESSON_GROUP_THRESHOLD = 3;
+
+/**
+ * Recusa (409 `stale_reading`) a leitura mais velha que a última importada com sucesso pelo aluno, com a tolerância de
+ * `LEX_READING_TOLERANCE_MINUTES`; a mesma leitura (ou uma mais nova) passa. Importações antigas, sem `fetched_at`, não contam:
+ * a checagem só vale depois da primeira importação nova.
+ */
+export function assertFreshReading(db: Db, userId: number, fetchedAt: string): void {
+  const last = one<{ f: string | null }>(db, "select max(fetched_at) as f from sync_runs where user_id = ? and status = 'ok' and fetched_at is not null", userId)?.f ?? null;
+  if (isStaleReading(fetchedAt, last)) {
+    throw new HttpError(
+      409,
+      'stale_reading',
+      'Essa leitura do LEX é mais antiga que a última que você importou. Abra o LEX e clique no favorito de novo.',
+    );
+  }
+}
 
 const lessonWhen = (date: string, start: string, end: string): string => `${date} ${start}–${end}`;
 
@@ -55,6 +72,12 @@ export function importScrape(
   const stats: ImportStats = { subjects: result.courses.length, lessons: 0, assignments: 0, created: 0, updated: 0, changes: 0, leftLex: 0 };
 
   db.transaction(() => {
+    assertFreshReading(db, userId, result.fetchedAt);
+    // O instante da leitura nunca passa de "agora" (relógio do navegador adiantado não trava as próximas leituras).
+    if (opts.syncRunId !== undefined) {
+      const fetched = new Date(Math.min(Date.parse(result.fetchedAt), Date.parse(nowIso))).toISOString();
+      run(db, 'update sync_runs set fetched_at = ? where id = ?', fetched, opts.syncRunId);
+    }
     // Linha de base: sem sync anterior bem-sucedido, tudo é "novo" e não vale como novidade.
     const baseline = opts.baseline ?? !one(db, "select 1 as x from sync_runs where user_id = ? and status = 'ok' limit 1", userId);
     const changes: ChangeInput[] = [];

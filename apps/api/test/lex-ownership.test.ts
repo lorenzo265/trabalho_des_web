@@ -155,3 +155,64 @@ describe('disciplina que some do LEX', () => {
     expect((await subjectsOf(other.agent)).every((s) => s.leftLexAt === null)).toBe(true);
   });
 });
+
+describe('leitura velha', () => {
+  const at = (t: TestApp, minutes: number) => new Date(Date.parse(T0) + minutes * MINUTE).toISOString();
+  const runs = (t: TestApp) => (t.db.prepare('select count(*) c from sync_runs').get() as { c: number }).c;
+
+  it('recusa com 409 stale_reading, sem criar registro de sincronização nem mexer nos dados', async () => {
+    const t = makeApp();
+    const { agent } = await signup(t.app);
+    t.clock.advance(60 * MINUTE);
+    expect((await importing(agent, reading([REDES, BANCO], at(t, 60)))).status).toBe(201);
+    const before = runs(t);
+
+    const stale = await importing(agent, reading([{ ...REDES, name: 'Nome velho', assignments: [] }], at(t, 30)));
+    expect(stale.status).toBe(409);
+    expect(stale.body.error).toMatchObject({ code: 'stale_reading' });
+    expect(stale.body.error.message).toMatch(/mais antiga que a última/);
+    expect(runs(t)).toBe(before); // nem um registro de erro
+    expect((await subjectsOf(agent)).map((s) => s.name)).toContain('Redes de Computadores II'); // nada foi sobrescrito
+    expect((await assignmentsOf(agent)).every((a) => a.leftLexAt === null)).toBe(true);
+  });
+
+  it('aceita a mesma leitura, uma mais nova e uma até 10 minutos mais velha (relógio desajustado)', async () => {
+    const t = makeApp();
+    const { agent } = await signup(t.app);
+    t.clock.advance(60 * MINUTE);
+    await importing(agent, reading([REDES], at(t, 60)));
+    expect((await importing(agent, reading([REDES], at(t, 60)))).status).toBe(201); // a mesma leitura
+    expect((await importing(agent, reading([REDES], at(t, 55)))).status).toBe(201); // 5 min mais velha
+    expect((await importing(agent, reading([REDES], at(t, 50)))).status).toBe(201); // exatamente 10 min
+    expect((await importing(agent, reading([REDES], at(t, 49)))).status).toBe(409); // 11 min
+    expect((await importing(agent, reading([REDES], at(t, 61)))).status).toBe(201); // mais nova (adiantada: vale "agora")
+  });
+
+  it('grava o instante da leitura (no máximo "agora") e cada aluno tem a sua última leitura', async () => {
+    const t = makeApp();
+    const a = await signup(t.app);
+    const b = await signup(t.app);
+    const run = await importing(a.agent, reading([REDES], at(t, 0)));
+    expect(run.body.fetchedAt).toBe(T0);
+    const future = await importing(a.agent, reading([REDES], at(t, 24 * 60)));
+    expect(future.body.fetchedAt).toBe(T0); // relógio do navegador adiantado: vale o do servidor
+    expect((await a.agent.get('/api/sync')).body.last.fetchedAt).toBe(T0);
+    // A leitura do outro aluno não é comparada com a deste.
+    t.clock.advance(60 * MINUTE);
+    await importing(a.agent, reading([REDES], at(t, 60)));
+    expect((await importing(b.agent, reading([REDES], at(t, 0)))).status).toBe(201);
+  });
+
+  it('sincronização do servidor com leitura velha vira erro no registro, sem importar', async () => {
+    const t = makeApp(); // o leitor de mentira devolve uma leitura de T0
+    const { agent } = await signup(t.app);
+    t.clock.advance(60 * MINUTE);
+    await importing(agent, reading([REDES], at(t, 60)));
+    expect((await agent.post('/api/sync')).status).toBe(202);
+    await t.services.waitForSyncs();
+    const last = (await agent.get('/api/sync')).body.last;
+    expect(last).toMatchObject({ status: 'error', stats: null });
+    expect(last.error).toMatch(/mais antiga que a última/);
+    expect((await subjectsOf(agent)).map((s) => s.name)).toEqual(['Redes de Computadores II']); // a leitura de demonstração não entrou
+  });
+});
