@@ -89,8 +89,8 @@ export function authRoutes(ctx: Ctx): Router {
     run(
       db,
       `update users set name = coalesce(?, name), level = coalesce(?, level),
-         weekly_goal_minutes = coalesce(?, weekly_goal_minutes) where id = ?`,
-      patch.name ?? null, patch.level ?? null, patch.weeklyGoalMinutes ?? null, id,
+         weekly_goal_minutes = coalesce(?, weekly_goal_minutes), ai_share_materials = coalesce(?, ai_share_materials) where id = ?`,
+      patch.name ?? null, patch.level ?? null, patch.weeklyGoalMinutes ?? null, patch.aiShareMaterials === undefined ? null : Number(patch.aiShareMaterials), id,
     );
     res.json({ user: toUser(findUserById(db, id)!) });
   });

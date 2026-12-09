@@ -41,6 +41,7 @@ export const toUser = (r: UserRow): User => ({
   lastLoginAt: r.last_login_at,
   google: r.google_sub !== null,
   hasPassword: r.password_hash !== '',
+  aiShareMaterials: r.ai_share_materials === 1,
 });
 
 export const toSubject = (r: SubjectRow): Subject => ({

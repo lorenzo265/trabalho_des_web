@@ -20,6 +20,8 @@ export const userSchema = z.object({
   google: z.boolean(),
   /** Conta com senha. Contas criadas pelo Google não têm senha e só entram pelo Google. */
   hasPassword: z.boolean(),
+  /** Os trechos dos materiais vão ao serviço de IA junto da pergunta ao Tutor (padrão: sim; o aluno pode desligar). */
+  aiShareMaterials: z.boolean(),
 });
 export type User = z.infer<typeof userSchema>;
 
@@ -43,6 +45,7 @@ export const profilePatchSchema = z.object({
   name: z.string().trim().min(LIMITS.nameMin).max(LIMITS.nameMax).optional(),
   level: studyLevelSchema.optional(),
   weeklyGoalMinutes: z.number().int().min(LIMITS.weeklyGoalMinutesMin).max(LIMITS.weeklyGoalMinutesMax).optional(),
+  aiShareMaterials: z.boolean().optional(),
 });
 export type ProfilePatch = z.infer<typeof profilePatchSchema>;
 

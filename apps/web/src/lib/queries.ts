@@ -443,7 +443,7 @@ export function useUpdateProfile() {
   const qc = useQueryClient();
   const changed = useInvalidateDomains();
   return useMutation({
-    mutationFn: (patch: { name?: string; level?: 'medio' | 'superior' | 'concurso'; weeklyGoalMinutes?: number }) =>
+    mutationFn: (patch: { name?: string; level?: 'medio' | 'superior' | 'concurso'; weeklyGoalMinutes?: number; aiShareMaterials?: boolean }) =>
       api.patch('/me', patch, authResponseSchema),
     onSuccess: (data) => {
       qc.setQueryData(['me'], data.user);

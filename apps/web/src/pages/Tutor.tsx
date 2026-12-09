@@ -2,6 +2,8 @@ import { LIMITS, proposalKindSchema, type ChatProposal, type Message, type Propo
 import { Bot, History, MessageSquarePlus, Send, Sparkles, Square, Trash2, TriangleAlert } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useUser } from '../app/auth';
+import { AiMaterialsSwitch } from '../components/AiMaterialsSwitch';
 import { Markdown } from '../components/Markdown';
 import { ProposalCard } from '../components/ProposalCard';
 import { Page } from '../components/layout/Page';
@@ -121,6 +123,7 @@ export function TutorPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const config = useConfig();
+  const user = useUser();
   const subjects = useSubjects();
   const threads = useThreads();
   const thread = useThread(threadId);
@@ -298,7 +301,8 @@ export function TutorPage() {
           {config.data && config.data.aiMode !== 'demo' && (
             <details className="ai-notice">
               <summary>O que o Tutor envia ao serviço de IA</summary>
-              <p>{aiNotice({ mode: config.data.aiMode, provider: config.data.aiProvider })}</p>
+              <p>{aiNotice({ mode: config.data.aiMode, provider: config.data.aiProvider, shareMaterials: user.aiShareMaterials })}</p>
+              <AiMaterialsSwitch />
             </details>
           )}
 

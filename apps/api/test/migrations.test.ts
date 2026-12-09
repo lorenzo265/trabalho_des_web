@@ -32,8 +32,15 @@ describe('lista de migrações (protege contra merge de duas branches com migra�
 
   it('o número no nome do arquivo é a posição na lista (dois 008 ou ordem trocada falham aqui)', () => {
     expect(MIGRATIONS[0]).toBe('schema.sql');
+    // 011 e 012 são das fases 2 e 4, ainda não mescladas nesta branch: enquanto faltam na lista, o número pula por elas.
+    // Quando as duas chegarem, esta lista e o `while` abaixo saem e a regra volta a ser "número = posição".
+    const reserved = [11, 12];
+    const pad = (n: number) => String(n).padStart(3, '0');
+    let expected = 1;
     MIGRATIONS.slice(1).forEach((file, i) => {
-      expect(file, `posição ${i + 2}`).toMatch(new RegExp(`^${String(i + 2).padStart(3, '0')}-[a-z0-9-]+\\.sql$`));
+      expected++;
+      while (reserved.includes(expected) && !MIGRATIONS.some((f) => f.startsWith(`${pad(expected)}-`))) expected++;
+      expect(file, `posição ${i + 2}`).toMatch(new RegExp(`^${pad(expected)}-[a-z0-9-]+\\.sql$`));
     });
   });
 

@@ -14,6 +14,8 @@ export interface UserRow {
   role: 'user' | 'admin';
   is_active: number;
   weekly_goal_minutes: number;
+  /** 1 = os trechos dos materiais vão ao serviço de IA junto da pergunta; 0 = o aluno desligou. */
+  ai_share_materials: number;
   created_at: string;
   last_login_at: string | null;
 }

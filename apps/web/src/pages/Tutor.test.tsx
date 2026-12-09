@@ -1,8 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useGoals, useLessons, useStudyPlan, useWeekStats } from '../lib/queries';
-import { fakeGoal, fakeLesson, fakeMessage, fakePlan, fakeProposal, fakeSubject, fakeThread, fakeWeekStats, jsonError, renderWithProviders, sseResponse, stubApi } from '../test/utils';
+import { fakeGoal, fakeUser, fakeLesson, fakeMessage, fakePlan, fakeProposal, fakeSubject, fakeThread, fakeWeekStats, jsonError, renderWithProviders, sseResponse, stubApi } from '../test/utils';
 import { TutorPage } from './Tutor';
+
+let currentUser = fakeUser();
+vi.mock('../app/auth', () => ({ useUser: () => currentUser }));
+beforeEach(() => {
+  currentUser = fakeUser();
+});
 
 const CONFIG = { appName: 'EduMind', aiMode: 'demo', aiProvider: 'demonstração', googleEnabled: false, scraperSource: 'mock' };
 const base = (extra: Record<string, unknown> = {}) => ({
@@ -232,6 +238,41 @@ describe('TutorPage — aviso do que vai ao serviço de IA', () => {
     open();
     const notice = (await screen.findByText('O que o Tutor envia ao serviço de IA')).closest('details')!;
     expect(notice).not.toHaveTextContent(/metas dos próximos dias/);
+  });
+});
+
+describe('TutorPage — trechos dos materiais no aviso', () => {
+  it('o interruptor está no aviso e, ligado, a lista inclui os trechos', async () => {
+    stubApi(base({ 'GET /api/config': { ...CONFIG, aiMode: 'anthropic', aiProvider: 'Anthropic (Claude)' } }));
+    open();
+    const notice = (await screen.findByText('O que o Tutor envia ao serviço de IA')).closest('details')!;
+    expect(within(notice).getByRole('checkbox', { name: /trechos dos meus materiais/i })).toBeChecked();
+    expect(notice).toHaveTextContent(/trechos dos materiais da disciplina/);
+  });
+
+  it('com os trechos desligados o aviso não os lista', async () => {
+    currentUser = fakeUser({ aiShareMaterials: false });
+    stubApi(base({ 'GET /api/config': { ...CONFIG, aiMode: 'anthropic', aiProvider: 'Anthropic (Claude)' } }));
+    open();
+    const notice = (await screen.findByText('O que o Tutor envia ao serviço de IA')).closest('details')!;
+    expect(within(notice).getByRole('checkbox', { name: /trechos dos meus materiais/i })).not.toBeChecked();
+    expect(notice).not.toHaveTextContent(/trechos dos materiais da disciplina/);
+  });
+
+  it('desligar o interruptor manda o PATCH /me', async () => {
+    const api = stubApi(base({ 'GET /api/config': { ...CONFIG, aiMode: 'anthropic', aiProvider: 'Anthropic (Claude)' }, 'PATCH /api/me': () => ({ user: fakeUser({ aiShareMaterials: false }) }) }));
+    open();
+    const notice = (await screen.findByText('O que o Tutor envia ao serviço de IA')).closest('details')!;
+    await userEvent.click(within(notice).getByRole('checkbox'));
+    await waitFor(() => expect(api.called('PATCH /api/me')).toHaveLength(1));
+    expect(api.called('PATCH /api/me')[0]!.body).toEqual({ aiShareMaterials: false });
+  });
+
+  it('em demonstração não há aviso nem interruptor no Tutor (nada sai do servidor)', async () => {
+    stubApi(base());
+    open();
+    await screen.findByText(/Modo demonstração/);
+    expect(screen.queryByRole('checkbox', { name: /trechos dos meus materiais/i })).not.toBeInTheDocument();
   });
 });
 

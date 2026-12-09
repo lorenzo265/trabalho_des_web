@@ -53,6 +53,12 @@ export interface ProposalRefs {
 
 export type AiMode = 'demo' | 'openrouter' | 'anthropic';
 
+/**
+ * O modo aceita propostas de mudança (Claude, com ferramentas, e a demonstração, que reconhece frases). O OpenRouter é só de
+ * texto: os ids das propostas (`refs`) não têm uso nele e, por dado mínimo, nem saem do servidor.
+ */
+export const acceptsProposals = (mode: AiMode): boolean => mode !== 'openrouter';
+
 /** Cliente do Professor Tutor: devolve a resposta em pedaços de texto (streaming) e, se o modelo quiser, um pedido de proposta. */
 export interface LlmClient {
   /** `demo` = resposta simulada (sem chave); `openrouter` e `anthropic` = IA real. */

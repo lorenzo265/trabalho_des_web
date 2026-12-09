@@ -105,7 +105,7 @@ export function MaterialsTab({ subjectId }: { subjectId: number }) {
       )}
       {items.length === 0 ? (
         <Empty icon={<FolderOpen size={26} />} title="Nenhum material enviado" action={sendButton('Enviar .zip')}>
-          Envie o .zip desta disciplina que o favorito "EduMind ← LEX" baixou (Baixar materiais). Os arquivos ficam só na sua conta e o Tutor IA passa a usar o conteúdo deles nas respostas.
+          Envie o .zip desta disciplina que o favorito "EduMind ← LEX" baixou (Baixar materiais). Os arquivos ficam guardados na sua conta. Quando o Tutor usa uma IA real, trechos deles que combinam com a sua pergunta vão ao serviço de IA para ele responder; você pode desligar isso no Tutor ou no Perfil.
         </Empty>
       ) : (
         <>
