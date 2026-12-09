@@ -7,6 +7,7 @@ import { GoogleCard } from '../components/GoogleCard';
 import { InstallCard } from '../components/InstallCard';
 import { Page } from '../components/layout/Page';
 import { Tour } from '../components/layout/Tour';
+import { YourDataCard } from '../components/YourDataCard';
 import { Modal } from '../components/ui/Modal';
 import { Empty, Field, SkeletonList, Spinner } from '../components/ui/bits';
 import { useConfirm } from '../components/ui/Confirm';
@@ -188,6 +189,8 @@ export function ProfilePage() {
           </>
         )}
       </section>
+
+      <YourDataCard />
 
       <section className="card row-wrap" style={{ justifyContent: 'space-between' }}>
         <button className="btn btn-outline" onClick={() => setTour(true)}>

@@ -16,9 +16,6 @@ import type { StudentSituation } from '../situation';
  * a de quem lê é `activeAdjustments` (só os que ainda valem). O motor do plano confere de novo a cada leitura.
  */
 
-/** Ajustes vencidos há mais de 30 dias são apagados na hora de gravar um novo (uma instância só: não precisa de tarefa agendada). */
-const KEEP_EXPIRED_DAYS = 30;
-
 const dayLabel = (date: string) => `${weekdayName(date).split('-')[0]} ${dayMonth(date)}`;
 const hoursLabel = (minutes: number) => {
   const h = Math.floor(minutes / 60);
@@ -133,15 +130,12 @@ export function addAdjustment(
   }
 
   const endsOn = adjustmentEndsOn(s, adjustment);
-  let id = 0;
-  db.transaction(() => {
-    run(db, 'delete from plan_adjustments where user_id = ? and ends_on < ?', userId, addDays(s.today, -KEEP_EXPIRED_DAYS));
-    id = insert(
-      db,
-      'insert into plan_adjustments (user_id, payload, source, ends_on, created_at) values (?, ?, ?, ?, ?)',
-      userId, payload, source, endsOn, now,
-    );
-  })();
+  // Os vencidos há mais de 30 dias saem na rotina de retenção (modules/retention).
+  const id = insert(
+    db,
+    'insert into plan_adjustments (user_id, payload, source, ends_on, created_at) values (?, ?, ?, ?, ?)',
+    userId, payload, source, endsOn, now,
+  );
   return { item: { id, adjustment, label: adjustmentLabel(s, adjustment), endsOn, source }, created: true };
 }
 

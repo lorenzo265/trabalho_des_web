@@ -14,7 +14,7 @@ const sessions = (t: TestApp) => t.db.prepare('select * from sessions order by i
 describe('cadastro e login', () => {
   it('registra, devolve o usuário e grava cookie HttpOnly/SameSite=Strict', async () => {
     const res = await request(t.app).post('/api/auth/register').send({
-      name: 'Gustavo Peixoto', email: ' Gustavo@Exemplo.com ', password: 'senha-forte-1',
+      name: 'Gustavo Peixoto', email: ' Gustavo@Exemplo.com ', password: 'senha-forte-1', acceptPrivacy: true,
     });
     expect(res.status).toBe(201);
     expect(res.body.user).toMatchObject({ name: 'Gustavo Peixoto', email: 'gustavo@exemplo.com', role: 'user', weeklyGoalMinutes: 600 });
@@ -27,14 +27,28 @@ describe('cadastro e login', () => {
     expect(cookie).not.toMatch(/Secure/);
   });
 
+  it('exige o aceite do aviso de privacidade: sem a caixa (ou com false) é 422 e nada é criado; com ela, grava quando', async () => {
+    const base = { name: 'Ana Paula', email: 'ana@x.com', password: 'senha-forte-1' };
+    for (const extra of [{}, { acceptPrivacy: false }, { acceptPrivacy: 'true' }]) {
+      const res = await request(t.app).post('/api/auth/register').send({ ...base, ...extra });
+      expect(res.status).toBe(422);
+      expect(res.body.error.message).toMatch(/aviso de privacidade/);
+    }
+    expect(t.db.prepare('select count(*) c from users').get()).toEqual({ c: 0 });
+
+    t.clock.advance(MINUTE);
+    expect((await request(t.app).post('/api/auth/register').send({ ...base, acceptPrivacy: true })).status).toBe(201);
+    expect(t.db.prepare('select privacy_accepted_at p from users').get()).toEqual({ p: '2026-10-23T15:01:00.000Z' });
+  });
+
   it('cookie Secure quando COOKIE_SECURE=true', async () => {
     const s = makeApp({ config: { cookieSecure: true } });
-    const res = await request(s.app).post('/api/auth/register').send({ name: 'Ana Paula', email: 'ana@x.com', password: 'senha-forte-1' });
+    const res = await request(s.app).post('/api/auth/register').send({ name: 'Ana Paula', email: 'ana@x.com', password: 'senha-forte-1', acceptPrivacy: true });
     expect(String(res.headers['set-cookie'])).toMatch(/Secure/);
   });
 
   it('só o sha256 do token vai ao banco; senha com scrypt', async () => {
-    const res = await request(t.app).post('/api/auth/register').send({ name: 'Ana Paula', email: 'ana@x.com', password: 'senha-forte-1' });
+    const res = await request(t.app).post('/api/auth/register').send({ name: 'Ana Paula', email: 'ana@x.com', password: 'senha-forte-1', acceptPrivacy: true });
     const token = /edumind_session=([^;]+)/.exec(String(res.headers['set-cookie']))![1]!;
     expect(token.length).toBeGreaterThanOrEqual(43); // 32 bytes em base64url
     const [s] = sessions(t);
@@ -46,11 +60,11 @@ describe('cadastro e login', () => {
   });
 
   it('valida entradas com 422 e mensagem em português', async () => {
-    const bad = await request(t.app).post('/api/auth/register').send({ name: 'Ana', email: 'nao-e-email', password: 'curta' });
+    const bad = await request(t.app).post('/api/auth/register').send({ name: 'Ana', email: 'nao-e-email', password: 'curta', acceptPrivacy: true });
     expect(bad.status).toBe(422);
     expect(bad.body.error.code).toBe('validation_error');
     expect(bad.body.error.message).toMatch(/[Ee]-mail|senha/);
-    const short = await request(t.app).post('/api/auth/register').send({ name: 'Ana', email: 'a@x.com', password: 'curta' });
+    const short = await request(t.app).post('/api/auth/register').send({ name: 'Ana', email: 'a@x.com', password: 'curta', acceptPrivacy: true });
     expect(short.body.error.message).toMatch(/pelo menos 8 caracteres/);
     const empty = await request(t.app).post('/api/auth/login').send({});
     expect(empty.status).toBe(422);
@@ -58,7 +72,7 @@ describe('cadastro e login', () => {
 
   it('e-mail repetido = 409 (sem diferenciar caixa)', async () => {
     await signup(t.app, { email: 'dup@x.com' });
-    const res = await request(t.app).post('/api/auth/register').send({ name: 'Outro', email: 'DUP@x.com', password: 'senha-forte-1' });
+    const res = await request(t.app).post('/api/auth/register').send({ name: 'Outro', email: 'DUP@x.com', password: 'senha-forte-1', acceptPrivacy: true });
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('email_taken');
   });
@@ -188,7 +202,7 @@ describe('log de acesso e sessões por dispositivo', () => {
   });
 
   it('o cookie antigo não funciona depois do logout, mesmo reenviado', async () => {
-    const reg = await request(t.app).post('/api/auth/register').send({ name: 'Ana Paula', email: 'ana@x.com', password: 'senha-forte-1' });
+    const reg = await request(t.app).post('/api/auth/register').send({ name: 'Ana Paula', email: 'ana@x.com', password: 'senha-forte-1', acceptPrivacy: true });
     const cookie = String(reg.headers['set-cookie']).split(';')[0]!;
     expect((await request(t.app).get('/api/me').set('Cookie', cookie)).status).toBe(200);
     await request(t.app).post('/api/auth/logout').set('Cookie', cookie);
@@ -282,10 +296,10 @@ describe('log de acesso e sessões por dispositivo', () => {
 
   it('X-Forwarded-For só vale com TRUST_PROXY=true', async () => {
     const plain = makeApp();
-    await request(plain.app).post('/api/auth/register').set('X-Forwarded-For', '203.0.113.9').send({ name: 'Ana Paula', email: 'a@x.com', password: 'senha-forte-1' });
+    await request(plain.app).post('/api/auth/register').set('X-Forwarded-For', '203.0.113.9').send({ name: 'Ana Paula', email: 'a@x.com', password: 'senha-forte-1', acceptPrivacy: true });
     expect((plain.db.prepare('select ip from access_logs').get() as any).ip).not.toBe('203.0.113.9');
     const proxied = makeApp({ config: { trustProxy: true } });
-    await request(proxied.app).post('/api/auth/register').set('X-Forwarded-For', '203.0.113.9').send({ name: 'Ana Paula', email: 'a@x.com', password: 'senha-forte-1' });
+    await request(proxied.app).post('/api/auth/register').set('X-Forwarded-For', '203.0.113.9').send({ name: 'Ana Paula', email: 'a@x.com', password: 'senha-forte-1', acceptPrivacy: true });
     expect((proxied.db.prepare('select ip from access_logs').get() as any).ip).toBe('203.0.113.9');
   });
 });

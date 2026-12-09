@@ -30,8 +30,23 @@ export const registerInputSchema = z.object({
     .string()
     .min(LIMITS.passwordMin, `A senha precisa ter pelo menos ${LIMITS.passwordMin} caracteres.`)
     .max(LIMITS.passwordMax, `A senha é longa demais (máximo ${LIMITS.passwordMax}).`),
+  /** O aluno leu o aviso de privacidade (/privacidade). Sem isso não há conta: a caixa da tela é obrigatória. */
+  acceptPrivacy: z.literal(true, { error: 'Para criar a conta, marque que leu o aviso de privacidade.' }),
 });
 export type RegisterInput = z.infer<typeof registerInputSchema>;
+
+/** Conta nova pelo Google: o aviso de privacidade é mostrado e aceito antes de a conta ser criada. */
+export const googleSignupInputSchema = z.object({
+  acceptPrivacy: z.literal(true, { error: 'Para criar a conta, marque que leu o aviso de privacidade.' }),
+});
+export type GoogleSignupInput = z.infer<typeof googleSignupInputSchema>;
+
+export const googleSignupResponseSchema = z.object({ user: userSchema, next: z.string() });
+export type GoogleSignupResponse = z.infer<typeof googleSignupResponseSchema>;
+
+/** O que a tela do aviso mostra enquanto a conta Google espera para ser criada. */
+export const googleSignupPendingSchema = z.object({ email: z.string(), name: z.string() });
+export type GoogleSignupPending = z.infer<typeof googleSignupPendingSchema>;
 
 export const loginInputSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email('E-mail inválido.')),
@@ -45,6 +60,16 @@ export const profilePatchSchema = z.object({
   weeklyGoalMinutes: z.number().int().min(LIMITS.weeklyGoalMinutesMin).max(LIMITS.weeklyGoalMinutesMax).optional(),
 });
 export type ProfilePatch = z.infer<typeof profilePatchSchema>;
+
+/**
+ * Apagar a própria conta: conta com senha confirma com a senha; conta só do Google (sem senha), digitando o próprio
+ * e-mail. O servidor decide qual dos dois vale (`hasPassword`); o outro campo é ignorado.
+ */
+export const deleteAccountInputSchema = z.object({
+  password: z.string().max(200).optional(),
+  email: z.string().max(200).optional(),
+});
+export type DeleteAccountInput = z.infer<typeof deleteAccountInputSchema>;
 
 export const authResponseSchema = z.object({ user: userSchema });
 export type AuthResponse = z.infer<typeof authResponseSchema>;

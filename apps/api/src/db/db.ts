@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
-import { accessSync, constants, existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { accessSync, constants, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 
 export type Db = Database.Database;
 
@@ -9,7 +9,7 @@ export type Db = Database.Database;
  * arquivo é a posição, e arquivo que já chegou na main não muda de nome, conteúdo nem lugar (test/migrations.test.ts confere
  * o que dá para conferir sem o histórico).
  */
-export const MIGRATIONS: readonly string[] = ['schema.sql', '002-change-events.sql', '003-grades.sql', '004-lex-sessions.sql', '005-google.sql', '006-materials.sql', '007-study-profile.sql', '008-plan-adjustments.sql', '009-proposals.sql', '010-lex-ownership.sql', '011-metas-vinculo.sql'];
+export const MIGRATIONS: readonly string[] = ['schema.sql', '002-change-events.sql', '003-grades.sql', '004-lex-sessions.sql', '005-google.sql', '006-materials.sql', '007-study-profile.sql', '008-plan-adjustments.sql', '009-proposals.sql', '010-lex-ownership.sql', '011-metas-vinculo.sql', '012-privacidade.sql'];
 
 /**
  * Aplica as migrações pendentes, cada uma na sua transação. Idempotente.
@@ -48,6 +48,25 @@ function backupBeforeMigrating(db: Db, path: string): void {
   if (!existsSync(copy)) db.prepare('vacuum into ?').run(copy);
 }
 
+/** Cópias `.antes-da-v*` que ficam ao lado do banco (ADR 0002): as 2 mais recentes. */
+export const KEEP_DB_BACKUPS = 2;
+
+/**
+ * Apaga as cópias de antes de migrar além das `KEEP_DB_BACKUPS` mais recentes (a mais recente é a de maior N). Roda depois
+ * de migrar, então a cópia desta subida já existe. Devolve os nomes apagados.
+ */
+export function pruneBackups(path: string, keep = KEEP_DB_BACKUPS): string[] {
+  const dir = dirname(resolve(path));
+  const prefix = `${basename(path)}.antes-da-v`;
+  const copies = readdirSync(dir)
+    .map((name) => ({ name, n: name.startsWith(prefix) && /^\d+$/.test(name.slice(prefix.length)) ? Number(name.slice(prefix.length)) : NaN }))
+    .filter((c) => !Number.isNaN(c.n))
+    .sort((a, b) => b.n - a.n);
+  const old = copies.slice(keep).map((c) => c.name);
+  for (const name of old) rmSync(join(dir, name), { force: true });
+  return old;
+}
+
 /** Abre (criando a pasta, se preciso) e migra o banco. `:memory:` serve para testes. */
 export function openDb(path: string): Db {
   const inMemory = path === ':memory:';
@@ -72,6 +91,7 @@ export function openDb(path: string): Db {
     backupBeforeMigrating(db, path);
   }
   migrate(db);
+  if (!inMemory) pruneBackups(path);
   return db;
 }
 

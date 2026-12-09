@@ -46,9 +46,17 @@ _Evite:_ trabalho pronto, concluído, feito.
 Disciplina que o LEX deixou de trazer, em geral no fim do semestre. Nunca é apagada sozinha: aparece recolhida em Disciplinas, com as notas e os trabalhos, e o aluno pode excluí-la.
 _Evite:_ disciplina arquivada, concluída, antiga.
 
-**Prazo de guarda** (`apps/api/src/modules/retention`, ADR 0002, a partir da fase 4)
+**Prazo de guarda** (`apps/api/src/modules/retention`, ADR 0002)
 Tempo máximo que o app guarda um tipo de dado, apagado por uma rotina diária. Conversas, materiais, tópicos e metas ficam até o aluno apagá-los ou apagar a conta. Não confundir com o prazo de um trabalho.
 _Evite:_ expiração, TTL, limpeza.
+
+**Seus dados** (`apps/api/src/modules/account`, ADR 0002)
+Os dois direitos do aluno sobre a própria conta, no Perfil: "Baixar meus dados" (`exportAccount`, arquivo JSON com `version`, sem senha nem segredo) e "Apagar minha conta" (`deleteAccount`, o único caminho de exclusão, também usado pelo admin). Apagar tira do disco os arquivos de material, do índice de busca o texto deles e do registro de acessos o nome, o e-mail e o IP.
+_Evite:_ exportar, excluir usuário.
+
+**Aviso de privacidade** (`/privacidade`, `users.privacy_accepted_at`)
+Página pública que diz o que o app guarda, por quanto tempo, para onde vai e como exercer os direitos. O aluno marca "Li o aviso de privacidade" para criar a conta (por senha ou pelo Google; no Google a conta só nasce depois disso).
+_Evite:_ termos de uso, política de privacidade.
 
 **Teto diário de IA** (`AI_DAILY_LIMIT`, `apps/api/src/config.ts`, ADR 0003, a partir da fase 5)
 Número máximo de perguntas ao Tutor por aluno por dia, 30 por padrão, contado num registro que sobrevive a deploy e à exclusão de conversas. Vale só com provedor real de IA.

@@ -103,15 +103,16 @@ describe('gestão de usuários e salvaguardas', () => {
     expect((await admin.get('/api/admin/overview')).status).toBe(403); // o primeiro já não é admin
   });
 
-  it('exclui usuário: mantém o log de acessos (cópia de nome/e-mail) com logout admin', async () => {
+  it('exclui usuário: o log de acessos fica anonimizado (sem nome, e-mail nem IP), com logout admin', async () => {
     const admin = await adminAgent(t);
     const { user, agent } = await signup(t.app, { name: 'Ana Paula', email: 'ana@x.com' });
     t.clock.advance(HOUR);
     expect((await admin.delete(`/api/admin/users/${user.id}`)).status).toBe(204);
     expect((await agent.get('/api/me')).status).toBe(401);
     expect((await admin.delete(`/api/admin/users/${user.id}`)).status).toBe(404);
-    const log = t.db.prepare('select * from access_logs where user_email = ?').get('ana@x.com') as any;
-    expect(log).toMatchObject({ user_id: null, user_name: 'Ana Paula', logout_reason: 'admin', logout_at: '2026-10-23T16:00:00.000Z' });
+    expect(t.db.prepare('select count(*) c from access_logs where user_email = ?').get('ana@x.com')).toEqual({ c: 0 });
+    const log = t.db.prepare("select * from access_logs where logout_reason = 'admin'").get() as any;
+    expect(log).toMatchObject({ user_id: null, user_name: 'Conta apagada', user_email: '', ip: null, logout_at: '2026-10-23T16:00:00.000Z' });
     expect(t.db.prepare('select count(*) c from sessions where user_id = ?').get(user.id)).toEqual({ c: 0 });
   });
 });

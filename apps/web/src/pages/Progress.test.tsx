@@ -18,7 +18,7 @@ const routes = (extra: Record<string, unknown> = {}) => ({
 
 /** Cronômetro que começou `hours` horas antes do "agora" fixo do teste. */
 const startTimer = (hours: number) =>
-  localStorage.setItem('edumind_timer', JSON.stringify({ subjectId: 1, startedAt: new Date(NOW.getTime() - hours * 3600_000).toISOString() }));
+  localStorage.setItem('edumind_timer_1', JSON.stringify({ subjectId: 1, startedAt: new Date(NOW.getTime() - hours * 3600_000).toISOString() }));
 
 describe('Progresso: limites vêm de packages/contracts', () => {
   beforeEach(() => {
@@ -64,6 +64,17 @@ describe('Progresso: limites vêm de packages/contracts', () => {
   });
 
   describe('cronômetro', () => {
+    it('a chave leva o id do aluno: o cronômetro de outro aluno do aparelho não aparece, e a chave antiga é descartada', async () => {
+      localStorage.setItem('edumind_timer', JSON.stringify({ subjectId: 1, startedAt: new Date(NOW.getTime() - 3600_000).toISOString() }));
+      localStorage.setItem('edumind_timer_2', JSON.stringify({ subjectId: 1, startedAt: new Date(NOW.getTime() - 3600_000).toISOString() }));
+      stubApi(routes());
+      renderWithProviders(<ProgressPage />);
+      expect(await screen.findByRole('button', { name: /Iniciar/ })).toBeInTheDocument(); // aluno 1: sem cronômetro rodando
+      expect(screen.queryByRole('button', { name: /Parar e salvar/ })).not.toBeInTheDocument();
+      expect(localStorage.getItem('edumind_timer')).toBeNull();
+      expect(localStorage.getItem('edumind_timer_2')).not.toBeNull(); // o do outro aluno não é mexido
+    });
+
     it('até 12 h salva direto, com os minutos medidos', async () => {
       startTimer(2);
       const api = stubApi(routes({ 'POST /api/study-sessions': { ...session, minutes: 120 } }));
@@ -89,7 +100,7 @@ describe('Progresso: limites vêm de packages/contracts', () => {
       expect(within(dialog).getByLabelText('Dia')).toHaveValue('2026-11-05'); // o cronômetro começou ontem às 23h
       expect(api.called('POST /api/study-sessions')).toHaveLength(0);
       // o tempo não fica preso no aparelho: o cronômetro foi encerrado
-      expect(localStorage.getItem('edumind_timer')).toBeNull();
+      expect(localStorage.getItem('edumind_timer_1')).toBeNull();
       expect(screen.queryByRole('button', { name: /Parar e salvar/ })).not.toBeInTheDocument();
 
       // o aluno corrige para o que estudou de verdade e salva

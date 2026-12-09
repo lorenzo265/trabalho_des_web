@@ -21,7 +21,7 @@ export type Strategy = 'network' | 'page' | 'static' | 'data';
 
 /**
  * Rotas da API que nunca ficam guardadas no aparelho: área do admin (dados de outras pessoas), sessão do LEX, estado da
- * sincronização (mostraria "sincronizando" velho), saúde, arquivos baixados (.ics, .csv) e login (o login com Google
+ * sincronização (mostraria "sincronizando" velho), saúde, arquivos baixados (.ics, .csv, a exportação da conta) e login (o login com Google
  * é uma navegação que sai para o Google e volta: o navegador cuida dela sozinho).
  */
 const NEVER_STORE = [
@@ -29,6 +29,7 @@ const NEVER_STORE = [
   /^\/api\/lex(\/|$)/,
   /^\/api\/sync(\/|$)/,
   /^\/api\/auth(\/|$)/,
+  /^\/api\/me\/export$/, // "Baixar meus dados": é tudo da conta, nunca fica guardado no aparelho
   /^\/api\/health$/,
   /\.(ics|csv)$/,
 ];

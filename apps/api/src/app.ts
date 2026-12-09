@@ -11,6 +11,7 @@ import { errorHandler, notFoundHandler } from './middleware/errors';
 import { originCheck } from './middleware/origin';
 import { securityHeaders, webHeaders } from './middleware/security';
 import { createAccessService } from './modules/access/service';
+import { accountRoutes } from './modules/account';
 import { adminRoutes } from './modules/admin/routes';
 import { createGoogleClient } from './modules/auth/google';
 import { googleRoutes } from './modules/auth/google-routes';
@@ -98,6 +99,7 @@ export function createApp(deps: AppDeps): Express {
   });
   api.use(
     authRoutes(ctx),
+    accountRoutes(ctx),
     googleRoutes(ctx),
     adminRoutes(ctx),
     subjectRoutes(ctx),

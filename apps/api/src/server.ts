@@ -6,6 +6,7 @@ import { openDb } from './db/db';
 import { bootstrapAdmin } from './modules/auth/users';
 import type { LlmClient } from './modules/chat/llm';
 import { pickLlm } from './modules/chat/select';
+import { startRetention } from './modules/retention';
 import { recoverStaleSyncs } from './modules/sync/import';
 
 const config = loadConfig();
@@ -50,6 +51,7 @@ const app = createApp({ db, config, llm, scrape });
 const { sweepExpired } = app.locals.services as { sweepExpired: () => number };
 sweepExpired();
 setInterval(sweepExpired, 5 * MINUTE).unref();
+startRetention(db, config, systemClock); // prazos de guarda (ADR 0002): na partida e a cada 24 h
 
 const server = app.listen(config.port, () => {
   console.log(`[api] ${config.appName} em http://localhost:${config.port} · tutor: ${llm.mode} · fonte: ${config.scraperSource}`);

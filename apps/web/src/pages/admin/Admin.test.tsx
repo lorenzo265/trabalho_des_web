@@ -102,12 +102,12 @@ describe('AdminUsersPage', () => {
     expect(api.called('PATCH /api/admin/users/2')[0]!.body).toEqual({ role: 'admin' });
   });
 
-  it('excluir pede confirmação, avisa que o histórico de acessos é mantido e confirma com aviso', async () => {
+  it('excluir pede confirmação, avisa que o histórico de acessos fica anonimizado e confirma com aviso', async () => {
     let items = [me, maria];
     const api = stubApi({ 'GET /api/admin/users': () => ({ items, total: items.length }), 'DELETE /api/admin/users/2': () => ((items = [me]), null) });
     renderWithProviders(<AdminUsersPage />);
     await userEvent.click(await screen.findByRole('button', { name: 'Excluir Maria Souza' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('O histórico de acessos é mantido.');
+    expect(screen.getByRole('dialog')).toHaveTextContent('o histórico de acessos fica sem nome, e-mail e IP.');
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir' }));
     await waitFor(() => expect(api.called('DELETE /api/admin/users/2')).toHaveLength(1));
     expect(await screen.findByText('Usuário excluído.')).toBeInTheDocument();

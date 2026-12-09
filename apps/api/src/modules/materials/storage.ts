@@ -54,3 +54,8 @@ export function purgeSubjectMaterials(db: Db, config: Pick<ApiConfig, 'materials
   deleteChunks(db, ids);
   removeMaterialFiles(config, userId, ids);
 }
+
+/** Apaga a pasta de arquivos de um aluno inteira (conta apagada). Não falha se ela não existe. */
+export function removeUserMaterialDir(config: Pick<ApiConfig, 'materialsDir'>, userId: number): void {
+  rmSync(join(config.materialsDir, String(userId)), { recursive: true, force: true });
+}

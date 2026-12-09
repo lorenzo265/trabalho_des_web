@@ -38,7 +38,7 @@ export function authRoutes(ctx: Ctx): Router {
     const passwordHash = await hashPassword(input.password);
     let user;
     try {
-      user = insertUser(db, { name: input.name, email: input.email, passwordHash, createdAt: ctx.now() });
+      user = insertUser(db, { name: input.name, email: input.email, passwordHash, privacyAcceptedAt: ctx.now(), createdAt: ctx.now() });
     } catch (e) {
       if ((e as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE') {
         throw new HttpError(409, 'email_taken', 'Este e-mail já está cadastrado.');

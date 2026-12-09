@@ -252,7 +252,7 @@ const ctx = await freshContext();
 page = await ctx.newPage();
 
 await step('Trabalhos mostra o favorito "EduMind ← LEX" para arrastar e o link do LEX', async () => {
-  const reg = await page.request.post(`${BASE}/api/auth/register`, { data: USER });
+  const reg = await page.request.post(`${BASE}/api/auth/register`, { data: { ...USER, acceptPrivacy: true } });
   assert(reg.status() === 201, `cadastro: ${reg.status()}`);
   await page.goto(`${BASE}/trabalhos`);
   await skipTour(page);

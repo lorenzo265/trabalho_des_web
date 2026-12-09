@@ -16,6 +16,8 @@ export interface UserRow {
   weekly_goal_minutes: number;
   created_at: string;
   last_login_at: string | null;
+  /** Quando marcou o aviso de privacidade ao criar a conta; `null` em conta anterior ao aviso. */
+  privacy_accepted_at: string | null;
 }
 
 export interface SessionRow {

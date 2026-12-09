@@ -13,9 +13,8 @@ import { useToast } from '../components/ui/Toast';
 import { addDays, formatDateBR, formatDayMonthLong, formatDuration, formatHours, formatMinutes, todayLocal, toLocalDate, weekdayShort, weekStartOf } from '../lib/dates';
 import { HELP } from '../lib/help';
 import { useLogStudySession, useStudySessionMutations, useStudySessions, useSubjects, useUpdateProfile, useWeekStats } from '../lib/queries';
-import { storage } from '../lib/storage';
+import { OLD_STUDY_TIMER_KEY, storage, studyTimerKey } from '../lib/storage';
 
-const TIMER_KEY = 'edumind_timer';
 interface TimerState {
   subjectId: number;
   startedAt: string;
@@ -27,9 +26,10 @@ interface ManualPrefill {
   minutes: number;
 }
 
-function readTimer(): TimerState | null {
+function readTimer(key: string): TimerState | null {
+  storage.remove(OLD_STUDY_TIMER_KEY);
   try {
-    const raw = storage.get(TIMER_KEY);
+    const raw = storage.get(key);
     return raw ? (JSON.parse(raw) as TimerState) : null;
   } catch {
     return null;
@@ -37,11 +37,12 @@ function readTimer(): TimerState | null {
 }
 
 function StudyTimer() {
+  const timerStorageKey = studyTimerKey(useUser().id);
   const subjects = useSubjects();
   const log = useLogStudySession();
   const toast = useToast();
   const [search] = useSearchParams();
-  const [timer, setTimer] = useState<TimerState | null>(readTimer);
+  const [timer, setTimer] = useState<TimerState | null>(() => readTimer(timerStorageKey));
   const [subjectId, setSubjectId] = useState<number>(Number(search.get('subject')) || 0);
   const [now, setNow] = useState(() => Date.now());
   const [manual, setManual] = useState(false);
@@ -64,7 +65,7 @@ function StudyTimer() {
   function start() {
     if (!subjectId) return;
     const t = { subjectId, startedAt: new Date().toISOString() };
-    storage.set(TIMER_KEY, JSON.stringify(t));
+    storage.set(timerStorageKey, JSON.stringify(t));
     setNow(Date.now());
     setTimer(t);
   }
@@ -76,7 +77,7 @@ function StudyTimer() {
       // Cronômetro esquecido ligado: a API só aceita até 12 h por sessão. Em vez de falhar e deixar o tempo preso no
       // aparelho, abre o registro manual com o limite, para o aluno corrigir o tempo.
       const day = toLocalDate(new Date(timer.startedAt));
-      storage.remove(TIMER_KEY);
+      storage.remove(timerStorageKey);
       setTimer(null);
       setPrefill({ subjectId: timer.subjectId, day, minutes: LIMITS.studyMinutesMax });
       setManual(true);
@@ -85,7 +86,7 @@ function StudyTimer() {
     try {
       await log.mutateAsync({ subjectId: timer.subjectId, startedAt: timer.startedAt, day: toLocalDate(new Date(timer.startedAt)), minutes });
       toast.show(`Sessão registrada: ${formatMinutes(minutes)}.`);
-      storage.remove(TIMER_KEY);
+      storage.remove(timerStorageKey);
       setTimer(null);
     } catch (e) {
       toast.error(e);
@@ -93,7 +94,7 @@ function StudyTimer() {
   }
 
   function discard() {
-    storage.remove(TIMER_KEY);
+    storage.remove(timerStorageKey);
     setTimer(null);
   }
 

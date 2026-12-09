@@ -102,6 +102,22 @@ describe('migrar sem perder dados', () => {
     expect(readdirSync(tmpDir()).filter((f) => f.includes('.antes-da-v'))).toEqual([`edumind.db.antes-da-v${MIGRATIONS.length}`]);
   });
 
+  it('depois de migrar, ficam só as 2 cópias mais recentes (as outras, de versões antigas, são apagadas)', () => {
+    const path = join(tmpDir(), 'edumind.db');
+    const old = new Database(path);
+    migrate(old, MIGRATIONS.slice(0, -1));
+    old.prepare("insert into users (email, name, password_hash, created_at) values ('a@b.c', 'A', 'x', '2026-01-01')").run();
+    old.close();
+    for (const v of [2, 3, 7, MIGRATIONS.length - 1]) writeFileSync(`${path}.antes-da-v${v}`, `copia ${v}`);
+    writeFileSync(join(tmpDir(), 'outro.db.antes-da-v1'), 'de outro banco'); // não é deste banco: fica
+    writeFileSync(`${path}.antes-da-vX`, 'nome estranho'); // sem número de versão: fica
+
+    openDb(path).close();
+    const kept = readdirSync(tmpDir()).filter((f) => f.startsWith('edumind.db.antes-da-v')).sort();
+    expect(kept).toEqual([`edumind.db.antes-da-v${MIGRATIONS.length}`, `edumind.db.antes-da-v${MIGRATIONS.length - 1}`, 'edumind.db.antes-da-vX'].sort());
+    expect(existsSync(join(tmpDir(), 'outro.db.antes-da-v1'))).toBe(true);
+  });
+
   it('migração 8: trabalhos que já tinham peso diferente de 1 contam como "peso informado"; os demais não', () => {
     const db = new Database(':memory:');
     migrate(db, MIGRATIONS.slice(0, 7));
