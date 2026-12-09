@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 import { fakeAssignment, fakeLesson, fakeSyncRun, renderWithProviders, stubApi } from '../test/utils';
 import { LessonsPage } from './Lessons';
 
-const CONFIG = { appName: 'EduMind', aiMode: 'demo', googleEnabled: false, scraperSource: 'mock' };
+const CONFIG = { appName: 'EduMind', aiMode: 'demo', aiProvider: 'demonstração', googleEnabled: false, scraperSource: 'mock' };
 const idle = { source: 'mock', current: null, last: null };
 
 function routes(extra: Record<string, unknown> = {}) {

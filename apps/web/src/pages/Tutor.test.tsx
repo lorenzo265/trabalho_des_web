@@ -4,7 +4,7 @@ import { useGoals, useLessons, useStudyPlan, useWeekStats } from '../lib/queries
 import { fakeGoal, fakeLesson, fakeMessage, fakePlan, fakeProposal, fakeSubject, fakeThread, fakeWeekStats, jsonError, renderWithProviders, sseResponse, stubApi } from '../test/utils';
 import { TutorPage } from './Tutor';
 
-const CONFIG = { appName: 'EduMind', aiMode: 'demo', googleEnabled: false, scraperSource: 'mock' };
+const CONFIG = { appName: 'EduMind', aiMode: 'demo', aiProvider: 'demonstração', googleEnabled: false, scraperSource: 'mock' };
 const base = (extra: Record<string, unknown> = {}) => ({
   'GET /api/config': CONFIG,
   'GET /api/subjects': { items: [fakeSubject({ id: 1, name: 'Banco de Dados' }), fakeSubject({ id: 2, name: 'Redes' })] },
@@ -211,14 +211,27 @@ describe('TutorPage — falhas e interrupção', () => {
 });
 
 describe('TutorPage — aviso do que vai ao serviço de IA', () => {
-  it.each(['anthropic', 'openrouter'])('com a IA real (%s) o aviso lista o que é enviado: notas e trechos dos materiais incluídos', async (aiMode) => {
-    stubApi(base({ 'GET /api/config': { ...CONFIG, aiMode } }));
+  it.each([
+    ['anthropic', 'Anthropic (Claude)'],
+    ['openrouter', 'OpenRouter: meta/modelo-x'],
+  ])('com a IA real (%s) o aviso cita o provedor pelo nome e lista o que é enviado', async (aiMode, aiProvider) => {
+    stubApi(base({ 'GET /api/config': { ...CONFIG, aiMode, aiProvider } }));
     open();
     const summary = await screen.findByText('O que o Tutor envia ao serviço de IA');
-    expect(summary.closest('details')).toHaveTextContent(/seus trabalhos com as notas \(e a média/);
-    expect(summary.closest('details')).toHaveTextContent(/trechos dos materiais/);
-    expect(summary.closest('details')).toHaveTextContent(/e-mail, seu sobrenome e sua senha não são enviados/);
+    const notice = summary.closest('details')!;
+    expect(notice).toHaveTextContent(`envia ao serviço de IA (${aiProvider})`);
+    expect(notice).toHaveTextContent(/seus trabalhos com prazos e notas/);
+    expect(notice).toHaveTextContent(/o resultado do seu diagnóstico de estudo/);
+    expect(notice).toHaveTextContent(/trechos dos materiais/);
+    expect(notice).toHaveTextContent(/e-mail, seu sobrenome e sua senha não são enviados/);
     expect(screen.queryByText(/Modo demonstração/)).not.toBeInTheDocument();
+  });
+
+  it('só o Claude recebe a lista de ids das propostas; o OpenRouter não', async () => {
+    stubApi(base({ 'GET /api/config': { ...CONFIG, aiMode: 'openrouter', aiProvider: 'OpenRouter: meta/modelo-x' } }));
+    open();
+    const notice = (await screen.findByText('O que o Tutor envia ao serviço de IA')).closest('details')!;
+    expect(notice).not.toHaveTextContent(/metas dos próximos dias/);
   });
 });
 

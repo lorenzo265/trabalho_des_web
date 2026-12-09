@@ -18,6 +18,7 @@ import { authRoutes } from './modules/auth/routes';
 import { calendarRoutes } from './modules/calendar/routes';
 import { changeRoutes } from './modules/changes/routes';
 import { chatRoutes } from './modules/chat/routes';
+import { aiProviderLabel } from './modules/chat/select';
 import { goalRoutes } from './modules/goals/routes';
 import { gradeRoutes } from './modules/grades/routes';
 import { lessonRoutes } from './modules/lessons/routes';
@@ -91,6 +92,7 @@ export function createApp(deps: AppDeps): Express {
     res.json({
       appName: config.appName,
       aiMode: ctx.llm.mode,
+      aiProvider: aiProviderLabel(ctx.llm.mode, config),
       googleEnabled: ctx.google !== null,
       scraperSource: config.scraperSource,
       lexUrl: config.scraperSource === 'portal' ? config.portalUrl : null,

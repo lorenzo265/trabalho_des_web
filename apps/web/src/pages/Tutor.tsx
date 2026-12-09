@@ -11,7 +11,7 @@ import { Modal } from '../components/ui/Modal';
 import { Empty, ErrorState, SkeletonList } from '../components/ui/bits';
 import { useToast } from '../components/ui/Toast';
 import { relativeTime } from '../lib/dates';
-import { AI_NOTICE, HELP } from '../lib/help';
+import { aiNotice, HELP } from '../lib/help';
 import { useConfig, useInvalidateDomains, useProposals, useSubjects, useThread, useThreadMutations, useThreads } from '../lib/queries';
 import { streamChat } from '../lib/sse';
 
@@ -298,7 +298,7 @@ export function TutorPage() {
           {config.data && config.data.aiMode !== 'demo' && (
             <details className="ai-notice">
               <summary>O que o Tutor envia ao serviço de IA</summary>
-              <p>{AI_NOTICE}</p>
+              <p>{aiNotice({ mode: config.data.aiMode, provider: config.data.aiProvider })}</p>
             </details>
           )}
 

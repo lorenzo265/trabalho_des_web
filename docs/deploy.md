@@ -184,8 +184,8 @@ que o código deixa de usá-la (assim dá para voltar ao deploy anterior), e pre
 - **Privacidade (LGPD):** a sessão do LEX equivale a uma senha enquanto vale. Informe os alunos do que é guardado e que podem
   desconectar a qualquer momento. Com o Tutor em IA real (Claude ou OpenRouter), cada pergunta envia ao provedor: primeiro nome, nível,
   disciplina, tópicos, aulas, trabalhos **com as notas**, plano de hoje, **trechos dos materiais** da disciplina e as últimas 12 mensagens;
-  e-mail, sobrenome e senha não vão. A tela do Tutor mostra esse aviso ao aluno (`AI_NOTICE`, em `apps/web/src/lib/help.ts`): mantenha-o
-  igual ao pedido montado em `apps/api/src/modules/chat/turn.ts`. Confira nos termos do provedor escolhido a retenção dos dados da API.
+  e-mail, sobrenome e senha não vão. A tela do Tutor mostra esse aviso ao aluno, com o nome do provedor (`aiNotice`, em `apps/web/src/lib/help.ts`): a lista vem de
+  `AI_DATA_FIELDS` (`packages/contracts/src/ai.ts`), e um teste da API a compara com o pedido montado em `apps/api/src/modules/chat/turn.ts`. Confira nos termos do provedor escolhido a retenção dos dados da API.
 - **Custo do Tutor com Claude (estimativa, não medida):** com `claude-opus-5-5` e `effort` `low`, cerca de US$ 0,02 a 0,04 por pergunta
   (US$ 24 a 44 por mil), de 3 a 6 vezes o padrão atual do OpenRouter (Haiku). A estimativa vem de uma amostra de prompt de ~3.700 tokens de
   entrada e ~600 a 1.400 de saída, a preços da lista de novembro de 2026. **A medição com chave real está pendente para o grupo:** antes de

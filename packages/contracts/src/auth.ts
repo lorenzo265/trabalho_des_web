@@ -53,6 +53,11 @@ export const appConfigSchema = z.object({
   appName: z.string(),
   /** `demo` = tutor de demonstração (sem chave); `openrouter` ou `anthropic` = IA real. */
   aiMode: z.enum(['demo', 'openrouter', 'anthropic']),
+  /**
+   * Quem recebe os dados do Tutor, em palavras: `Anthropic (Claude)`, `OpenRouter: <modelo>` ou `demonstração` (nada sai do
+   * servidor). O aviso do Tutor o cita pelo nome.
+   */
+  aiProvider: z.string(),
   /** Login com Google: `true` com GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET configurados (ver docs/deploy.md). */
   googleEnabled: z.boolean(),
   /** Fonte dos scrapers: `mock` (portal de demonstração local) ou `portal` (faculdade real). */

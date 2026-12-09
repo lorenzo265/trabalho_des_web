@@ -1,7 +1,7 @@
 import type { ApiConfig } from '../../config';
 import { createClaudeLlm, type ClaudeEffort } from './anthropic';
 import { DemoLlm } from './demo';
-import type { LlmClient } from './llm';
+import type { AiMode, LlmClient } from './llm';
 import { OpenRouterLlm } from './openrouter';
 
 /**
@@ -17,4 +17,19 @@ export function pickLlm(config: ApiConfig, warn: (msg: string) => void = console
     return new OpenRouterLlm({ apiKey: config.openRouterApiKey, model: config.llmModel, baseUrl: config.openRouterBaseUrl });
   }
   return new DemoLlm();
+}
+
+/**
+ * Nome do provedor em palavras, para o aluno saber para quem os dados vão (`aiProvider` em `GET /api/config`). Vive aqui, ao lado
+ * de `pickLlm`, porque é a mesma decisão: o modelo mostrado é o `LLM_MODEL` que o OpenRouter de fato usa.
+ */
+export function aiProviderLabel(mode: AiMode, config: ApiConfig): string {
+  switch (mode) {
+    case 'anthropic':
+      return 'Anthropic (Claude)';
+    case 'openrouter':
+      return `OpenRouter: ${config.llmModel}`;
+    case 'demo':
+      return 'demonstração';
+  }
 }

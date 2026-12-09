@@ -4,7 +4,7 @@ import { renderWithProviders, stubApi } from '../test/utils';
 import { LEX_IMPORT_PATH } from '../lib/lexImport';
 import { ImportLexPage } from './ImportLex';
 
-const CONFIG = { appName: 'EduMind', aiMode: 'demo', googleEnabled: false, scraperSource: 'portal', lexUrl: 'https://lex.lasalle.edu.br' };
+const CONFIG = { appName: 'EduMind', aiMode: 'demo', aiProvider: 'demonstração', googleEnabled: false, scraperSource: 'portal', lexUrl: 'https://lex.lasalle.edu.br' };
 const READING = {
   source: 'portal',
   fetchedAt: '2026-12-03T22:00:00.000Z',

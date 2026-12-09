@@ -6,7 +6,7 @@ import { GoogleCard } from './GoogleCard';
 let currentUser = fakeUser();
 vi.mock('../app/auth', () => ({ useUser: () => currentUser }));
 
-const config = (googleEnabled: boolean) => ({ 'GET /api/config': { appName: 'EduMind', aiMode: 'demo', googleEnabled, scraperSource: 'mock' } });
+const config = (googleEnabled: boolean) => ({ 'GET /api/config': { appName: 'EduMind', aiMode: 'demo', aiProvider: 'demonstração', googleEnabled, scraperSource: 'mock' } });
 
 describe('GoogleCard (Perfil → Conta Google)', () => {
   beforeEach(() => {

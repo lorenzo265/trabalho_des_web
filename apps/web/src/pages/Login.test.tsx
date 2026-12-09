@@ -22,7 +22,7 @@ function setup(entry: string | { pathname: string; search?: string; state?: unkn
 describe('LoginPage', () => {
   beforeEach(() => {
     login.mockReset();
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ appName: 'EduMind', aiMode: 'demo', googleEnabled: false, scraperSource: 'mock' }), { status: 200 })));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ appName: 'EduMind', aiMode: 'demo', aiProvider: 'demonstração', googleEnabled: false, scraperSource: 'mock' }), { status: 200 })));
   });
 
   it('valida os campos antes de chamar a API', async () => {
@@ -56,7 +56,7 @@ describe('LoginPage', () => {
   });
 
   it('com o Google ligado, o botão leva ao login do servidor e volta para a tela pedida', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ appName: 'EduMind', aiMode: 'demo', googleEnabled: true, scraperSource: 'mock' }), { status: 200 })));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ appName: 'EduMind', aiMode: 'demo', aiProvider: 'demonstração', googleEnabled: true, scraperSource: 'mock' }), { status: 200 })));
     setup({ pathname: '/login', state: { from: '/calendario' } });
     const link = await screen.findByRole('link', { name: /Entrar com Google/ });
     expect(link).toHaveAttribute('href', '/api/auth/google?next=%2Fcalendario');

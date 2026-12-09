@@ -1,5 +1,6 @@
 export * from './common';
 export * from './auth';
+export * from './ai';
 export * from './access';
 export * from './subjects';
 export * from './study';
