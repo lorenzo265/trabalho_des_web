@@ -9,7 +9,7 @@ Retrato do que o aluno tem hoje: disciplinas, tópicos, trabalhos, aulas e a dat
 _Evite:_ contexto, snapshot, estado do aluno.
 
 **A fazer** (`isToDo`, `packages/contracts/src/assignmentState.ts`)
-Trabalho que está no LEX, tem status `pendente` e não foi marcado como entregue fora do LEX. Na tela e no prompt é sempre "a fazer"; o valor guardado do status continua `pendente`. Até a fase 2 não existem as marcas "saiu do LEX" e "entregue fora do LEX", e a função só olha o status.
+Trabalho que ainda aparece no LEX (sem `leftLexAt`), tem status `pendente` e não foi marcado como entregue fora do LEX (`deliveredOutsideAt`). Na tela e no prompt é sempre "a fazer"; o valor guardado do status continua `pendente`.
 _Evite:_ pendente (na tela), em andamento.
 
 **Aguardando nota** (status `entregue`)
@@ -27,23 +27,23 @@ _Evite:_ chave de cache, invalidar a consulta X.
 ## Quem manda no dado
 
 **Fato do LEX** (`apps/api/src/modules/sync/import.ts`, ADR 0001)
-Todo campo que o LEX informa: nome da disciplina, professor, sala, trabalhos, prazos, status e notas. Só a importação o escreve; o aluno não o edita. Disciplina criada pelo aluno é manual e não tem fatos do LEX.
+Todo campo que o LEX informa: nome da disciplina, professor, sala, trabalhos, prazos, status e notas. Só a importação o escreve; o aluno não o edita. Disciplina criada pelo aluno é manual e não tem fatos do LEX. `subjects.name` guarda só o nome de exibição (apelido, ou o nome oficial do LEX, em `official_name`); quem o escreve é `setSubjectNames`.
 _Evite:_ dado oficial, dado do scraper, dado sincronizado.
 
-**Anotação** (a partir da fase 2)
-O que o aluno acrescenta a um item do LEX sem alterar o fato: apelido da disciplina, ocultar, peso do trabalho e Entregue fora do LEX. A importação nunca apaga uma anotação.
+**Anotação**
+O que o aluno acrescenta a um item do LEX sem alterar o fato: apelido da disciplina (`alias`), ocultar a disciplina (`hidden_at`), peso do trabalho e Entregue fora do LEX. A importação nunca apaga uma anotação. Editar um fato do LEX (nome oficial, professor) recebe 422 `lex_owned`; apagar disciplina do LEX recebe 409 `lex_subject`, e o caminho é ocultar.
 _Evite:_ edição, personalização, override.
 
-**Saiu do LEX** (`leftLexAt`, a partir da fase 2)
-Marca de um trabalho que existia numa leitura anterior e não aparece na última. Ele deixa de entrar em qualquer contagem, é mostrado riscado por 30 dias e depois apagado, desde que não tenha nota nem anotação. Se o LEX voltar a trazê-lo, a marca some. Em disciplina, a mesma marca a leva para Período anterior.
+**Saiu do LEX** (`leftLexAt`)
+Marca de um trabalho que existia numa leitura anterior e não aparece na última (só vale com a leitura de uma disciplina que o LEX trouxe; leitura vazia não marca nada). Ele deixa de entrar em qualquer contagem e é mostrado riscado por 30 dias (`LEFT_LEX_RETENTION_DAYS`); o apagamento depois disso, para o que não tem nota nem anotação, é do Prazo de guarda (fase 4). Se o LEX voltar a trazê-lo, a marca some. Em disciplina, a mesma marca a leva para Período anterior.
 _Evite:_ removido, excluído, arquivado.
 
-**Entregue fora do LEX** (`deliveredOutsideAt`, a partir da fase 2)
-Anotação do aluno num trabalho a fazer: ele entregou por outro canal e o LEX ainda não sabe. Tira o trabalho de "a fazer" no plano, nos lembretes e na projeção. Substitui o ajuste `trabalho_pronto`.
+**Entregue fora do LEX** (`deliveredOutsideAt`)
+Anotação do aluno num trabalho a fazer: ele entregou por outro canal e o LEX ainda não sabe. Tira o trabalho de "a fazer" no plano, nos lembretes e na projeção, e se desfaz com um clique. Grava por `PATCH /assignments/:id` (`deliveredOutside`) ou pela ação `assignment.deliver` (Tutor, com confirmação); os dois passam por `setDeliveredOutside`, que recusa trabalho já entregue no LEX ou que saiu do LEX. Substituiu o ajuste `trabalho_pronto`.
 _Evite:_ trabalho pronto, concluído, feito.
 
-**Período anterior** (a partir da fase 2)
-Disciplina que o LEX deixou de trazer, em geral no fim do semestre. Nunca é apagada sozinha: aparece recolhida em Disciplinas, com as notas e os trabalhos.
+**Período anterior** (`left_lex_at` na disciplina)
+Disciplina que o LEX deixou de trazer, em geral no fim do semestre. Nunca é apagada sozinha: aparece recolhida em Disciplinas, com as notas e os trabalhos, e o aluno pode excluí-la.
 _Evite:_ disciplina arquivada, concluída, antiga.
 
 **Prazo de guarda** (`apps/api/src/modules/retention`, ADR 0002, a partir da fase 4)
@@ -69,7 +69,7 @@ Data do plano, antes do prazo real do trabalho, em que as etapas devem estar pro
 _Evite:_ deadline, meta de entrega.
 
 **Ajuste do plano** (`PlanAdjustment`, tabela `plan_adjustments`)
-Fato que o aluno (ou o Tutor, com confirmação) informa ao plano: `prova`, `tempo`, `trabalho_pronto` ou `foco`. Cada um vale por um tempo (`tempo` e `foco` até 14 dias; `prova` até a data, no máximo 60 dias à frente; `trabalho_pronto` até o LEX mudar o trabalho ou 7 dias após o prazo). A partir da fase 2 o `trabalho_pronto` deixa de ser ajuste e vira a anotação Entregue fora do LEX. Uma prova é um ajuste, não um trabalho. O texto mostrado (`label`) é montado pelo servidor.
+Fato que o aluno (ou o Tutor, com confirmação) informa ao plano: `prova`, `tempo` ou `foco`. Cada um vale por um tempo (`tempo` e `foco` até 14 dias; `prova` até a data, no máximo 60 dias à frente). O antigo `trabalho_pronto` não é mais ajuste: virou a anotação Entregue fora do LEX (um app antigo que o envie recebe 422). Uma prova é um ajuste, não um trabalho. O texto mostrado (`label`) é montado pelo servidor.
 _Evite:_ configuração do plano, evento, lembrete de prova.
 
 **Ação de estudo** (`StudyAction`, `apps/api/src/modules/actions`)

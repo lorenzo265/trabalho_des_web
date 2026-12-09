@@ -241,8 +241,8 @@ console.log('\n[2] Mesma conta em outro dispositivo + telas da conta demo (deskt
       }
     };
     // O trabalho novo da demonstração só existe no portal com as mudanças, e a importação não apaga o que some
-    // do portal: o reset não o tira do banco. Então ele é "Novo trabalho" só na 1ª rodada neste banco; depois,
-    // se a rodada anterior foi em outro dia do portal, o prazo dele (relativo a hoje) andou e vira "Prazo alterado".
+    // do portal (só o marca "saiu do LEX"; ao voltar, a marca some): o reset não o tira do banco. Então ele é
+    // "Novo trabalho" só na 1ª rodada neste banco; depois, se a rodada anterior foi em outro dia do portal, o prazo dele (relativo a hoje) andou e vira "Prazo alterado".
     const TRABALHO_NOVO = 'Apresentação e demonstração final';
     const prazoDoTrabalhoNovo = async () => (await api('/assignments')).items.find((a) => a.title === TRABALHO_NOVO)?.dueDate;
 
