@@ -109,6 +109,109 @@ svg .lb{fill:var(--muted);font-size:11.5px;paint-order:stroke;stroke:var(--bg);s
 </div>
 </div></header>
 
+<section class="band soft"><div class="wrap">
+<h2>Situação em 9 de dezembro de 2026: os 22 problemas têm correção no código; falta uma conferência em produção</h2>
+<p>O plano de correção foi feito em seis fases, na branch <code>claude/elegant-einstein-mx68vg</code>, com as decisões gravadas em <code>docs/adr/0001</code> a <code>0004</code>. Cada linha abaixo diz o problema da revisão, o que mudou e o commit que mudou. Os grupos são os da seção "Três problemas de raiz": A (dono do dado), B (o dado não sai), C (regras espalhadas) e D (operação).</p>
+<table class="stack">
+<thead><tr><th>Problema</th><th>Grupo</th><th>Como ficou</th><th>Commit</th></tr></thead>
+<tbody>
+<tr><td>A importação desfazia renomeações e recriava disciplinas apagadas</td>
+<td data-l="Grupo">A</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Apelido do aluno separado do nome oficial; disciplina do LEX é ocultada, não apagada</td>
+<td data-l="Commit"><code>3d4b3c2, facc467</code></td></tr>
+<tr><td>Trabalho que some do LEX continuava "a fazer"</td>
+<td data-l="Grupo">A</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Ganha a marca "saiu do LEX", sai das contas e fica riscado por 30 dias</td>
+<td data-l="Commit"><code>21d7bf8</code></td></tr>
+<tr><td>Uma leitura antiga sobrescrevia uma nova</td>
+<td data-l="Grupo">A</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Leitura mais velha que a última importada é recusada (409)</td>
+<td data-l="Commit"><code>49c5b0c</code></td></tr>
+<tr><td>"Entregue" tinha duas respostas</td>
+<td data-l="Grupo">A</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>"Entreguei fora do LEX" é anotação no trabalho e substitui o ajuste "trabalho pronto"</td>
+<td data-l="Commit"><code>d74f4cf, ee962e7</code></td></tr>
+<tr><td>Havia duas metas semanais</td>
+<td data-l="Grupo">A</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>O plano usa a meta do Progresso</td>
+<td data-l="Commit"><code>d74f4cf</code></td></tr>
+<tr><td>A tela Aulas ficava vazia</td>
+<td data-l="Grupo">A</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Virou Trabalhos; a interface de aulas só aparece quando há aulas</td>
+<td data-l="Commit"><code>679e8aa</code></td></tr>
+<tr><td>A projeção da média contava trabalhos mortos</td>
+<td data-l="Grupo">A</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Trabalho vencido há mais de 7 dias conta zero; o que saiu do LEX fica fora</td>
+<td data-l="Commit"><code>d74f4cf</code></td></tr>
+<tr><td>O aluno não apagava a conta nem baixava os dados</td>
+<td data-l="Grupo">B</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>"Seus dados" no Perfil, com baixar e apagar</td>
+<td data-l="Commit"><code>aa72bdb, ae822e0</code></td></tr>
+<tr><td>Acessos com e-mail e IP guardados sem prazo</td>
+<td data-l="Grupo">B</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Rotina diária de prazos: acessos 90 dias, novidades 180, itens fora do LEX 30</td>
+<td data-l="Commit"><code>ea8efab</code></td></tr>
+<tr><td>A exclusão pelo admin deixava arquivos e texto de busca</td>
+<td data-l="Grupo">B</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Um caminho só de exclusão, que apaga arquivos e trechos</td>
+<td data-l="Commit"><code>aa72bdb</code></td></tr>
+<tr><td>Cópias de migração nunca eram apagadas</td>
+<td data-l="Grupo">B</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Ficam só as 2 mais recentes</td>
+<td data-l="Commit"><code>ea8efab</code></td></tr>
+<tr><td>Não havia aviso de privacidade</td>
+<td data-l="Grupo">B</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Página /privacidade, aceite obrigatório no cadastro (também pelo Google)</td>
+<td data-l="Commit"><code>bfaf98a, 7c3555f</code></td></tr>
+<tr><td>O aviso de IA estava incompleto</td>
+<td data-l="Grupo">B</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Lista única do que vai à IA, conferida por teste; provedor nomeado; trechos dos materiais opcionais</td>
+<td data-l="Commit"><code>1e20d91, 9459b8b</code></td></tr>
+<tr><td>O timer não era separado por aluno</td>
+<td data-l="Grupo">B</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Chave do timer por aluno</td>
+<td data-l="Commit"><code>ae822e0</code></td></tr>
+<tr><td>Não havia teto de gasto de IA</td>
+<td data-l="Grupo">B</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>AI_DAILY_LIMIT (padrão 30 por aluno por dia), gravado no banco</td>
+<td data-l="Commit"><code>b12a31f, 27ab9c0</code></td></tr>
+<tr><td>"A fazer" era decidido em mais de 10 pontos</td>
+<td data-l="Grupo">C</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Módulo único em packages/contracts (assignmentState)</td>
+<td data-l="Commit"><code>d74f4cf</code></td></tr>
+<tr><td>Meta criada pelo plano perdia o vínculo com o tópico</td>
+<td data-l="Grupo">C</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>A meta guarda o tópico e o trabalho de origem</td>
+<td data-l="Commit"><code>1f9cedb</code></td></tr>
+<tr><td>Sessão de estudo não podia ser corrigida nem apagada</td>
+<td data-l="Grupo">C</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Lista "Sessões recentes" com editar e apagar</td>
+<td data-l="Commit"><code>d24176b</code></td></tr>
+<tr><td>O .zip era descompactado de forma síncrona e travava a API</td>
+<td data-l="Grupo">D</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Descompactação por stream, fora da transação</td>
+<td data-l="Commit"><code>1bda38c</code></td></tr>
+<tr><td>A extração de texto não tinha limite de tempo</td>
+<td data-l="Grupo">D</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Worker com limite de 60 s por arquivo</td>
+<td data-l="Commit"><code>6c6481c, 8b399aa</code></td></tr>
+<tr><td>Os limites de tentativa ficavam na memória</td>
+<td data-l="Grupo">D</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Login, cadastro, chat e importação gravados no banco</td>
+<td data-l="Commit"><code>ba0b713</code></td></tr>
+<tr><td>A conta de ADMIN_EMAIL podia ser tomada</td>
+<td data-l="Grupo">D</td>
+<td data-l="Como ficou"><span class="c c-ok">ok</span>Conta existente só é promovida se a senha de ADMIN_PASSWORD confere</td>
+<td data-l="Commit"><code>0a87e76</code></td></tr>
+<tr><td>Conferência do plano, não problema da revisão: o registro de acessos grava o IP do aluno, e não o do proxy?</td>
+<td data-l="Grupo">D</td>
+<td data-l="Como ficou"><span class="c c-at">atenção</span>O código já confia no proxy (<code>TRUST_PROXY=true</code> no Dockerfile); falta abrir "Dispositivos conectados" em produção e ver se o IP é o do aluno</td>
+<td data-l="Commit">conferência manual</td></tr>
+</tbody>
+</table>
+<p>O texto das seções seguintes é o da revisão original, sobre o commit <code>aadd750</code>, e foi mantido para registro.</p>
+</div></section>
+
 <section class="band"><div class="wrap">
 <h2>Dos sete princípios do briefing, três estão cumpridos e quatro têm falhas</h2>
 <p>A régua é a seção 4 do briefing do projeto (<code>docs/superpowers/specs/2026-10-09-studypilot-briefing-design.md</code>). O princípio 6 tem duas partes, avaliadas em separado.</p>
