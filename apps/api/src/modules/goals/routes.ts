@@ -10,8 +10,11 @@ import { requireAuth } from '../../middleware/auth';
 import { applyStudyActions } from '../actions/apply';
 
 const GOAL_SQL = `
-  select g.*, s.name as subject_name, s.color as subject_color
-  from daily_goals g join subjects s on s.id = g.subject_id`;
+  select g.*, s.name as subject_name, s.color as subject_color, t.title as topic_title, a.title as assignment_title
+  from daily_goals g
+  join subjects s on s.id = g.subject_id
+  left join topics t on t.id = g.topic_id
+  left join assignments a on a.id = g.assignment_id`;
 
 export function goalRoutes(ctx: Ctx): Router {
   const r = Router();

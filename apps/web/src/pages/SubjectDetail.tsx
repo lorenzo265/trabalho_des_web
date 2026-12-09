@@ -15,7 +15,7 @@ import { onColor } from '../lib/color';
 import { addDays, todayLocal } from '../lib/dates';
 import { HELP } from '../lib/help';
 import { useOptimisticValue } from '../lib/optimistic';
-import { useLessons, useSubject, useSubjectMutations, useTopicMutations, useTopics } from '../lib/queries';
+import { useHasLessons, useLessons, useSubject, useSubjectMutations, useTopicMutations, useTopics } from '../lib/queries';
 
 const STATUS_OPTIONS: { value: TopicStatus; label: string }[] = [
   { value: 'pendente', label: 'Pendente' },
@@ -132,7 +132,7 @@ function LessonsTab({ subjectId }: { subjectId: number }) {
     return (
       <div className="card">
         <Empty icon={<CalendarDays size={26} />} title="Sem aulas registradas">
-          Use "Sincronizar" na tela Aulas para trazer o calendário desta disciplina.
+          O LEX não traz as aulas desta disciplina.
         </Empty>
       </div>
     );
@@ -156,6 +156,7 @@ export function SubjectDetailPage() {
   const confirm = useConfirm();
   const toast = useToast();
   const subject = useSubject(id);
+  const hasLessons = useHasLessons();
   const { remove, update } = useSubjectMutations();
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<'topics' | 'lessons' | 'assignments' | 'materials'>('topics');
@@ -271,11 +272,13 @@ export function SubjectDetailPage() {
                 ['assignments', 'Trabalhos', ClipboardList],
                 ['materials', 'Materiais', FolderOpen],
               ] as const
-            ).map(([key, label, Icon]) => (
-              <button key={key} role="tab" className="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
-                <Icon size={16} /> {label}
-              </button>
-            ))}
+            )
+              .filter(([key]) => key !== 'lessons' || hasLessons) // sem aulas na conta, a aba não existe (ADR 0004)
+              .map(([key, label, Icon]) => (
+                <button key={key} role="tab" className="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
+                  <Icon size={16} /> {label}
+                </button>
+              ))}
           </div>
 
           {tab === 'topics' && <TopicsTab subjectId={s.id} />}

@@ -104,7 +104,7 @@ describe('ImportLexPage', () => {
     stubApi({ 'GET /api/config': CONFIG, 'POST /api/lex/import': { ...RUN, stats: { ...RUN.stats, leftLex: 2 } } });
     renderWithProviders(<ImportLexPage />, { route: LEX_IMPORT_PATH, path: LEX_IMPORT_PATH });
     await userEvent.click(screen.getByRole('button', { name: /Importar para o EduMind/ }));
-    expect(await screen.findByText(/2 trabalhos saíram do LEX: ficam riscados em Aulas por 30 dias/)).toBeInTheDocument();
+    expect(await screen.findByText(/2 trabalhos saíram do LEX: ficam riscados em Trabalhos por 30 dias/)).toBeInTheDocument();
   });
 
   it('mostra o erro da API sem perder a leitura', async () => {

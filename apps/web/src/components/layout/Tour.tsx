@@ -10,8 +10,8 @@ const STEPS: { icon: ReactNode; title: string; text: string }[] = [
   },
   {
     icon: <BookOpen size={32} />,
-    title: 'Suas disciplinas e aulas',
-    text: 'Cadastre as matérias ou sincronize com a faculdade para trazer aulas e trabalhos automaticamente.',
+    title: 'Suas disciplinas e trabalhos',
+    text: 'Cadastre as matérias ou sincronize com a faculdade para trazer disciplinas, trabalhos e notas automaticamente.',
   },
   {
     icon: <Bot size={32} />,

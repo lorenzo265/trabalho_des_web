@@ -3,7 +3,7 @@
 //   - um LEX de teste em localhost:4030: página /ultra, "login" em /login-teste e a mesma API REST do Blackboard que o
 //     adaptador lê (só com o cookie de sessão), com uma política de segurança (CSP) que só deixa a página falar com ela mesma;
 //   - a API do EduMind em localhost:3003 servindo apps/web/dist, em modo LEX, com banco temporário.
-// O código do favorito é o mesmo que o aluno arrasta para os favoritos: lido do link na tela Aulas e executado na página do LEX.
+// O código do favorito é o mesmo que o aluno arrasta para os favoritos: lido do link na tela Trabalhos e executado na página do LEX.
 // Os materiais são baixados de um "servidor de arquivos" em outra origem (localhost:4031), como o files.blackboard.com real.
 // A página do LEX de teste declara <base href> para outra origem, como o Ultra real (o favorito precisa usar endereços completos).
 // Pré-requisito: `npm run build`.  Uso: npm run e2e:lex   (CHROMIUM_PATH muda o navegador)
@@ -251,10 +251,10 @@ let code = '';
 const ctx = await freshContext();
 page = await ctx.newPage();
 
-await step('Aulas mostra o favorito "EduMind ← LEX" para arrastar e o link do LEX', async () => {
+await step('Trabalhos mostra o favorito "EduMind ← LEX" para arrastar e o link do LEX', async () => {
   const reg = await page.request.post(`${BASE}/api/auth/register`, { data: USER });
   assert(reg.status() === 201, `cadastro: ${reg.status()}`);
-  await page.goto(`${BASE}/aulas`);
+  await page.goto(`${BASE}/trabalhos`);
   await skipTour(page);
   const link = page.getByRole('link', { name: /EduMind ← LEX/ });
   const href = await link.getAttribute('href');

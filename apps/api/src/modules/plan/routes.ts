@@ -95,6 +95,8 @@ export function planRoutes(ctx: Ctx): Router {
         goalDate: item.date,
         description: item.title,
         targetMinutes: item.minutes,
+        topicId: item.topicId,
+        assignmentId: item.assignmentId,
         ifExists: 'skip' as const,
       })),
       { now: ctx.now() },

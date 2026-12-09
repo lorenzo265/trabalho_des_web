@@ -1,6 +1,6 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { fakeSubject, renderWithProviders, stubApi } from '../test/utils';
+import { fakeLesson, fakeSubject, renderWithProviders, stubApi } from '../test/utils';
 import { SubjectDetailPage } from './SubjectDetail';
 
 const lex = { source: 'scraper', officialName: 'Redes de Computadores II', alias: 'Redes', name: 'Redes' };
@@ -48,5 +48,33 @@ describe('SubjectDetailPage: ocultar em vez de excluir', () => {
     await screen.findByRole('heading', { name: 'Redes' });
     expect(screen.getByRole('button', { name: 'Excluir disciplina' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ocultar disciplina' })).not.toBeInTheDocument();
+  });
+});
+
+const tabRoutes = (lessons: unknown[]) => ({
+  'GET /api/subjects/1': fakeSubject({ id: 1 }),
+  'GET /api/subjects/1/topics': { items: [] },
+  'GET /api/lessons': { items: lessons },
+  'GET /api/assignments': { items: [] },
+});
+
+const renderPage = () => renderWithProviders(<SubjectDetailPage />, { route: '/disciplinas/1', path: '/disciplinas/:id' });
+
+describe('SubjectDetailPage: abas', () => {
+  it('sem aulas (ADR 0004) não há a aba Aulas', async () => {
+    stubApi(tabRoutes([]));
+    renderPage();
+    const tabs = within(await screen.findByRole('tablist'));
+    expect(await tabs.findByRole('tab', { name: /Tópicos/ })).toBeInTheDocument();
+    expect(tabs.getByRole('tab', { name: /Trabalhos/ })).toBeInTheDocument();
+    expect(tabs.getByRole('tab', { name: /Materiais/ })).toBeInTheDocument();
+    expect(tabs.queryByRole('tab', { name: /Aulas/ })).not.toBeInTheDocument();
+  });
+
+  it('com aulas, a aba Aulas aparece e lista as da disciplina', async () => {
+    stubApi(tabRoutes([fakeLesson({ topic: 'Joins' })]));
+    renderPage();
+    await userEvent.click(await screen.findByRole('tab', { name: /Aulas/ }));
+    expect(await screen.findByText('Joins')).toBeInTheDocument();
   });
 });

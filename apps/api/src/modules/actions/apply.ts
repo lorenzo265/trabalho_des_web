@@ -90,19 +90,30 @@ function applyOne(db: Db, userId: number, a: StudyAction, now: string, fail: Fai
       if (!one(db, 'select 1 as x from subjects where id = ? and user_id = ?', a.subjectId, userId)) {
         throw fail('not_found', 'Disciplina não encontrada.');
       }
+      // O vínculo tem de ser do aluno e da disciplina da meta.
+      if (a.topicId !== null && !one(db, 'select 1 as x from topics where id = ? and subject_id = ?', a.topicId, a.subjectId)) {
+        throw fail('not_found', 'Tópico não encontrado.');
+      }
+      if (a.assignmentId !== null && !one(db, 'select 1 as x from assignments where id = ? and user_id = ? and subject_id = ?', a.assignmentId, userId, a.subjectId)) {
+        throw fail('not_found', 'Trabalho não encontrado.');
+      }
       if (a.ifExists === 'skip') {
+        // Meta com vínculo é reconhecida pelo vínculo (o aluno pode ter mudado o texto); sem vínculo, pela descrição.
         const same = one<{ id: number }>(
           db,
-          'select id from daily_goals where user_id = ? and subject_id = ? and goal_date = ? and description = ?',
-          userId, a.subjectId, a.goalDate, a.description,
+          `select id from daily_goals
+           where user_id = ? and subject_id = ? and goal_date = ?
+             and (description = ? or (? is not null and topic_id = ?) or (? is not null and assignment_id = ?))
+           order by id limit 1`,
+          userId, a.subjectId, a.goalDate, a.description, a.topicId, a.topicId, a.assignmentId, a.assignmentId,
         );
         if (same) return { type: a.type, id: same.id, outcome: 'skipped' };
       }
       const id = insert(
         db,
-        `insert into daily_goals (user_id, subject_id, goal_date, description, target_minutes)
-         values (?, ?, ?, ?, ?)`,
-        userId, a.subjectId, a.goalDate, a.description, a.targetMinutes,
+        `insert into daily_goals (user_id, subject_id, goal_date, description, target_minutes, topic_id, assignment_id)
+         values (?, ?, ?, ?, ?, ?, ?)`,
+        userId, a.subjectId, a.goalDate, a.description, a.targetMinutes, a.topicId, a.assignmentId,
       );
       return { type: a.type, id, outcome: 'created' };
     }

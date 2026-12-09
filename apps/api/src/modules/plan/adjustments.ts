@@ -100,7 +100,7 @@ export function parseAdjustment(input: unknown): PlanAdjustment {
     throw new HttpError(
       422,
       'validation_error',
-      'Esse ajuste mudou: use "Entreguei fora do LEX" no trabalho (na tela Aulas ou no Plano de estudos). Atualize o app e tente de novo.',
+      'Esse ajuste mudou: use "Entreguei fora do LEX" no trabalho (na tela Trabalhos ou no Plano de estudos). Atualize o app e tente de novo.',
     );
   }
   const parsed = planAdjustmentSchema.safeParse(input);

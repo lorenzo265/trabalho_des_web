@@ -16,7 +16,7 @@ import { addDays, capitalize, formatDateLong, formatHours, formatMinutes, todayL
 import { HELP } from '../lib/help';
 import { useOptimisticValue } from '../lib/optimistic';
 import { KIND_LABEL } from '../lib/plan';
-import { useAssignments, useGoalMutations, useGoals, useLessons, useStudyPlan, useSubjects, useWeekStats } from '../lib/queries';
+import { useAssignments, useGoalMutations, useGoals, useHasLessons, useLessons, useStudyPlan, useSubjects, useWeekStats } from '../lib/queries';
 
 function SubjectTile({ s }: { s: Subject }) {
   const pct = Math.round(subjectProgress(s) * 100);
@@ -50,6 +50,8 @@ function GoalRow({ goal: g }: { goal: Goal }) {
         <div className="row small muted" style={{ gap: 6 }}>
           <SubjectDot color={g.subjectColor} /> {g.subjectName}
           {g.targetMinutes ? ` · ${g.targetMinutes} min` : ''}
+          {g.topicTitle ? ` · Tópico: ${g.topicTitle}` : ''}
+          {g.assignmentTitle ? ` · Trabalho: ${g.assignmentTitle}` : ''}
         </div>
       </div>
       <button className="btn btn-ghost btn-icon btn-sm" aria-label={`Excluir meta: ${g.description}`} onClick={() => remove.mutate(g.id, { onError: (err) => toast.error(err) })}>
@@ -115,13 +117,14 @@ export function DashboardPage() {
   const today = todayLocal();
   const subjects = useSubjects();
   const goals = useGoals(today);
+  const hasLessons = useHasLessons();
   const lessons = useLessons(today, addDays(today, 7));
   const assignments = useAssignments();
   const stats = useWeekStats(weekStartOf(today), today);
   const [goalOpen, setGoalOpen] = useState(false);
 
   const nextLessons = (lessons.data ?? []).slice(0, 3);
-  // Mesma regra do Tutor e do plano: atrasados há mais de 7 dias ficam só na tela de Aulas.
+  // Mesma regra do Tutor e do plano: atrasados há mais de 7 dias ficam só na tela Trabalhos.
   const dueSoon = openDeadlines(assignments.data ?? [], today).slice(0, 3);
   const doneGoals = (goals.data ?? []).filter((g) => g.done).length;
 
@@ -217,27 +220,30 @@ export function DashboardPage() {
             )}
           </section>
 
-          <section className="card" aria-labelledby="h-lessons">
-            <div className="card-title">
-              <h2 id="h-lessons">Próximas aulas</h2>
-              <Link to="/aulas" className="small">
-                Ver agenda
-              </Link>
-            </div>
-            {lessons.isLoading ? (
-              <SkeletonList n={2} h={60} />
-            ) : nextLessons.length === 0 ? (
-              <Empty icon={<CalendarDays size={26} />} title="Sem aulas nos próximos dias">
-                Sincronize com a faculdade para ver sua agenda.
-              </Empty>
-            ) : (
-              <ul className="items">
-                {nextLessons.map((l) => (
-                  <LessonRow key={l.id} lesson={l} />
-                ))}
-              </ul>
-            )}
-          </section>
+          {/* Só com aulas (ADR 0004): o LEX não publica horário, e uma seção sempre vazia só atrapalharia. */}
+          {hasLessons && (
+            <section className="card" aria-labelledby="h-lessons">
+              <div className="card-title">
+                <h2 id="h-lessons">Próximas aulas</h2>
+                <Link to="/trabalhos" className="small">
+                  Ver agenda
+                </Link>
+              </div>
+              {lessons.isLoading ? (
+                <SkeletonList n={2} h={60} />
+              ) : nextLessons.length === 0 ? (
+                <Empty icon={<CalendarDays size={26} />} title="Sem aulas nos próximos dias">
+                  Sincronize com a faculdade para ver sua agenda.
+                </Empty>
+              ) : (
+                <ul className="items">
+                  {nextLessons.map((l) => (
+                    <LessonRow key={l.id} lesson={l} />
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
 
           {dueSoon.length > 0 && (
             <section className="card" aria-labelledby="h-due">

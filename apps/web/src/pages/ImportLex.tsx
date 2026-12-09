@@ -56,7 +56,7 @@ export function ImportLexPage() {
           )}
           {s && s.leftLex > 0 && (
             <p className="muted small">
-              {plural(s.leftLex, 'trabalho saiu', 'trabalhos saíram')} do LEX: {s.leftLex === 1 ? 'fica riscado' : 'ficam riscados'} em Aulas por {LEFT_LEX_RETENTION_DAYS} dias e
+              {plural(s.leftLex, 'trabalho saiu', 'trabalhos saíram')} do LEX: {s.leftLex === 1 ? 'fica riscado' : 'ficam riscados'} em Trabalhos por {LEFT_LEX_RETENTION_DAYS} dias e
               {s.leftLex === 1 ? ' deixa' : ' deixam'} de contar nos prazos, no plano e nas notas.
             </p>
           )}
@@ -64,7 +64,7 @@ export function ImportLexPage() {
             <Link className="btn btn-primary" to="/disciplinas">
               Ver disciplinas
             </Link>
-            <Link className="btn btn-outline" to="/aulas">
+            <Link className="btn btn-outline" to="/trabalhos">
               Prazos e novidades
             </Link>
           </div>

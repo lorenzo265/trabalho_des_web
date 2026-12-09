@@ -102,7 +102,7 @@ export function ChangesNotice() {
   const unseen = q.data?.unseen ?? 0;
   if (unseen === 0) return null;
   return (
-    <Link to="/aulas" className="notice" aria-label={`${unseen} novidades da faculdade. Ver detalhes.`}>
+    <Link to="/trabalhos" className="notice" aria-label={`${unseen} novidades da faculdade. Ver detalhes.`}>
       <BellRing size={20} aria-hidden />
       <span>
         <strong>{unseen}</strong> {unseen === 1 ? 'novidade' : 'novidades'} da faculdade desde a última sincronização

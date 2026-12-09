@@ -12,6 +12,11 @@ export const goalSchema = z.object({
   targetMinutes: z.number().int().nullable(),
   done: z.boolean(),
   doneAt: isoDateTime.nullable(),
+  /** Tópico (e trabalho) de onde a meta veio, quando veio do Plano de estudos ou do Tutor; `null` nas metas criadas à mão. */
+  topicId: z.number().int().nullable(),
+  topicTitle: z.string().nullable(),
+  assignmentId: z.number().int().nullable(),
+  assignmentTitle: z.string().nullable(),
 });
 export type Goal = z.infer<typeof goalSchema>;
 
@@ -49,6 +54,21 @@ export const studySessionInputSchema = z.object({
   minutes: z.number().int().min(1).max(LIMITS.studyMinutesMax),
 });
 export type StudySessionInput = z.infer<typeof studySessionInputSchema>;
+
+/** Sessão na lista "Sessões recentes": leva o nome e a cor da disciplina, que a tela não precisa buscar à parte. */
+export const studySessionItemSchema = studySessionSchema.extend({
+  subjectName: z.string(),
+  subjectColor: z.string(),
+});
+export type StudySessionItem = z.infer<typeof studySessionItemSchema>;
+
+/** Correção de uma sessão (minutos, dia ou disciplina). O instante de início, que veio do cronômetro, não muda. */
+export const studySessionPatchSchema = z.object({
+  subjectId: z.number().int().optional(),
+  day: dateOnly.optional(),
+  minutes: z.number().int().min(1).max(LIMITS.studyMinutesMax).optional(),
+});
+export type StudySessionPatch = z.input<typeof studySessionPatchSchema>;
 
 /** Estatísticas da semana (Tela 5 — Progresso & Estatísticas). */
 export const weekStatsSchema = z.object({

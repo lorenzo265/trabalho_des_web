@@ -293,7 +293,7 @@ function AdjustmentsCard({ today }: { today: string }) {
           </>
         )}
         {kind === 'entregue_fora' && (
-          <Field label="Qual trabalho?" htmlFor="adj-assignment" hint="Por e-mail, em papel ou por outro canal. O plano para de marcar etapas dele; a situação no LEX não muda e você pode desfazer na tela Aulas.">
+          <Field label="Qual trabalho?" htmlFor="adj-assignment" hint="Por e-mail, em papel ou por outro canal. O plano para de marcar etapas dele; a situação no LEX não muda e você pode desfazer na tela Trabalhos.">
             <select id="adj-assignment" className="select" value={assignmentId} onChange={(e) => setAssignmentId(e.target.value)}>
               <option value="">Escolha o trabalho</option>
               {pending.map((a) => (

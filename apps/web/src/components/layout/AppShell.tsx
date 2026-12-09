@@ -1,9 +1,9 @@
 import {
   Bot,
   BookOpen,
-  CalendarDays,
   CalendarRange,
   ChartColumn,
+  ClipboardList,
   Download,
   GraduationCap,
   House,
@@ -25,7 +25,7 @@ import { Tour } from './Tour';
 const MAIN_NAV = [
   { to: '/', label: 'Início', icon: House, end: true },
   { to: '/disciplinas', label: 'Disciplinas', icon: BookOpen },
-  { to: '/aulas', label: 'Aulas', icon: CalendarDays },
+  { to: '/trabalhos', label: 'Trabalhos', icon: ClipboardList },
   { to: '/progresso', label: 'Progresso', icon: ChartColumn },
   { to: '/perfil', label: 'Perfil', icon: UserRound },
 ];
@@ -49,7 +49,7 @@ export function Brand() {
 /** Selo com a quantidade de novidades não vistas (some quando é zero). */
 function NavBadge({ to }: { to: string }) {
   const unseen = useChanges().data?.unseen ?? 0;
-  if (to !== '/aulas' || unseen === 0) return null;
+  if (to !== '/trabalhos' || unseen === 0) return null;
   return (
     <span className="nav-badge" aria-label={`${unseen} novidades não vistas`}>
       {unseen > 99 ? '99+' : unseen}

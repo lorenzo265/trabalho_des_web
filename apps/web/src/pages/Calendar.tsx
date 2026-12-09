@@ -9,7 +9,7 @@ import {
 } from '../lib/calendar';
 import { addDays, capitalize, formatDateLong, formatDayMonthLong, todayLocal, weekdayShort, weekStartOf } from '../lib/dates';
 import { HELP } from '../lib/help';
-import { useAssignments, useLessons } from '../lib/queries';
+import { useAssignments, useHasLessons, useLessons } from '../lib/queries';
 import { storage } from '../lib/storage';
 
 type View = 'month' | 'week';
@@ -21,11 +21,11 @@ function chipText(e: CalendarEvent): string {
 }
 const chipColor = (e: CalendarEvent): string => (e.kind === 'lesson' ? e.lesson.subjectColor : e.assignment.subjectColor);
 
-function DayEvents({ events }: { events: CalendarEvent[] }) {
+function DayEvents({ events, hasLessons }: { events: CalendarEvent[]; hasLessons: boolean }) {
   if (events.length === 0) {
     return (
       <Empty icon={<CalendarDays size={26} />} title="Nada neste dia">
-        Sem aulas nem prazos. Bom momento para adiantar os estudos.
+        {hasLessons ? 'Sem aulas nem prazos.' : 'Sem prazos neste dia.'} Bom momento para adiantar os estudos.
       </Empty>
     );
   }
@@ -53,6 +53,7 @@ export function CalendarPage() {
   const days = useMemo(() => weekDays(cursor), [cursor]);
   const range = view === 'month' ? gridRange(weeks) : { from: days[0]!, to: days[6]! };
 
+  const hasLessons = useHasLessons(); // sem aulas na conta (ADR 0004), o calendário fala só de prazos
   const lessons = useLessons(range.from, range.to);
   const assignments = useAssignments();
   const byDate = useMemo(() => groupByDate(lessons.data ?? [], assignments.data ?? []), [lessons.data, assignments.data]);
@@ -152,7 +153,7 @@ export function CalendarPage() {
                     </strong>
                     {date === today && <span className="badge badge-info">hoje</span>}
                   </div>
-                  <DayEvents events={byDate.get(date) ?? []} />
+                  <DayEvents events={byDate.get(date) ?? []} hasLessons={hasLessons === true} />
                 </div>
               ))
             )}
@@ -168,7 +169,7 @@ export function CalendarPage() {
             </h2>
             {selected === today && <span className="badge badge-info">hoje</span>}
           </div>
-          {lessons.isLoading ? <SkeletonList n={2} h={64} /> : <DayEvents events={selectedEvents} />}
+          {lessons.isLoading ? <SkeletonList n={2} h={64} /> : <DayEvents events={selectedEvents} hasLessons={hasLessons === true} />}
         </section>
       )}
 
@@ -179,7 +180,7 @@ export function CalendarPage() {
               <CalendarClock size={18} aria-hidden /> Levar para a sua agenda
             </h2>
             <p className="muted small" style={{ marginTop: 4 }}>
-              Baixe o arquivo <strong>.ics</strong> e importe no Google Agenda, Outlook ou Calendário da Apple. Ele traz todas as aulas e prazos. Depois de uma
+              Baixe o arquivo <strong>.ics</strong> e importe no Google Agenda, Outlook ou Calendário da Apple. Ele traz {hasLessons ? 'todas as aulas e prazos' : 'todos os prazos'}. Depois de uma
               sincronização com novidades, baixe de novo: os eventos têm código fixo, então reimportar atualiza em vez de duplicar.
             </p>
           </div>

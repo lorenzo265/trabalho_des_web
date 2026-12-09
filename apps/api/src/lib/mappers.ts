@@ -81,6 +81,10 @@ export const toGoal = (r: GoalRow): Goal => ({
   targetMinutes: r.target_minutes,
   done: r.done === 1,
   doneAt: r.done_at,
+  topicId: r.topic_id,
+  topicTitle: r.topic_title,
+  assignmentId: r.assignment_id,
+  assignmentTitle: r.assignment_title,
 });
 
 export const toThread = (r: ThreadRow): Thread => ({

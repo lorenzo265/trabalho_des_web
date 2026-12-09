@@ -17,6 +17,9 @@ export const goalCreateActionSchema = goalInputSchema.extend({
   type: z.literal('goal.create'),
   /** `skip`: não cria se já houver meta igual (mesma disciplina, dia e descrição). Padrão `create`. */
   ifExists: z.enum(['create', 'skip']).default('create'),
+  /** Vínculo da meta (vem do Plano de estudos; o Tutor só pode citar o tópico). Tem de ser do aluno e da mesma disciplina. */
+  topicId: z.number().int().nullish().transform((v) => v ?? null),
+  assignmentId: z.number().int().nullish().transform((v) => v ?? null),
 });
 
 export const topicCreateActionSchema = topicInputSchema.extend({
@@ -92,7 +95,7 @@ export type StudyActionsResult = z.infer<typeof studyActionsResultSchema>;
  *    (o limite de datas é conferido por quem monta a proposta, que conhece "hoje"; o módulo não conhece).
  */
 export const tutorActionSchema = z.discriminatedUnion('type', [
-  goalCreateActionSchema.omit({ ifExists: true }).strict(),
+  goalCreateActionSchema.omit({ ifExists: true, assignmentId: true }).strict(),
   goalUpdateActionSchema.pick({ type: true, goalId: true, done: true, goalDate: true }).strict(),
   topicUpdateActionSchema.pick({ type: true, topicId: true, status: true, dueDate: true }).strict(),
   // O Tutor só propõe marcar (desfazer é no app): `delivered` é sempre `true`.
