@@ -8,9 +8,15 @@ import { intParam, parseBody } from '../../lib/http';
 import { toSubject } from '../../lib/mappers';
 import { requireAuth } from '../../middleware/auth';
 import { purgeSubjectMaterials } from '../materials/storage';
-import { SUBJECT_SQL, requireSubject, subjectNameTaken } from './repo';
+import { SUBJECT_SQL, normalizeName, requireSubject, setSubjectNames, subjectNameOwner } from './repo';
 
-const NAME_TAKEN = new HttpError(409, 'name_taken', 'Você já tem uma disciplina com esse nome.');
+const nameTaken = (owner: { hidden: boolean }) =>
+  new HttpError(
+    409,
+    'name_taken',
+    owner.hidden ? 'Você tem uma disciplina oculta com esse nome. Mostre-a de novo em Disciplinas.' : 'Você já tem uma disciplina com esse nome.',
+  );
+const LEX_OWNED = new HttpError(422, 'lex_owned', 'Esse dado vem do LEX e não pode ser editado aqui. Para mudar o nome na sua tela, use o apelido.');
 
 export function subjectRoutes(ctx: Ctx): Router {
   const r = Router();
@@ -27,7 +33,8 @@ export function subjectRoutes(ctx: Ctx): Router {
   r.post('/subjects', (req, res) => {
     const userId = req.auth!.user.id;
     const input = parseBody(subjectInputSchema, req.body);
-    if (subjectNameTaken(db, userId, input.name)) throw NAME_TAKEN;
+    const owner = subjectNameOwner(db, userId, input.name);
+    if (owner) throw nameTaken(owner);
     const id = insert(
       db,
       `insert into subjects (user_id, name, professor, room, color, source, created_at)
@@ -41,24 +48,51 @@ export function subjectRoutes(ctx: Ctx): Router {
     res.json(toSubject(requireSubject(db, req.auth!.user.id, intParam(req))));
   });
 
+  /**
+   * Disciplina do LEX (`external_id`): nome oficial e professor são do LEX (diferente do gravado = 422 `lex_owned`; igual
+   * passa, para o formulário que reenvia tudo continuar valendo). O aluno anota por cima: apelido, sala, cor e média.
+   * Disciplina criada pelo aluno é toda dele e não tem apelido.
+   */
   r.patch('/subjects/:id', (req, res) => {
     const userId = req.auth!.user.id;
     const current = requireSubject(db, userId, intParam(req));
     const patch = parseBody(subjectPatchSchema, req.body);
-    if (patch.name !== undefined && subjectNameTaken(db, userId, patch.name, current.id)) throw NAME_TAKEN;
+    const fromLex = current.external_id !== null;
     // Texto vazio em professor/sala limpa o campo.
     const text = (v: string | null | undefined, keep: string | null) =>
       v === undefined ? keep : v === null || v === '' ? null : v;
-    run(
-      db,
-      'update subjects set name = ?, professor = ?, room = ?, color = ?, target_average = ? where id = ?',
-      patch.name ?? current.name,
-      text(patch.professor, current.professor),
-      text(patch.room, current.room),
-      patch.color ?? current.color,
-      patch.targetAverage ?? current.target_average,
-      current.id,
-    );
+    const professor = text(patch.professor, current.professor);
+
+    let names: Parameters<typeof setSubjectNames>[2] | null = null;
+    if (fromLex) {
+      const sameName = patch.name === undefined || [current.name, current.official_name].some((n) => n !== null && normalizeName(n) === normalizeName(patch.name!));
+      if (!sameName || professor !== current.professor) throw LEX_OWNED;
+      if (patch.alias !== undefined) {
+        const alias = patch.alias === null || patch.alias === '' || normalizeName(patch.alias) === normalizeName(current.official_name ?? '') ? null : patch.alias;
+        const owner = alias === null ? undefined : subjectNameOwner(db, userId, alias, current.id);
+        if (owner) throw nameTaken(owner);
+        names = { alias };
+      }
+    } else {
+      if (patch.alias) throw new HttpError(422, 'validation_error', 'Disciplina criada por você não tem apelido: mude o nome dela.');
+      if (patch.name !== undefined) {
+        const owner = subjectNameOwner(db, userId, patch.name, current.id);
+        if (owner) throw nameTaken(owner);
+        names = { manualName: patch.name };
+      }
+    }
+    db.transaction(() => {
+      run(
+        db,
+        'update subjects set professor = ?, room = ?, color = ?, target_average = ? where id = ?',
+        professor,
+        text(patch.room, current.room),
+        patch.color ?? current.color,
+        patch.targetAverage ?? current.target_average,
+        current.id,
+      );
+      if (names) setSubjectNames(db, current.id, names);
+    })();
     res.json(toSubject(requireSubject(db, userId, current.id)));
   });
 

@@ -216,3 +216,152 @@ describe('leitura velha', () => {
     expect((await subjectsOf(agent)).map((s) => s.name)).toEqual(['Redes de Computadores II']); // a leitura de demonstração não entrou
   });
 });
+
+describe('apelido e campos do LEX', () => {
+  const patch = (agent: Agent, id: number, body: object) => agent.patch(`/api/subjects/${id}`).send(body);
+  const redesOf = async (agent: Agent) => (await subjectsOf(agent)).find((s) => s.officialName?.startsWith('Redes'))!;
+
+  it('o apelido sobrevive à importação; renomear no LEX muda só o nome oficial', async () => {
+    const t = makeApp();
+    const { agent } = await student(t);
+    const redes = await redesOf(agent);
+    expect(redes).toMatchObject({ name: 'Redes de Computadores II', officialName: 'Redes de Computadores II', alias: null });
+
+    const aliased = await patch(agent, redes.id, { alias: '  Redes  ' });
+    expect(aliased.status).toBe(200);
+    expect(aliased.body).toMatchObject({ name: 'Redes', alias: 'Redes', officialName: 'Redes de Computadores II' });
+
+    t.clock.advance(MINUTE);
+    const renamed = await importing(agent, reading([{ ...REDES, name: 'Redes de Computadores III' }, BANCO], new Date(t.clock.now()).toISOString()));
+    expect(renamed.body.stats.updated).toBeGreaterThanOrEqual(1);
+    expect(await redesOf(agent)).toMatchObject({ id: redes.id, name: 'Redes', alias: 'Redes', officialName: 'Redes de Computadores III' });
+    expect(await subjectsOf(agent)).toHaveLength(2); // nada duplicado
+
+    // Importar de novo igual não conta mudança nenhuma.
+    t.clock.advance(MINUTE);
+    const same = await importing(agent, reading([{ ...REDES, name: 'Redes de Computadores III' }, BANCO], new Date(t.clock.now()).toISOString()));
+    expect(same.body.stats).toMatchObject({ created: 0, updated: 0 });
+
+    // Limpar o apelido (texto vazio) volta ao nome do LEX.
+    const cleared = await patch(agent, redes.id, { alias: '' });
+    expect(cleared.body).toMatchObject({ name: 'Redes de Computadores III', alias: null });
+  });
+
+  it('sem apelido, o nome exibido acompanha o nome do LEX', async () => {
+    const t = makeApp();
+    const { agent } = await student(t);
+    t.clock.advance(MINUTE);
+    await importing(agent, reading([{ ...REDES, name: 'Redes II (2026)' }, BANCO], new Date(t.clock.now()).toISOString()));
+    expect((await redesOf(agent))).toMatchObject({ name: 'Redes II (2026)', officialName: 'Redes II (2026)' });
+  });
+
+  it('apelido repetido de outra disciplina dá 409; o igual ao nome do LEX só limpa o apelido', async () => {
+    const t = makeApp();
+    const { agent } = await student(t);
+    const redes = await redesOf(agent);
+    const taken = await patch(agent, redes.id, { alias: 'banco de dados' });
+    expect(taken.status).toBe(409);
+    expect(taken.body.error).toMatchObject({ code: 'name_taken', message: 'Você já tem uma disciplina com esse nome.' });
+    await patch(agent, redes.id, { alias: 'Redes' });
+    const same = await patch(agent, redes.id, { alias: 'redes de computadores ii' });
+    expect(same.body).toMatchObject({ alias: null, name: 'Redes de Computadores II' });
+  });
+
+  it('422 lex_owned para nome e professor de disciplina do LEX; valores iguais passam; sala, cor e média são do aluno', async () => {
+    const t = makeApp();
+    const { agent } = await student(t);
+    const redes = await redesOf(agent);
+    for (const body of [{ name: 'Outro nome' }, { professor: 'Outra pessoa' }, { professor: null }]) {
+      const res = await patch(agent, redes.id, body);
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('lex_owned');
+      expect(res.body.error.message).toMatch(/vem do LEX/);
+    }
+    // O modal atual manda tudo junto, com os valores que já estão gravados: passa.
+    const ok = await patch(agent, redes.id, { name: 'Redes de Computadores II', professor: 'Prof. Ana', room: 'Lab 3', color: '#D97706', targetAverage: 8 });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ room: 'Lab 3', color: '#D97706', targetAverage: 8, professor: 'Prof. Ana' });
+    // Com apelido, o modal manda o nome exibido (o apelido): também é "igual ao gravado".
+    await patch(agent, redes.id, { alias: 'Redes' });
+    expect((await patch(agent, redes.id, { name: 'Redes', professor: 'Prof. Ana' })).status).toBe(200);
+    // A sala que o LEX informar depois ganha; a que o aluno pôs fica quando o LEX não informa.
+    t.clock.advance(MINUTE);
+    await importing(agent, reading([REDES, BANCO], new Date(t.clock.now()).toISOString()));
+    expect((await redesOf(agent)).room).toBe('Lab 3');
+  });
+
+  it('disciplina manual é editável por inteiro e não tem apelido (422)', async () => {
+    const t = makeApp();
+    const { agent } = await student(t);
+    const mine = (await agent.post('/api/subjects').send({ name: 'Inglês', color: '#059669' })).body as { id: number; source: string; officialName: string | null };
+    expect(mine).toMatchObject({ source: 'manual', officialName: null, alias: null });
+    const renamed = await patch(agent, mine.id, { name: 'Inglês Técnico', professor: 'Mr. Smith' });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body).toMatchObject({ name: 'Inglês Técnico', professor: 'Mr. Smith' });
+    const alias = await patch(agent, mine.id, { alias: 'English' });
+    expect(alias.status).toBe(422);
+    expect(alias.body.error.message).toMatch(/apelido/);
+  });
+
+  it('vincular pelo nome a uma disciplina manual passa a ser do LEX (nome oficial, source scraper)', async () => {
+    const t = makeApp();
+    const { agent } = await signup(t.app);
+    const mine = (await agent.post('/api/subjects').send({ name: 'banco de dados', color: '#059669' })).body as { id: number };
+    await agent.post('/api/subjects/' + mine.id + '/topics').send({ title: 'Normalização' });
+    await importing(agent, reading([BANCO]));
+    const [linked] = await subjectsOf(agent);
+    expect(linked).toMatchObject({ id: mine.id, name: 'Banco de Dados', officialName: 'Banco de Dados', alias: null });
+    expect((await agent.get(`/api/subjects/${mine.id}`)).body.source).toBe('scraper');
+    expect((await agent.get(`/api/subjects/${mine.id}/topics`)).body.items).toHaveLength(1); // o que o aluno anotou fica
+  });
+
+  it('nome oficial igual ao nome de outra disciplina é desambiguado; o nome oficial fica como veio', async () => {
+    const t = makeApp();
+    const { agent } = await signup(t.app);
+    await agent.post('/api/subjects').send({ name: 'Banco de Dados', color: '#059669' });
+    await importing(agent, reading([{ id: 'c-outra', name: 'Banco de Dados', assignments: [] }]));
+    const subjects = await subjectsOf(agent);
+    expect(subjects).toHaveLength(1); // vinculou pelo nome, nada duplicado
+    t.clock.advance(MINUTE);
+    await importing(agent, reading([{ id: 'c-outra', name: 'Banco de Dados' }, { id: 'c-novo', name: 'banco de dados' }], new Date(t.clock.now()).toISOString()));
+    const after = await subjectsOf(agent);
+    expect(after.map((s) => s.name).sort()).toEqual(['Banco de Dados', 'banco de dados (c-novo)']);
+    expect(after.find((s) => s.name === 'banco de dados (c-novo)')!.officialName).toBe('banco de dados');
+  });
+});
+
+describe('o Tutor vê o apelido e o nome do LEX', () => {
+  it('"Redes (no LEX: Redes de Computadores II)" no contexto da conversa; sem apelido, só o nome', async () => {
+    const { renderTutorPrompt, toPlainChat } = await import('../src/modules/chat/prompt');
+    const { demoAnswer } = await import('../src/modules/chat/demo');
+    const requests: import('../src/modules/chat/llm').TutorRequest[] = [];
+    const llm: import('../src/modules/chat/llm').LlmClient = {
+      mode: 'demo',
+      async *stream(req) {
+        requests.push(req);
+        yield 'ok';
+      },
+    };
+    const t = makeApp({ llm });
+    const { agent } = await student(t);
+    const redes = (await subjectsOf(agent)).find((s) => s.name === 'Redes de Computadores II')!;
+    const ask = async () => {
+      const thread = (await agent.post('/api/chats').send({ subjectId: redes.id })).body;
+      await agent.post(`/api/chats/${thread.id}/messages`).send({ content: 'oi', today: TODAY }).buffer(true).parse((res, cb) => {
+        let data = '';
+        res.setEncoding('utf8');
+        res.on('data', (c: string) => (data += c));
+        res.on('end', () => cb(null, data));
+      });
+      return requests.at(-1)!;
+    };
+    expect(toPlainChat(renderTutorPrompt(await ask())).system).not.toContain('no LEX:');
+
+    await agent.patch(`/api/subjects/${redes.id}`).send({ alias: 'Redes' });
+    const req = await ask();
+    const system = toPlainChat(renderTutorPrompt(req)).system;
+    expect(system).toContain('disciplina "Redes" (no LEX: "Redes de Computadores II")');
+    expect(system).toContain('Disciplina em foco: Redes (no LEX: Redes de Computadores II)');
+    expect(demoAnswer(req)).toContain('**Redes (no LEX: Redes de Computadores II)**');
+  });
+});

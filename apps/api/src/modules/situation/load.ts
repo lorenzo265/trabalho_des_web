@@ -51,7 +51,10 @@ export interface SituationLesson {
 
 export interface SituationSubject {
   id: number;
+  /** Nome exibido (o apelido do aluno, se houver). */
   name: string;
+  /** Nome no LEX; `null` em disciplina criada pelo aluno. */
+  officialName?: string | null;
   color: string;
   projection: GradeProjection;
   /** Na ordem do plano de ensino (posição). */
@@ -79,9 +82,9 @@ const MAX_FOLDERS = 4;
 
 export function loadStudentSituation(db: Db, userId: number, today: string): StudentSituation {
   const user = one<{ weekly_goal_minutes: number }>(db, 'select weekly_goal_minutes from users where id = ?', userId);
-  const subjects = all<{ id: number; name: string; color: string; target_average: number }>(
+  const subjects = all<{ id: number; name: string; official_name: string | null; color: string; target_average: number }>(
     db,
-    'select id, name, color, target_average from subjects where user_id = ? order by name collate nocase, id',
+    'select id, name, official_name, color, target_average from subjects where user_id = ? order by name collate nocase, id',
     userId,
   );
   const topics = all<{ id: number; subject_id: number; title: string; status: SituationTopic['status']; due_date: string | null; done_at: string | null }>(
@@ -139,6 +142,7 @@ export function loadStudentSituation(db: Db, userId: number, today: string): Stu
     subjects: subjects.map((s) => ({
       id: s.id,
       name: s.name,
+      officialName: s.official_name,
       color: s.color,
       projection: projections.get(s.id)!,
       topics: topics

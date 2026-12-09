@@ -42,6 +42,8 @@ export const subjectPatchSchema = z.object({
   room: z.string().trim().max(LIMITS.roomMax).nullable().optional(),
   color: hexColor.optional(),
   targetAverage: z.number().min(0, 'A média desejada vai de 0 a 10.').max(10, 'A média desejada vai de 0 a 10.').optional(),
+  /** Só em disciplina do LEX: o apelido do aluno (texto vazio ou `null` limpa). */
+  alias: z.string().trim().max(LIMITS.subjectNameMax).nullable().optional(),
 });
 export type SubjectPatch = z.input<typeof subjectPatchSchema>;
 

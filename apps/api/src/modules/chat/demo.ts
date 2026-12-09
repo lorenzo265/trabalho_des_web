@@ -49,7 +49,7 @@ function demoMaterialsLines(req: TutorRequest): string[] {
 /** Resposta didática determinística, claramente identificada como demonstração. */
 export function demoAnswer(req: TutorRequest): string {
   const question = excerpt(req.history.filter((t) => t.role === 'user').at(-1)?.content ?? '');
-  const tema = req.subjectName ?? 'o assunto';
+  const tema = req.subjectName ? (req.study.subject?.officialName ? `${req.subjectName} (no LEX: ${req.study.subject.officialName})` : req.subjectName) : 'o assunto';
   return [
     '> 🧪 **Modo demonstração** — esta resposta é simulada, não vem de uma IA. Configure `TUTOR_ANTHROPIC_API_KEY` (ou `OPENROUTER_API_KEY`) para conversar com o Professor Tutor de verdade.',
     '',

@@ -98,7 +98,8 @@ describe('sincronização', () => {
     const subjects = (await agent.get('/api/subjects')).body.items;
     expect(subjects).toHaveLength(2);
     const linked = subjects.find((s: any) => s.id === manual.id);
-    expect(linked).toMatchObject({ color: '#DB2777', source: 'manual', professor: 'Prof. João', room: 'Sala 311 · Prédio 01' }); // a faculdade é a fonte da verdade
+    // A faculdade é a fonte da verdade; ao vincular, a disciplina passa a ser do LEX (antes ficava "manual") com a grafia oficial.
+    expect(linked).toMatchObject({ color: '#DB2777', source: 'scraper', name: 'Desenvolvimento Móvel', officialName: 'Desenvolvimento Móvel', professor: 'Prof. João', room: 'Sala 311 · Prédio 01' });
     expect(subjects.find((s: any) => s.id !== manual.id).source).toBe('scraper');
     // Já convergiu: o 2º sync não altera nada (nem a disciplina vinculada).
     await agent.post('/api/sync');

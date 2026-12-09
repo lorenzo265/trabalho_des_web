@@ -2,7 +2,7 @@ import { SUBJECT_COLORS, isStaleReading, type ScrapeResult } from '@edumind/cont
 import { all, insert, one, run, type Db } from '../../db/db';
 import { HttpError } from '../../lib/errors';
 import { recordChange, type ChangeInput } from '../changes/repo';
-import { subjectNameTaken } from '../subjects/repo';
+import { lexDisplayName, setSubjectNames } from '../subjects/repo';
 
 export interface ImportStats {
   subjects: number;
@@ -47,6 +47,7 @@ const lessonWhen = (date: string, start: string, end: string): string => `${date
 interface SubjectLite {
   id: number;
   name: string;
+  official_name: string | null;
   professor: string | null;
   room: string | null;
   external_id: string | null;
@@ -94,48 +95,54 @@ export function importScrape(
     for (const course of result.courses) {
       let subject = one<SubjectLite>(
         db,
-        'select id, name, professor, room, external_id from subjects where user_id = ? and external_id = ?',
+        'select id, name, official_name, professor, room, external_id from subjects where user_id = ? and external_id = ?',
         userId, course.externalId,
       );
 
       if (subject) {
-        // A faculdade é a fonte da verdade para nome, professor e sala (se ela não informar, mantém o último valor).
-        const name = course.name !== subject.name && !subjectNameTaken(db, userId, course.name, subject.id) ? course.name : subject.name;
+        // O LEX manda no nome oficial, no professor e na sala (se ele não informar, fica o último valor). O apelido, a
+        // visibilidade, a cor e a média desejada são do aluno e nunca entram aqui.
         const professor = course.professor ?? subject.professor;
         const room = course.room ?? subject.room;
-        if (name !== subject.name || professor !== subject.professor || room !== subject.room) {
-          run(db, 'update subjects set name = ?, professor = ?, room = ? where id = ?', name, professor, room, subject.id);
-          stats.updated++;
+        let changed = professor !== subject.professor || room !== subject.room;
+        if (professor !== subject.professor || room !== subject.room) {
+          run(db, 'update subjects set professor = ?, room = ? where id = ?', professor, room, subject.id);
         }
+        if (course.name !== subject.official_name) {
+          subject = { ...subject, name: setSubjectNames(db, subject.id, { officialName: course.name }) };
+          changed = true;
+        }
+        if (changed) stats.updated++;
         run(db, 'update subjects set left_lex_at = null where id = ? and left_lex_at is not null', subject.id); // o LEX voltou a trazer
       } else {
         const byName = one<SubjectLite>(
           db,
-          'select id, name, professor, room, external_id from subjects where user_id = ? and name = ? and external_id is null',
+          'select id, name, official_name, professor, room, external_id from subjects where user_id = ? and name = ? and external_id is null',
           userId, course.name,
         );
         if (byName) {
-          // Mesma regra: ao vincular, professor e sala passam a ser os da faculdade (quando informados).
+          // Disciplina que o aluno criou com o mesmo nome: passa a ser a do LEX (professor e sala, os da faculdade quando informados).
           const professor = course.professor ?? byName.professor;
           const room = course.room ?? byName.room;
           run(
             db,
-            'update subjects set external_id = ?, name = ?, professor = ?, room = ?, left_lex_at = null where id = ?',
-            course.externalId, course.name, professor, room, byName.id, // mesmo nome, só a grafia oficial
+            "update subjects set external_id = ?, source = 'scraper', professor = ?, room = ?, left_lex_at = null where id = ?",
+            course.externalId, professor, room, byName.id,
           );
-          subject = { ...byName, name: course.name, professor, room, external_id: course.externalId };
+          const name = setSubjectNames(db, byName.id, { officialName: course.name }); // mesma disciplina, só a grafia oficial
+          subject = { ...byName, name, official_name: course.name, professor, room, external_id: course.externalId };
           stats.updated++;
         } else {
           const count = one<{ c: number }>(db, 'select count(*) c from subjects where user_id = ?', userId)!.c;
-          // Se o nome já existir com outro external_id, desambigua para respeitar a unicidade.
-          const name = subjectNameTaken(db, userId, course.name) ? `${course.name} (${course.externalId})` : course.name;
+          // Se o nome já existir com outro external_id, ganha o código da disciplina para respeitar a unicidade.
+          const name = lexDisplayName(db, userId, course.name, course.externalId);
           const id = insert(
             db,
-            `insert into subjects (user_id, name, professor, room, color, source, external_id, created_at)
-             values (?, ?, ?, ?, ?, 'scraper', ?, ?)`,
-            userId, name, course.professor, course.room, SUBJECT_COLORS[count % SUBJECT_COLORS.length]!, course.externalId, nowIso,
+            `insert into subjects (user_id, name, official_name, professor, room, color, source, external_id, created_at)
+             values (?, ?, ?, ?, ?, ?, 'scraper', ?, ?)`,
+            userId, name, course.name, course.professor, course.room, SUBJECT_COLORS[count % SUBJECT_COLORS.length]!, course.externalId, nowIso,
           );
-          subject = { id, name, professor: course.professor, room: course.room, external_id: course.externalId };
+          subject = { id, name, official_name: course.name, professor: course.professor, room: course.room, external_id: course.externalId };
           stats.created++;
           newSubjectIds.add(id);
           note({ subjectId: id, kind: 'subject_new', title: name });

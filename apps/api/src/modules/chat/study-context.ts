@@ -36,7 +36,7 @@ export interface StudyAssignment {
 export interface StudyData {
   today: string;
   /** `null` = conversa geral (visão de todas as disciplinas). */
-  subject: { name: string; topicTotal: number; topicDone: number } | null;
+  subject: { name: string; /** Nome no LEX (só quando o aluno deu um apelido diferente). */ officialName?: string | null; topicTotal: number; topicDone: number } | null;
   topics: StudyTopic[];
   lessons: StudyLesson[];
   assignments: StudyAssignment[];
@@ -90,6 +90,10 @@ export function clean(s: string | null | undefined, max = 100): string {
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
 }
 
+/** "Redes" ou, quando o aluno deu apelido: "Redes (no LEX: Redes de Computadores II)". */
+export const withLexName = (s: { name: string; officialName?: string | null }): string =>
+  s.officialName ? `${clean(s.name, 60)} (no LEX: ${clean(s.officialName, 80)})` : clean(s.name, 60);
+
 const fmtGrade = (g: number): string => String(Math.round(g * 100) / 100).replace('.', ',');
 
 // ---------------------------------------------------------------------------
@@ -140,7 +144,7 @@ export function studyDataFrom(s: StudentSituation, subjectId: number | null): St
 
   return {
     today: s.today,
-    subject: focus ? { name: focus.name, topicTotal: focus.topics.length, topicDone: focus.topics.filter((t) => !isOpenTopic(t)).length } : null,
+    subject: focus ? { name: focus.name, ...(focus.officialName && focus.officialName !== focus.name ? { officialName: focus.officialName } : {}), topicTotal: focus.topics.length, topicDone: focus.topics.filter((t) => !isOpenTopic(t)).length } : null,
     topics,
     lessons,
     assignments: [...toDo, ...withGrade].map((a) => ({ ...withName(a.subjectId), title: a.title, dueDate: a.dueDate, status: a.status, state: assignmentState(a, s.today), grade: a.grade })),
@@ -171,7 +175,7 @@ export function renderStudyContext(d: StudyData): string | null {
   const lines: string[] = [`Hoje é ${d.today} (${weekdayName(d.today)}).`];
 
   if (d.subject) {
-    lines.push(`Disciplina em foco: ${clean(d.subject.name, 60)} — ${d.subject.topicDone} de ${d.subject.topicTotal} tópicos concluídos.`);
+    lines.push(`Disciplina em foco: ${withLexName(d.subject)} — ${d.subject.topicDone} de ${d.subject.topicTotal} tópicos concluídos.`);
   } else if (d.openTopicsBySubject.length) {
     lines.push('Tópicos em aberto por disciplina: ' + d.openTopicsBySubject.map((s) => `${clean(s.name, 40)} (${s.open})`).join('; ') + '.');
   }

@@ -54,7 +54,7 @@ export function renderTutorPrompt(req: TutorRequest): TutorPrompt {
   const last = req.history.at(-1);
   if (!last || last.role !== 'user') throw new Error('TutorRequest.history deve terminar com a pergunta do aluno.');
   const subject = req.subjectName
-    ? `Contexto atual: disciplina "${clean(req.subjectName, 60)}".`
+    ? `Contexto atual: disciplina "${clean(req.subjectName, 60)}"${req.study.subject?.officialName ? ` (no LEX: "${clean(req.study.subject.officialName, 80)}")` : ''}.`
     : 'Conversa geral (sem disciplina definida).';
   const study = renderStudyContext(req.study);
   // A janela de histórico pode começar numa resposta do Tutor; a conversa enviada começa no aluno.
