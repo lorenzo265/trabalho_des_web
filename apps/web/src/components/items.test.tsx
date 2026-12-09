@@ -5,7 +5,7 @@ import { AssignmentRow } from './items';
 
 const a = (over: Partial<Assignment> = {}): Assignment => ({
   id: 1, subjectId: 1, subjectName: 'Banco de Dados', subjectColor: '#2563EB', title: 'Lista de SQL',
-  description: null, dueDate: '2026-11-04', status: 'pendente', grade: null, weight: 1, ...over,
+  description: null, dueDate: '2026-11-04', status: 'pendente', grade: null, weight: 1, deliveredOutsideAt: null, leftLexAt: null, ...over,
 });
 
 describe('AssignmentRow: texto do prazo', () => {
@@ -24,6 +24,12 @@ describe('AssignmentRow: texto do prazo', () => {
     const li = row({});
     expect(li).toHaveTextContent('04/11 · venceu há 2 dias');
     expect(li).toHaveTextContent('Em atraso');
+  });
+
+  it('entregue por fora do LEX: rótulo próprio e sem atraso', () => {
+    const li = row({ deliveredOutsideAt: '2026-11-05T12:00:00.000Z' });
+    expect(li).toHaveTextContent('Entregue fora do LEX');
+    expect(li).not.toHaveTextContent('Em atraso');
   });
 
   it('pendente que vence amanhã: "amanhã", sem atraso', () => {

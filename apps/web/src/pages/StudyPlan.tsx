@@ -2,6 +2,7 @@ import {
   ADJUSTMENT_MAX_DAYS,
   EXAM_MAX_DAYS_AHEAD,
   TECHNIQUES,
+  isToDo,
   type PlanAdjustment,
   type PlanAdjustmentKind,
   type PlanDay,
@@ -172,7 +173,7 @@ function AdjustmentsCard({ today }: { today: string }) {
   const [until, setUntil] = useState(addDays(today, 6));
   const [error, setError] = useState<string | null>(null);
 
-  const pending = (assignments.data ?? []).filter((a) => a.status === 'pendente');
+  const pending = (assignments.data ?? []).filter(isToDo);
 
   const build = (): PlanAdjustment | string => {
     if (kind === 'prova') {

@@ -1,3 +1,4 @@
+import { isToDo } from '@edumind/contracts';
 import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, ClipboardList, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -106,7 +107,7 @@ export function LessonsPage() {
   }, [lessons.data]);
 
   const list = (assignments.data ?? [])
-    .filter((a) => showDone || a.status === 'pendente')
+    .filter((a) => showDone || isToDo(a))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
   return (

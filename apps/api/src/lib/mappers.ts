@@ -120,6 +120,8 @@ export const toAssignment = (r: AssignmentRow): Assignment => ({
   status: r.status,
   grade: r.grade,
   weight: r.weight,
+  deliveredOutsideAt: null,
+  leftLexAt: null,
 });
 
 export const toChange = (r: ChangeRow): ChangeEvent => ({

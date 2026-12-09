@@ -28,6 +28,9 @@ export interface SituationAssignment {
   dueDate: string;
   status: 'pendente' | 'entregue' | 'corrigido';
   grade: number | null;
+  /** Entrega por fora do LEX (instante ISO) e saída do LEX (instante ISO); `null` enquanto não houver. */
+  deliveredOutsideAt: string | null;
+  leftLexAt: string | null;
   /** Peso do trabalho na média da disciplina, em % (0–100). */
   share: number;
   /**
@@ -115,11 +118,14 @@ export function loadStudentSituation(db: Db, userId: number, today: string): Stu
   const gradeInputs = new Map<number, GradeInput[]>();
   for (const a of assignments) {
     const list = gradeInputs.get(a.subject_id) ?? [];
-    list.push({ id: a.id, title: a.title, dueDate: a.due_date, status: a.status, grade: a.grade, weight: a.weight });
+    list.push({
+      id: a.id, title: a.title, dueDate: a.due_date, status: a.status, grade: a.grade, weight: a.weight,
+      deliveredOutsideAt: null, leftLexAt: null,
+    });
     gradeInputs.set(a.subject_id, list);
   }
   const projections = new Map(
-    subjects.map((s) => [s.id, computeProjection(s.id, s.target_average, gradeInputs.get(s.id) ?? [])] as const),
+    subjects.map((s) => [s.id, computeProjection(s.id, s.target_average, gradeInputs.get(s.id) ?? [], today)] as const),
   );
   const shareOf = new Map<number, number>();
   for (const p of projections.values()) for (const i of p.items) shareOf.set(i.id, i.share);
@@ -153,6 +159,8 @@ export function loadStudentSituation(db: Db, userId: number, today: string): Stu
       dueDate: a.due_date,
       status: a.status,
       grade: a.grade,
+      deliveredOutsideAt: null,
+      leftLexAt: null,
       share: shareOf.get(a.id) ?? 0,
       defaultWeight: !weighted.has(a.subject_id),
     })),

@@ -330,8 +330,13 @@ export function usePlanAdjustmentMutations(today: string) {
 }
 
 /* ---------- Notas e projeção ---------- */
-export const useGrades = (subjectId: number) =>
-  useQuery({ queryKey: ['grades', subjectId], queryFn: () => api.get(`/subjects/${subjectId}/grades`, gradeProjectionSchema) });
+export const useGrades = (subjectId: number) => {
+  const today = todayLocal(); // "restante" e "antigo" dependem de hoje: a data do aluno, não a do servidor
+  return useQuery({
+    queryKey: ['grades', subjectId, today],
+    queryFn: () => api.get(`/subjects/${subjectId}/grades${qs({ today })}`, gradeProjectionSchema),
+  });
+};
 
 export function useSetAssignmentWeight() {
   const changed = useInvalidateDomains();

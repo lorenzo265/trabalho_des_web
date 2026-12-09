@@ -9,7 +9,7 @@ const add = (n: number) => {
 };
 const a = (id: number, offset: number, over: Partial<Assignment> = {}): Assignment => ({
   id, subjectId: 1, subjectName: 'Banco de Dados', subjectColor: '#2563EB', title: `Trabalho ${id}`,
-  description: null, dueDate: add(offset), status: 'pendente', grade: null, weight: 1, ...over,
+  description: null, dueDate: add(offset), status: 'pendente', grade: null, weight: 1, deliveredOutsideAt: null, leftLexAt: null, ...over,
 });
 
 describe('levelFor / reminderLabel', () => {
@@ -36,6 +36,14 @@ describe('buildReminders', () => {
     );
     expect(list.map((r) => [r.assignment.id, r.level])).toEqual([[3, 'overdue'], [2, 'today'], [4, 'tomorrow'], [1, 'soon']]);
     expect(list.map((r) => r.label)).toEqual(['venceu há 2 dias', 'vence hoje', 'vence amanhã', 'vence em 3 dias']);
+  });
+
+  it('entregue por fora do LEX ou fora do LEX não gera lembrete, mesmo pendente no LEX', () => {
+    const list = buildReminders(
+      [a(1, 1, { deliveredOutsideAt: '2026-11-05T12:00:00.000Z' }), a(2, 1, { leftLexAt: '2026-11-05T12:00:00.000Z' }), a(3, 1)],
+      TODAY,
+    );
+    expect(list.map((r) => r.assignment.id)).toEqual([3]);
   });
 
   it('chave muda com o nível (base da regra "dispensar e reaparecer")', () => {

@@ -98,7 +98,7 @@ describe('loadStudentSituation', () => {
 describe('regras da Situação do aluno', () => {
   it('acionável = a fazer e vencido há no máximo 7 dias (o mesmo limite dos lembretes do front)', () => {
     expect(DEADLINE_OVERDUE_DAYS).toBe(7); // uma só janela, a de packages/contracts
-    const a = (dueDate: string, status: 'pendente' | 'entregue' = 'pendente') => ({ dueDate, status });
+    const a = (dueDate: string, status: 'pendente' | 'entregue' = 'pendente') => ({ dueDate, status, deliveredOutsideAt: null, leftLexAt: null });
     expect(isActionable(a('2026-10-30'), TODAY)).toBe(true); // venceu há 7 dias
     expect(isActionable(a('2026-10-29'), TODAY)).toBe(false); // venceu há 8 dias: esquecido no LEX
     expect(isActionable(a('2026-12-20'), TODAY)).toBe(true);
@@ -120,7 +120,7 @@ const subject = (id: number, name: string, topics: SituationSubject['topics'], g
   id,
   name,
   color: '#2563EB',
-  projection: computeProjection(id, 7, grades),
+  projection: computeProjection(id, 7, grades, TODAY),
   topics,
   materialFolders: [],
   recentMinutes: 0,
@@ -139,15 +139,15 @@ function situation(): StudentSituation {
     weeklyGoalMinutes: 600,
     subjects: [
       subject(1, 'Banco de Dados', [topic(11, 'BD 1', 'concluido'), topic(12, 'BD 2'), topic(13, 'BD 3')], [
-        { id: 101, title: 'Prova 1', dueDate: '2026-10-01', status: 'corrigido', grade: 5, weight: 1 },
-        { id: 102, title: 'Projeto', dueDate: '2026-11-12', status: 'pendente', grade: null, weight: 1 },
+        { id: 101, title: 'Prova 1', dueDate: '2026-10-01', status: 'corrigido', grade: 5, deliveredOutsideAt: null, leftLexAt: null, weight: 1 },
+        { id: 102, title: 'Projeto', dueDate: '2026-11-12', status: 'pendente', grade: null, deliveredOutsideAt: null, leftLexAt: null, weight: 1 },
       ]),
       subject(2, 'Redes', [topic(21, 'Redes 1'), topic(22, 'Redes 2', 'estudando', '2026-11-10')]),
     ],
     assignments: [
-      { id: 100, subjectId: 2, title: 'Lista esquecida', dueDate: '2026-09-01', status: 'pendente', grade: null, share: 0 },
-      { id: 101, subjectId: 1, title: 'Prova 1', dueDate: '2026-10-01', status: 'corrigido', grade: 5, share: 50 },
-      { id: 102, subjectId: 1, title: 'Projeto', dueDate: '2026-11-12', status: 'pendente', grade: null, share: 50 },
+      { id: 100, subjectId: 2, title: 'Lista esquecida', dueDate: '2026-09-01', status: 'pendente', grade: null, deliveredOutsideAt: null, leftLexAt: null, share: 0 },
+      { id: 101, subjectId: 1, title: 'Prova 1', dueDate: '2026-10-01', status: 'corrigido', grade: 5, deliveredOutsideAt: null, leftLexAt: null, share: 50 },
+      { id: 102, subjectId: 1, title: 'Projeto', dueDate: '2026-11-12', status: 'pendente', grade: null, deliveredOutsideAt: null, leftLexAt: null, share: 50 },
     ],
     lessons: [],
   };

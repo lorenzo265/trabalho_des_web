@@ -8,7 +8,7 @@ const lesson = (id: number, date: string, start: string, subjectName: string, to
   id, subjectId: id, subjectName, subjectColor: '#2563EB', date, start, end: '20:30', topic, room: 'Lab 2',
 });
 const assignment = (id: number, dueDate: string, title: string) => ({
-  id, subjectId: 1, subjectName: 'Banco de Dados', subjectColor: '#2563EB', title, description: null, dueDate, status: 'pendente', grade: null, weight: 1,
+  id, subjectId: 1, subjectName: 'Banco de Dados', subjectColor: '#2563EB', title, description: null, dueDate, status: 'pendente', grade: null, weight: 1, deliveredOutsideAt: null, leftLexAt: null,
 });
 
 function setup(route = '/calendario') {

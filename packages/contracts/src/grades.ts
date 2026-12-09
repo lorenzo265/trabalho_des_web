@@ -1,10 +1,12 @@
 import { z } from 'zod';
-import { dateOnly } from './common';
+import { dateOnly, isoDateTime } from './common';
 import { assignmentStatusSchema } from './lessons';
 
 /**
  * Média ponderada e projeção de uma disciplina.
- *  - "lançado" = trabalho com nota; "restante" = sem nota (pendente ou entregue aguardando correção);
+ *  - "lançado" = trabalho com nota; "restante" = no LEX, sem nota e não antigo (a fazer ou aguardando correção);
+ *  - um trabalho antigo (a fazer, vencido há mais de 7 dias) conta como nota 0, com o seu peso; um que saiu do LEX
+ *    não entra na conta (peso 0);
  *  - média atual = Σ(nota × peso) ÷ Σ(peso dos lançados);
  *  - necessária = nota média que os restantes precisam ter para a média FINAL (ponderada por todos os pesos) chegar à meta.
  */
@@ -25,6 +27,8 @@ export const gradeItemSchema = z.object({
   dueDate: dateOnly,
   status: assignmentStatusSchema,
   grade: z.number().nullable(),
+  deliveredOutsideAt: isoDateTime.nullable(),
+  leftLexAt: isoDateTime.nullable(),
   weight: z.number(),
   /** Peso deste trabalho em % do total da disciplina (1 casa decimal). */
   share: z.number(),
@@ -38,7 +42,10 @@ export const gradeProjectionSchema = z.object({
   totalWeight: z.number(),
   gradedWeight: z.number(),
   remainingWeight: z.number(),
+  /** Trabalhos com nota lançada. */
   gradedCount: z.number().int(),
+  /** Trabalhos antigos (a fazer, vencidos há mais de 7 dias): sem nota, entram na média como zero. */
+  staleCount: z.number().int(),
   remainingCount: z.number().int(),
   /** Nota média necessária nos restantes (pode passar de 10 se a meta for inalcançável); `null` sem restantes. */
   needed: z.number().nullable(),

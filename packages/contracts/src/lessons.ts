@@ -31,6 +31,10 @@ export const assignmentSchema = z.object({
   grade: z.number().nullable(),
   /** Peso na média da disciplina (padrão 1); definido pelo aluno, o sync não altera. */
   weight: z.number(),
+  /** Quando o aluno marcou que entregou por fora do LEX; `null` se não marcou. */
+  deliveredOutsideAt: isoDateTime.nullable(),
+  /** Quando o trabalho deixou de aparecer no LEX; `null` enquanto aparece. */
+  leftLexAt: isoDateTime.nullable(),
 });
 export type Assignment = z.infer<typeof assignmentSchema>;
 

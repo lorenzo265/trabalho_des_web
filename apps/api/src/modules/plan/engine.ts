@@ -111,7 +111,7 @@ export function checkAdjustment(s: StudentSituation, a: PlanAdjustment): Adjustm
     case 'trabalho_pronto': {
       const t = s.assignments.find((x) => x.id === a.assignmentId);
       if (!t) return fail('Não achei esse trabalho entre os seus.');
-      if (t.status !== 'pendente') return fail('Esse trabalho já consta como entregue no LEX.');
+      if (!isToDo(t)) return fail('Esse trabalho já consta como entregue no LEX.');
       return OK;
     }
     case 'foco':
@@ -272,10 +272,12 @@ export function buildPlan(s: StudentSituation, profile: StudyProfile, personaliz
   const dates = Array.from({ length: horizon }, (_, i) => addDays(s.today, i));
   const days = new Set(profile.days);
   const block = profile.blockMinutes;
+  // O tempo semanal é a meta do aluno (a mesma da tela de Progresso); só um ajuste de tempo a sobrepõe.
+  const weeklyBudget = s.weeklyGoalMinutes;
   const byWeekly = new Map<number, Map<number, number>>();
   const cap = (date: string): number => {
     // Ajuste de tempo: vale o último que cobre a data.
-    const weekly = adj.time.reduce((w, t) => (t.from <= date && date <= t.until ? t.weeklyMinutes : w), profile.weeklyMinutes);
+    const weekly = adj.time.reduce((w, t) => (t.from <= date && date <= t.until ? t.weeklyMinutes : w), weeklyBudget);
     let perDay = byWeekly.get(weekly);
     if (!perDay) byWeekly.set(weekly, (perDay = weekdayCapacity(weekly, profile.days, block)));
     return perDay.get(weekdayOf(date)) ?? 0;
@@ -325,7 +327,7 @@ export function buildPlan(s: StudentSituation, profile: StudyProfile, personaliz
   return {
     today: s.today,
     personalized,
-    weeklyMinutes: profile.weeklyMinutes,
+    weeklyMinutes: weeklyBudget,
     blockMinutes: block,
     capacityMinutes: Math.max(0, ...planDays.map((d) => d.capacityMinutes)),
     breakMinutes: profile.breakMinutes,

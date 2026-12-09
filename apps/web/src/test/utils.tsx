@@ -145,7 +145,7 @@ export const fakeLesson = (over: Record<string, unknown> = {}) => ({
 });
 
 export const fakeAssignment = (over: Record<string, unknown> = {}) => ({
-  id: 1, subjectId: 1, subjectName: 'Banco de Dados', subjectColor: '#2563EB', title: 'Lista de SQL', description: null, dueDate: '2026-11-08', status: 'pendente', grade: null, weight: 1, ...over,
+  id: 1, subjectId: 1, subjectName: 'Banco de Dados', subjectColor: '#2563EB', title: 'Lista de SQL', description: null, dueDate: '2026-11-08', status: 'pendente', grade: null, weight: 1, deliveredOutsideAt: null, leftLexAt: null, ...over,
 });
 
 export const fakeWeekStats = (over: Record<string, unknown> = {}) => ({

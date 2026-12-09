@@ -5,7 +5,7 @@ const lesson = (id: number, date: string, start: string, over: Partial<Lesson> =
   id, subjectId: 1, subjectName: 'BD', subjectColor: '#2563EB', date, start, end: '20:30', topic: null, room: null, ...over,
 });
 const assignment = (id: number, dueDate: string, title: string): Assignment => ({
-  id, subjectId: 1, subjectName: 'BD', subjectColor: '#2563EB', title, description: null, dueDate, status: 'pendente', grade: null, weight: 1,
+  id, subjectId: 1, subjectName: 'BD', subjectColor: '#2563EB', title, description: null, dueDate, status: 'pendente', grade: null, weight: 1, deliveredOutsideAt: null, leftLexAt: null,
 });
 
 describe('meses', () => {

@@ -2,8 +2,9 @@ import { Router } from 'express';
 import type { Ctx } from '../../context';
 import { all } from '../../db/db';
 import type { AssignmentRow } from '../../db/rows';
-import { intParam } from '../../lib/http';
+import { assertRealDate, intParam, qsDate } from '../../lib/http';
 import { requireAuth } from '../../middleware/auth';
+import { studentToday } from '../situation';
 import { requireSubject } from '../subjects/repo';
 import { computeProjection } from './calc';
 
@@ -22,11 +23,17 @@ export function gradeRoutes(ctx: Ctx): Router {
        where a.subject_id = ? and a.user_id = ?`,
       subject.id, req.auth!.user.id,
     );
+    const today = studentToday(qsDate(req, 'today'), ctx.clock());
+    assertRealDate(today);
     res.json(
       computeProjection(
         subject.id,
         subject.target_average,
-        rows.map((a) => ({ id: a.id, title: a.title, dueDate: a.due_date, status: a.status, grade: a.grade, weight: a.weight })),
+        rows.map((a) => ({
+          id: a.id, title: a.title, dueDate: a.due_date, status: a.status, grade: a.grade, weight: a.weight,
+          deliveredOutsideAt: null, leftLexAt: null,
+        })),
+        today,
       ),
     );
   });

@@ -1,6 +1,6 @@
-import type { Assignment, Lesson } from '@edumind/contracts';
+import { assignmentState, isToDo, type Assignment, type Lesson } from '@edumind/contracts';
 import { CalendarClock, MapPin } from 'lucide-react';
-import { ASSIGNMENT_STATUS_LABEL } from '../lib/assignmentStatus';
+import { ASSIGNMENT_STATE_LABEL } from '../lib/assignmentStatus';
 import { assignmentDue, diffDays, formatDayMonth, todayLocal, weekdayShort } from '../lib/dates';
 
 export function SubjectDot({ color }: { color: string }) {
@@ -42,7 +42,7 @@ export function LessonRow({ lesson, showDate = true }: { lesson: Lesson; showDat
 
 export function AssignmentRow({ assignment: a }: { assignment: Assignment }) {
   const today = todayLocal();
-  const { text: dueText, overdue } = assignmentDue(a.status, a.dueDate, today);
+  const { text: dueText, overdue } = assignmentDue(a, today);
   return (
     <li className="item">
       <span className="item-bar" style={{ background: a.subjectColor }} aria-hidden />
@@ -56,8 +56,8 @@ export function AssignmentRow({ assignment: a }: { assignment: Assignment }) {
           {a.grade !== null && <span className="badge badge-info">Nota {a.grade.toLocaleString('pt-BR')}</span>}
         </div>
       </div>
-      <span className={`badge ${overdue ? 'badge-danger' : a.status === 'pendente' ? 'badge-warning' : 'badge-success'}`}>
-        {overdue ? 'Em atraso' : ASSIGNMENT_STATUS_LABEL[a.status]}
+      <span className={`badge ${overdue ? 'badge-danger' : isToDo(a) ? 'badge-warning' : 'badge-success'}`}>
+        {overdue ? 'Em atraso' : ASSIGNMENT_STATE_LABEL[assignmentState(a, today)]}
       </span>
     </li>
   );

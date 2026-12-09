@@ -111,6 +111,37 @@ describe('plano (/study-plan)', () => {
     expect(plan.days.flatMap((d) => d.items).find((i) => i.title === 'Revisar a aula: Dicas de telas')!.date).toBe('2026-10-24');
   });
 
+  it('a meta semanal é uma só: mudá-la depois do diagnóstico muda o orçamento do plano', async () => {
+    const t = makeApp();
+    const { agent } = await student(t);
+    await agent.put('/api/study-profile').send(answers({ weeklyHours: 8 }));
+    const before = studyPlanSchema.parse((await agent.get(`/api/study-plan?today=${TODAY}`)).body);
+    expect(before.weeklyMinutes).toBe(480);
+
+    expect((await agent.patch('/api/me').send({ weeklyGoalMinutes: 240 })).status).toBe(200);
+    const after = studyPlanSchema.parse((await agent.get(`/api/study-plan?today=${TODAY}`)).body);
+    expect(after.weeklyMinutes).toBe(240);
+    const sum = (p: typeof before) => p.days.reduce((n, d) => n + d.capacityMinutes, 0);
+    expect(sum(after)).toBeLessThan(sum(before));
+    expect(sum(after)).toBeLessThanOrEqual(240);
+
+    // O diagnóstico salvo de novo volta a mandar na meta; as respostas continuam as do aluno.
+    const saved = (await agent.put('/api/study-profile').send(answers({ weeklyHours: 12 }))).body;
+    expect(saved.answers.weeklyHours).toBe(12);
+    expect(studyPlanSchema.parse((await agent.get(`/api/study-plan?today=${TODAY}`)).body).weeklyMinutes).toBe(720);
+  });
+
+  it('o ajuste de tempo continua valendo por cima da meta semanal', async () => {
+    const t = makeApp();
+    const { agent } = await student(t);
+    await agent.put('/api/study-profile').send(answers({ weeklyHours: 8 }));
+    await agent.patch('/api/me').send({ weeklyGoalMinutes: 600 });
+    await agent.post(`/api/study-plan/adjustments?today=${TODAY}`).send({ kind: 'tempo', weeklyMinutes: 120, from: '2026-10-23', until: '2026-10-29' });
+    const plan = studyPlanSchema.parse((await agent.get(`/api/study-plan?today=${TODAY}`)).body);
+    expect(plan.weeklyMinutes).toBe(600);
+    expect(plan.days.slice(0, 7).reduce((n, d) => n + d.capacityMinutes, 0)).toBeLessThanOrEqual(120);
+  });
+
   it('com diagnóstico, respeita os dias e a forma de praticar do aluno', async () => {
     const t = makeApp();
     const { agent } = await student(t);

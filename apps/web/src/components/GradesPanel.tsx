@@ -1,7 +1,7 @@
-import { GRADE_MAX, WEIGHT_MAX, type GradeItem } from '@edumind/contracts';
+import { GRADE_MAX, WEIGHT_MAX, assignmentState, isToDo, type GradeItem } from '@edumind/contracts';
 import { Calculator, ClipboardList } from 'lucide-react';
-import { ASSIGNMENT_STATUS_LABEL } from '../lib/assignmentStatus';
-import { assignmentDue, formatDayMonth } from '../lib/dates';
+import { ASSIGNMENT_STATE_LABEL } from '../lib/assignmentStatus';
+import { assignmentDue, formatDayMonth, todayLocal } from '../lib/dates';
 import { describeProjection, fmtNum } from '../lib/grades';
 import { useGrades, useSetAssignmentWeight, useSubjectMutations } from '../lib/queries';
 import { Empty, ErrorState, SkeletonList } from './ui/bits';
@@ -9,9 +9,10 @@ import { NumberField } from './ui/NumberField';
 import { useToast } from './ui/Toast';
 
 function GradeRow({ item, subjectColor }: { item: GradeItem; subjectColor: string }) {
+  const today = todayLocal();
   const setWeight = useSetAssignmentWeight();
   const toast = useToast();
-  const { text: dueText, overdue } = assignmentDue(item.status, item.dueDate);
+  const { text: dueText, overdue } = assignmentDue(item, today);
   return (
     <li className="item">
       <span className="item-bar" style={{ background: subjectColor }} aria-hidden />
@@ -21,13 +22,13 @@ function GradeRow({ item, subjectColor }: { item: GradeItem; subjectColor: strin
           <span>
             {formatDayMonth(item.dueDate)} · {dueText}
           </span>
-          <span className={`badge ${overdue ? 'badge-danger' : item.status === 'pendente' ? 'badge-warning' : 'badge-success'}`}>
-            {overdue ? 'Em atraso' : ASSIGNMENT_STATUS_LABEL[item.status]}
+          <span className={`badge ${overdue ? 'badge-danger' : isToDo(item) ? 'badge-warning' : 'badge-success'}`}>
+            {overdue ? 'Em atraso' : ASSIGNMENT_STATE_LABEL[assignmentState(item, today)]}
           </span>
           {item.grade !== null ? (
             <span className="badge badge-info">Nota {fmtNum(item.grade)}</span>
           ) : (
-            item.status === 'pendente' && <span>sem nota</span>
+            isToDo(item) && <span>sem nota</span>
           )}
         </div>
       </div>
@@ -101,7 +102,8 @@ export function GradesPanel({ subjectId, subjectColor }: { subjectId: number; su
             </div>
           </div>
           <div className="small muted">
-            {p.gradedCount} de {p.gradedCount + p.remainingCount} trabalhos com nota · {gradedShare}% do peso
+            {p.gradedCount} de {p.gradedCount + p.staleCount + p.remainingCount} trabalhos com nota
+            {p.staleCount > 0 && ` · ${p.staleCount} sem entrega ${p.staleCount === 1 ? 'conta' : 'contam'} zero`} · {gradedShare}% do peso
           </div>
         </div>
 

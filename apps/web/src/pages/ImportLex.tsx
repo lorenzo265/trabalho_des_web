@@ -1,4 +1,4 @@
-import type { ScrapeResult, SyncRun } from '@edumind/contracts';
+import { isToDo, type ScrapeResult, type SyncRun } from '@edumind/contracts';
 import { CheckCircle2, Download, GraduationCap } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -16,7 +16,7 @@ function summary(reading: ScrapeResult) {
     courses: reading.courses.length,
     assignments: assignments.length,
     graded: assignments.filter((a) => a.grade !== null).length,
-    pending: assignments.filter((a) => a.status === 'pendente').length,
+    pending: assignments.filter((a) => isToDo({ ...a, deliveredOutsideAt: null, leftLexAt: null })).length,
   };
 }
 

@@ -1,9 +1,9 @@
-import { daysUntil, deadlineUrgency, dueLabel, type Assignment } from '@edumind/contracts';
+import { daysUntil, deadlineUrgency, dueLabel, isToDo, type Assignment } from '@edumind/contracts';
 import { storage } from './storage';
 
 /**
  * Lembretes de prazo dentro do app (sem push nem e-mail, que ficam fora do PoC).
- * Só trabalhos pendentes entram: vence hoje, amanhã, em 2–3 dias, ou venceu há até 7 dias.
+ * Só trabalhos a fazer entram: vence hoje, amanhã, em 2–3 dias, ou venceu há até 7 dias.
  * O aluno pode dispensar; o lembrete volta se a urgência subir (ex.: de "em 3 dias" para "amanhã").
  */
 
@@ -33,7 +33,7 @@ export function reminderLabel(daysLeft: number): string {
 export function buildReminders(assignments: readonly Assignment[], today: string): Reminder[] {
   const out: Reminder[] = [];
   for (const a of assignments) {
-    if (a.status !== 'pendente') continue;
+    if (!isToDo(a)) continue;
     const daysLeft = daysUntil(a.dueDate, today);
     const level = levelFor(daysLeft);
     if (!level) continue;

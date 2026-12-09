@@ -7,7 +7,7 @@ import { RemindersCard } from './RemindersCard';
 const TODAY = '2026-11-06';
 const a = (id: number, dueDate: string, over: Partial<Assignment> = {}): Assignment => ({
   id, subjectId: 1, subjectName: 'Banco de Dados', subjectColor: '#2563EB', title: `Trabalho ${id}`,
-  description: null, dueDate, status: 'pendente', grade: null, weight: 1, ...over,
+  description: null, dueDate, status: 'pendente', grade: null, weight: 1, deliveredOutsideAt: null, leftLexAt: null, ...over,
 });
 
 describe('RemindersCard', () => {
