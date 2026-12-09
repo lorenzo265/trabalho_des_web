@@ -55,5 +55,33 @@ _Evite:_ sugestão, comando da IA, ação automática.
 ## Navegação
 
 **Menu** (antigo Dashboard / Início)
-Tela-índice do app: atalhos para Disciplinas, Aulas, Plano de estudos, Calendário, Progresso e as demais áreas, cada atalho com um resumo vivo (ex.: "3 a fazer", "próxima aula 14h"). Não é a tela inicial; substitui a lista longa da barra lateral.
+Tela-índice do app: atalhos para Disciplinas, Aulas, Plano de estudos, Calendário, Progresso e as demais áreas, cada atalho com um resumo vivo (ex.: "3 a fazer", "próxima aula 14h"). Não é a tela inicial; substitui a lista longa da barra lateral. Um dos três destinos fixos da navegação: Hoje, Menu e Perfil.
 _Evite:_ dashboard, painel, início.
+
+**Hoje** (rótulo da navegação)
+A tela inicial: o Quadro do dia em cima e a conversa com o Tutor junto (no rodapé no celular, numa coluna ao lado no desktop). "Hoje" é só o nome na barra; o conceito é o Quadro do dia.
+_Evite:_ home, início.
+
+## Quadro do dia
+
+**Quadro do dia**
+O resumo do dia do aluno, montado pelo Tutor a partir da Situação e do Plano: quais Blocos aparecem, em que ordem, o que é destaque e os textos. É apresentação: montar ou mudar o quadro nunca altera dados do aluno, por isso não pede confirmação. Um botão do quadro que altere dados abre uma Proposta. É montado na primeira abertura do dia, de novo quando algo relevante muda na Situação, ou quando o aluno pede; enquanto isso vale um quadro básico calculado do Plano, sem IA.
+_Evite:_ dashboard, painel, artefato, feed.
+
+**Bloco** (do Quadro do dia)
+Peça de um tipo fixo, de um catálogo do app (destaque do dia, próxima tarefa, prazo, prova, aula, recado do Tutor, quiz, Sessão de foco sugerida). O Tutor escolhe e preenche blocos; não cria tipos novos nem escreve layout.
+_Evite:_ card, widget, componente.
+
+## Rotina de estudo
+
+**Boas-vindas**
+O primeiro uso depois do cadastro, conduzido pelo Tutor em conversa: conectar o LEX, responder o Diagnóstico tocando em opções dentro do chat (sem IA interpretar) e ver o primeiro plano. Cada passo pode ser pulado. Sem LEX, o Tutor oferece cadastrar as disciplinas pela conversa, como Proposta.
+_Evite:_ tour, onboarding (na tela), cadastro.
+
+**Sessão de foco**
+Ritual de estudo cronometrado: o Tutor abre a sessão, o aluno estuda, e no fim o Tutor pergunta o que ele aprendeu. Ao terminar, grava uma sessão de estudo com os minutos cumpridos (inclusive se interrompida). Não confundir com a sessão de estudo, que é só o registro de minutos por disciplina.
+_Evite:_ pomodoro, timer.
+
+**Sequência**
+Dias seguidos com pelo menos uma Sessão de foco concluída. Dias sem estudo previsto no Diagnóstico não quebram a sequência.
+_Evite:_ streak, ofensiva.
