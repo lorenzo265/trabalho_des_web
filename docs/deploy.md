@@ -36,7 +36,7 @@ Limites conhecidos:
 | `SCRAPER_SOURCE=portal` | já é o padrão da imagem | `mock` = portal de demonstração, que só existe no `npm run dev` (precisa de navegador) |
 | `PORTAL_URL=https://lex.lasalle.edu.br` | já é o padrão da imagem | tem de ser `https://` |
 | `LEX_SESSION_KEY` | **sim** | cifra as sessões; mín. 16 caracteres; **se trocar, todos reconectam**. Sem ela a API não sobe |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | recomendado | cria/promove o administrador ao subir (senha com 8+ caracteres) |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | recomendado | cria o administrador ao subir (senha com 8+ caracteres). Se já existir uma conta com esse e-mail, ela só é promovida quando a senha confere com a dela; senão a API avisa no log e segue sem promover |
 | `TUTOR_ANTHROPIC_API_KEY` | opcional | Professor Tutor com Claude, pela API da Anthropic (SDK oficial, com cache de prompt). Tem prioridade sobre `OPENROUTER_API_KEY` (se as duas estiverem definidas, o log avisa e vale a da Anthropic). **O nome não é `ANTHROPIC_API_KEY` de propósito:** quem usa ferramentas da Anthropic costuma ter essa variável no terminal, e o app ligaria a IA paga sem querer. Sem chave, o Claude fica desligado |
 | `TUTOR_ANTHROPIC_MODEL` | opcional | modelo do Claude (padrão `claude-opus-5-5`; trocar por um mais barato é decisão de custo, e o pedido só serve a modelos atuais, com raciocínio adaptativo) |
 | `TUTOR_ANTHROPIC_EFFORT` | opcional | quanto o modelo raciocina antes de responder: `low` (padrão), `medium`, `high`, `xhigh` ou `max`. Valor fora da lista impede a API de subir. Mais alto custa mais e demora mais |

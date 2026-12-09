@@ -1,5 +1,5 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { createReadStream, createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -14,7 +14,7 @@ import { toMaterial } from '../../lib/mappers';
 import { requireAuth } from '../../middleware/auth';
 import { requireSubject } from '../subjects/repo';
 import { deleteChunks, materialFile, mimeFor, removeMaterialFiles } from './storage';
-import { fileSource, listZip, readZipEntry, safeEntryName, ZipError } from './zip';
+import { extractZipEntryToFile, fileSource, hashZipEntry, listZip, safeEntryName, ZipError } from './zip';
 
 /** Maior arquivo aceito dentro do .zip (maior que isso vai para `skipped`). */
 const ENTRY_MAX_BYTES = 200 * 1024 * 1024;
@@ -86,7 +86,7 @@ export function materialRoutes(ctx: Ctx): Router {
     const tmpDir = join(config.materialsDir, 'tmp');
     mkdirSync(tmpDir, { recursive: true });
     const tmp = join(tmpDir, randomUUID());
-    const written: string[] = []; // arquivos novos já gravados (para desfazer se algo falhar)
+    const written: string[] = []; // arquivos provisórios já gravados (para apagar se algo falhar)
     const staged: { from: string; to: string }[] = [];
     try {
       let total = 0;
@@ -121,9 +121,9 @@ export function materialRoutes(ctx: Ctx): Router {
             skipped.push(`${label} (maior que ${ENTRY_MAX_BYTES / 1024 / 1024} MB)`);
             continue;
           }
-          let data: Buffer;
+          let hashed: { size: number; sha256: string };
           try {
-            data = readZipEntry(src, f.entry, ENTRY_MAX_BYTES);
+            hashed = await hashZipEntry(tmp, f.entry, ENTRY_MAX_BYTES);
           } catch (e) {
             skipped.push(`${label} (${e instanceof Error && e.message ? 'não foi possível ler' : 'ilegível'})`);
             continue;
@@ -134,8 +134,8 @@ export function materialRoutes(ctx: Ctx): Router {
             folders,
             fileName: f.fileName,
             entry: f.entry,
-            size: data.length,
-            sha: createHash('sha256').update(data).digest('hex'),
+            size: hashed.size,
+            sha: hashed.sha256,
             existing: existing.get(key),
           });
         }
@@ -153,7 +153,16 @@ export function materialRoutes(ctx: Ctx): Router {
           );
         }
 
-        // 4) Grava: arquivos em nome provisório antes de confirmar; depois renomeia para o definitivo.
+        // 4) Descompacta (com await, sem travar a API) só o que muda, em arquivos provisórios dentro de `tmp/`.
+        const parts = new Map<Plan, string>();
+        for (const p of changes) {
+          const part = join(tmpDir, `${randomUUID()}.part`);
+          written.push(part);
+          await extractZipEntryToFile(tmp, p.entry, part, ENTRY_MAX_BYTES);
+          parts.set(p, part);
+        }
+
+        // 5) Só o banco na transação; os arquivos já prontos são renomeados para o definitivo depois de confirmar.
         const result: MaterialsUpload = { added: 0, replaced: 0, skipped };
         const now = ctx.now();
         db.transaction(() => {
@@ -179,11 +188,7 @@ export function materialRoutes(ctx: Ctx): Router {
             }
             const final = materialFile(config, userId, id);
             mkdirSync(dirname(final), { recursive: true });
-            const part = `${final}.novo`;
-            written.push(part);
-            // Lê de novo do .zip: assim só um arquivo fica na memória por vez.
-            writeFileSync(part, readZipEntry(src, p.entry, ENTRY_MAX_BYTES));
-            staged.push({ from: part, to: final });
+            staged.push({ from: parts.get(p)!, to: final });
           }
         })();
         for (const s of staged) renameSync(s.from, s.to);

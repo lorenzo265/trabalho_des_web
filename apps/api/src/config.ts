@@ -51,6 +51,8 @@ export interface ApiConfig {
   materialsQuotaBytes: number;
   /** Tamanho máximo de um .zip enviado, em bytes (padrão 300 MB). */
   materialsUploadMaxBytes: number;
+  /** Tempo máximo para extrair o texto de um material, em milissegundos (padrão 60 s). */
+  materialsExtractTimeoutMs: number;
 }
 
 export const googleEnabled = (c: ApiConfig): boolean => Boolean(c.googleClientId && c.googleClientSecret);
@@ -144,5 +146,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     materialsDir: str('MATERIALS_DIR') ?? (dbFile === ':memory:' ? join(tmpdir(), `edumind-materials-${process.pid}`) : join(dirname(dbFile), 'materials')),
     materialsQuotaBytes: mb('MATERIALS_QUOTA_MB', 1024),
     materialsUploadMaxBytes: mb('MATERIALS_UPLOAD_MAX_MB', 300),
+    materialsExtractTimeoutMs: Math.round(Number(str('MATERIALS_EXTRACT_TIMEOUT_S') ?? 60) * 1000),
   };
 }

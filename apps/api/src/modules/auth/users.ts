@@ -1,6 +1,6 @@
 import { insert, one, type Db } from '../../db/db';
 import type { UserRow } from '../../db/rows';
-import { hashPassword } from '../../lib/password';
+import { hashPassword, verifyPassword } from '../../lib/password';
 
 export const findUserById = (db: Db, id: number) => one<UserRow>(db, 'select * from users where id = ?', id);
 export const findUserByEmail = (db: Db, email: string) =>
@@ -30,12 +30,17 @@ export function insertUser(db: Db, u: NewUser): UserRow {
   return findUserById(db, id)!;
 }
 
-/** Cria (ou promove) o administrador inicial. Idempotente; nunca troca a senha de uma conta existente. */
+/**
+ * Cria (ou promove) o administrador inicial. Idempotente; nunca troca a senha de uma conta existente.
+ * O cadastro não confirma e-mail: quem registrasse o ADMIN_EMAIL primeiro viraria administrador no início seguinte.
+ * Por isso uma conta já existente só é promovida (ou reativada) se a senha de ADMIN_PASSWORD confere com a dela;
+ * conta só do Google (sem senha) ou com outra senha fica como está e o resultado é `conflict`.
+ */
 export async function bootstrapAdmin(
   db: Db,
   admin: { email: string; password: string; name: string },
   nowIso: string,
-): Promise<'created' | 'promoted' | 'unchanged'> {
+): Promise<'created' | 'promoted' | 'unchanged' | 'conflict'> {
   const email = admin.email.trim().toLowerCase();
   const existing = findUserByEmail(db, email);
   if (!existing) {
@@ -49,6 +54,11 @@ export async function bootstrapAdmin(
     return 'created';
   }
   if (existing.role === 'admin' && existing.is_active === 1) return 'unchanged';
+  // Hash ausente (conta só do Google) ou malformado: não confere, e o início da API não pode cair por isso.
+  const confere = existing.password_hash
+    ? await verifyPassword(admin.password, existing.password_hash).catch(() => false)
+    : false;
+  if (!confere) return 'conflict';
   db.prepare("update users set role = 'admin', is_active = 1 where id = ?").run(existing.id);
   return 'promoted';
 }

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { bufferSource, fileSource, listZip, readZipEntry } from './zip';
+import { fileSource, listZip, readZipEntryBuffer } from './zip';
 
 /** Resultado da extração: partes de texto (com a referência de onde vieram) ou motivo de não haver texto. */
 export type Extracted = { kind: 'text'; parts: { ref: string; text: string }[] } | { kind: 'skipped'; reason: string };
@@ -60,31 +60,32 @@ function xmlTexts(xml: string, tag: string): string {
   return out.join(' ');
 }
 
-function officeParts(path: string, kind: 'pptx' | 'docx'): { ref: string; text: string }[] {
+async function officeParts(path: string, kind: 'pptx' | 'docx'): Promise<{ ref: string; text: string }[]> {
   const src = fileSource(path);
+  let entries: ReturnType<typeof listZip>;
   try {
-    const entries = listZip(src);
-    const read = (e: (typeof entries)[number]) => readZipEntry(src, e, MAX_XML).toString('utf8');
-    if (kind === 'pptx') {
-      const slides = entries
-        .map((e) => ({ e, n: /^ppt\/slides\/slide(\d+)\.xml$/.exec(e.name)?.[1] }))
-        .filter((s): s is { e: (typeof entries)[number]; n: string } => s.n !== undefined)
-        .sort((a, b) => Number(a.n) - Number(b.n));
-      return slides
-        .map((s) => ({ ref: `slide ${Number(s.n)}`, text: normalizeSpaces(xmlTexts(read(s.e), 'a:t')) }))
-        .filter((p) => p.text);
-    }
-    const doc = entries.find((e) => e.name === 'word/document.xml');
-    if (!doc) return [];
-    const paragraphs = read(doc)
-      .split('</w:p>')
-      .map((p) => normalizeSpaces(xmlTexts(p, 'w:t')))
-      .filter(Boolean);
-    const text = paragraphs.join('\n');
-    return text ? [{ ref: '', text }] : [];
+    entries = listZip(src);
   } finally {
     src.close();
   }
+  const read = async (e: (typeof entries)[number]) => (await readZipEntryBuffer(path, e, MAX_XML)).toString('utf8');
+  if (kind === 'pptx') {
+    const slides = entries
+      .map((e) => ({ e, n: /^ppt\/slides\/slide(\d+)\.xml$/.exec(e.name)?.[1] }))
+      .filter((s): s is { e: (typeof entries)[number]; n: string } => s.n !== undefined)
+      .sort((a, b) => Number(a.n) - Number(b.n));
+    const out: { ref: string; text: string }[] = [];
+    for (const s of slides) out.push({ ref: `slide ${Number(s.n)}`, text: normalizeSpaces(xmlTexts(await read(s.e), 'a:t')) });
+    return out.filter((p) => p.text);
+  }
+  const doc = entries.find((e) => e.name === 'word/document.xml');
+  if (!doc) return [];
+  const paragraphs = (await read(doc))
+    .split('</w:p>')
+    .map((p) => normalizeSpaces(xmlTexts(p, 'w:t')))
+    .filter(Boolean);
+  const text = paragraphs.join('\n');
+  return text ? [{ ref: '', text }] : [];
 }
 
 function htmlToText(html: string): string {
@@ -109,8 +110,8 @@ export async function extractText(path: string, mimeType: string, fileName: stri
   const mime = mimeType.toLowerCase();
   let parts: { ref: string; text: string }[];
   if (mime === 'application/pdf' || ext === 'pdf') parts = await pdfParts(path);
-  else if (ext === 'pptx' || mime.includes('presentationml')) parts = officeParts(path, 'pptx');
-  else if (ext === 'docx' || mime.includes('wordprocessingml')) parts = officeParts(path, 'docx');
+  else if (ext === 'pptx' || mime.includes('presentationml')) parts = await officeParts(path, 'pptx');
+  else if (ext === 'docx' || mime.includes('wordprocessingml')) parts = await officeParts(path, 'docx');
   else if (mime === 'text/html' || ext === 'html' || ext === 'htm') parts = [{ ref: '', text: htmlToText(readText(path)) }];
   else if (['txt', 'md', 'csv'].includes(ext) || ['text/plain', 'text/markdown', 'text/csv'].includes(mime))
     parts = [{ ref: '', text: normalizeSpaces(readText(path)) }];

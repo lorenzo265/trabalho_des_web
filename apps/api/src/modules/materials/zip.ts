@@ -1,5 +1,9 @@
-import { closeSync, openSync, readSync, fstatSync } from 'node:fs';
-import { inflateRawSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+import { closeSync, createReadStream, createWriteStream, fstatSync, openSync, readSync, rmSync } from 'node:fs';
+import { open } from 'node:fs/promises';
+import { pipeline, Readable, Transform, Writable } from 'node:stream';
+import { pipeline as pipelineAsync } from 'node:stream/promises';
+import { createInflateRaw } from 'node:zlib';
 
 /**
  * Leitor mínimo de .zip do servidor (sem dependência): lê o diretório central e extrai cada arquivo, com ou sem
@@ -94,18 +98,77 @@ export function listZip(src: ByteSource, maxEntries = 5000): ZipFileEntry[] {
   return out;
 }
 
-/** Extrai uma entrada (store ou deflate). `maxSize` protege contra .zip-bomba. */
-export function readZipEntry(src: ByteSource, e: ZipFileEntry, maxSize = 500 * 1024 * 1024): Buffer {
-  if (e.size > maxSize) throw new ZipError(`${e.name}: grande demais`);
-  const local = src.read(e.offset, 30);
-  if (local.length < 30 || local.readUInt32LE(0) !== 0x04034b50) throw new ZipError(`${e.name}: cabeçalho inválido`);
-  const start = e.offset + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
-  const data = src.read(start, e.compressedSize);
-  if (e.method === 0) return data;
-  if (e.method === 8) {
-    const out = inflateRawSync(data, { maxOutputLength: Math.max(e.size, 1) });
-    if (out.length !== e.size) throw new ZipError(`${e.name}: tamanho não confere`);
-    return out;
+/** Cabeçalho local da entrada: onde começam os bytes dela no arquivo (lê só 30 + nome + extra, de forma assíncrona). */
+async function dataStart(path: string, e: ZipFileEntry): Promise<number> {
+  const fh = await open(path, 'r');
+  try {
+    const local = Buffer.alloc(30);
+    const { bytesRead } = await fh.read(local, 0, 30, e.offset);
+    if (bytesRead < 30 || local.readUInt32LE(0) !== 0x04034b50) throw new ZipError(`${e.name}: cabeçalho inválido`);
+    return e.offset + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
+  } finally {
+    await fh.close();
   }
-  throw new ZipError(`${e.name}: compressão não suportada (${e.method})`);
+}
+
+/**
+ * Abre uma entrada (store ou deflate) como stream, sem bloquear o event loop. `maxSize` protege contra .zip-bomba:
+ * o stream falha se passar do limite ou se o tamanho final não bater com o do diretório central.
+ */
+export async function streamZipEntry(path: string, e: ZipFileEntry, opts: { maxSize?: number } = {}): Promise<Readable> {
+  const maxSize = opts.maxSize ?? 500 * 1024 * 1024;
+  if (e.size > maxSize) throw new ZipError(`${e.name}: grande demais`);
+  if (e.method !== 0 && e.method !== 8) throw new ZipError(`${e.name}: compressão não suportada (${e.method})`);
+  const start = await dataStart(path, e);
+  let total = 0;
+  const guard = new Transform({
+    transform(chunk: Buffer, _enc, cb) {
+      total += chunk.length;
+      if (total > e.size) cb(new ZipError(`${e.name}: tamanho não confere`));
+      else cb(null, chunk);
+    },
+    flush(cb) {
+      cb(total === e.size ? null : new ZipError(`${e.name}: tamanho não confere`));
+    },
+  });
+  // Entrada vazia (createReadStream não aceita faixa vazia).
+  const raw: Readable =
+    e.compressedSize === 0 ? Readable.from([]) : createReadStream(path, { start, end: start + e.compressedSize - 1 });
+  const parts: (Readable | Transform)[] = e.method === 8 ? [raw, createInflateRaw(), guard] : [raw, guard];
+  // Em erro, o pipeline destrói os streams seguintes com o mesmo erro: quem lê vê a falha.
+  return pipeline(parts as [Readable, ...Transform[]], () => {}) as unknown as Readable;
+}
+
+/** Tamanho e sha256 de uma entrada, por stream (nada fica na memória). */
+export async function hashZipEntry(path: string, e: ZipFileEntry, maxSize?: number): Promise<{ size: number; sha256: string }> {
+  const hash = createHash('sha256');
+  let size = 0;
+  await pipelineAsync(
+    await streamZipEntry(path, e, { maxSize }),
+    new Writable({
+      write(chunk: Buffer, _enc, cb) {
+        hash.update(chunk);
+        size += chunk.length;
+        cb();
+      },
+    }),
+  );
+  return { size, sha256: hash.digest('hex') };
+}
+
+/** Grava uma entrada em `dest` por stream; se falhar, não deixa o arquivo pela metade. */
+export async function extractZipEntryToFile(path: string, e: ZipFileEntry, dest: string, maxSize?: number): Promise<void> {
+  try {
+    await pipelineAsync(await streamZipEntry(path, e, { maxSize }), createWriteStream(dest));
+  } catch (err) {
+    rmSync(dest, { force: true });
+    throw err;
+  }
+}
+
+/** Conteúdo de uma entrada pequena em memória (XML do Office), lido por stream. */
+export async function readZipEntryBuffer(path: string, e: ZipFileEntry, maxSize?: number): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of await streamZipEntry(path, e, { maxSize })) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks);
 }

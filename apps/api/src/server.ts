@@ -37,7 +37,12 @@ if (config.adminEmail && config.adminPassword) {
       { email: config.adminEmail, password: config.adminPassword, name: config.adminName },
       nowIso(),
     );
-    if (r !== 'unchanged') console.log(`[api] administrador ${config.adminEmail}: ${r === 'created' ? 'criado' : 'promovido'}.`);
+    if (r === 'conflict') {
+      console.warn(
+        `[api] já existe uma conta com o e-mail ${config.adminEmail} e a senha de ADMIN_PASSWORD não confere com a dela (ou ela entra só pelo Google): ` +
+          'a conta NÃO foi promovida a administrador. Entre com a senha dessa conta, ajuste ADMIN_PASSWORD para ela ou use outro ADMIN_EMAIL.',
+      );
+    } else if (r !== 'unchanged') console.log(`[api] administrador ${config.adminEmail}: ${r === 'created' ? 'criado' : 'promovido'}.`);
   }
 }
 

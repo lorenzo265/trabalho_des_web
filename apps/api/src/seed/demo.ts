@@ -13,7 +13,7 @@ export interface SeedOptions {
 }
 
 export interface SeedSummary {
-  admin: 'created' | 'promoted' | 'unchanged';
+  admin: 'created' | 'promoted' | 'unchanged' | 'conflict';
   usersCreated: string[];
   demoDataCreated: boolean;
 }
