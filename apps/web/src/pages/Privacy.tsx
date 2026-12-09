@@ -1,6 +1,8 @@
 import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../app/auth';
+import { AI_NOTICE } from '../lib/help';
+import { useConfig } from '../lib/queries';
 
 /**
  * Aviso de privacidade (rota pública `/privacidade`: é lido antes de criar a conta). Os prazos repetem a tabela do
@@ -8,6 +10,7 @@ import { useAuth } from '../app/auth';
  */
 export function PrivacyPage() {
   const { user } = useAuth();
+  const config = useConfig();
   return (
     <div className="legal">
       <article className="card card-pad-lg legal-card">
@@ -93,10 +96,14 @@ export function PrivacyPage() {
               <strong>Servidor do EduMind:</strong> o banco de dados e os arquivos ficam no servidor onde o app está instalado.
             </li>
             <li>
-              <strong>Serviço de IA do Tutor:</strong> quando o servidor usa uma IA de verdade (a Anthropic, com o Claude, ou a OpenRouter, conforme a
-              configuração do servidor), cada pergunta leva ao serviço o necessário para responder: seu primeiro nome e nível de estudo, a disciplina da
-              conversa, seus tópicos, aulas, prazos, trabalhos e notas, o plano de hoje, trechos dos materiais parecidos com a pergunta e as últimas mensagens
-              da conversa. Seu e-mail, seu sobrenome e sua senha não são enviados. No modo de demonstração, nada sai do servidor.
+              <strong>Serviço de IA do Tutor:</strong>{' '}
+              {config.data &&
+                (config.data.aiMode === 'demo'
+                  ? 'Neste servidor, o Tutor está no modo de demonstração: nada sai do servidor. '
+                  : `Neste servidor, o Tutor usa ${config.data.aiProvider}. `)}
+              Quando o servidor usa uma IA de verdade (a Anthropic, com o Claude, ou a OpenRouter, conforme a configuração), cada pergunta leva ao serviço só o
+              necessário para responder. {AI_NOTICE} Você pode desligar o envio dos trechos dos materiais no Tutor ou no Perfil. No modo de demonstração, nada
+              sai do servidor.
             </li>
             <li>
               <strong>Google:</strong> só se você escolher entrar com o Google. Recebemos dele o seu nome, e-mail e identificador.

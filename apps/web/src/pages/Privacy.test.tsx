@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import { vi } from 'vitest';
-import { fakeUser, renderWithProviders } from '../test/utils';
+import { fakeUser, renderWithProviders, stubApi } from '../test/utils';
 import { PrivacyPage } from './Privacy';
 
 let user: ReturnType<typeof fakeUser> | null = null;
@@ -25,4 +25,21 @@ describe('PrivacyPage', () => {
     renderWithProviders(<PrivacyPage />);
     expect(screen.getByRole('link', { name: /Voltar ao perfil/ })).toHaveAttribute('href', '/perfil');
   });
+
+  it('com IA real, nomeia o provedor deste servidor e lista o que vai, pela mesma fonte do aviso do Tutor', async () => {
+    user = null;
+    stubApi({ 'GET /api/config': { appName: 'EduMind', aiMode: 'anthropic', aiProvider: 'Anthropic (Claude)', googleEnabled: false, scraperSource: 'mock' } });
+    renderWithProviders(<PrivacyPage />);
+    expect(await screen.findByText(/Neste servidor, o Tutor usa Anthropic \(Claude\)/)).toBeInTheDocument();
+    expect(screen.getByText(/a média atual e quanto falta para a meta/)).toBeInTheDocument();
+    expect(screen.getByText(/desligar o envio dos trechos dos materiais/)).toBeInTheDocument();
+  });
+
+  it('no modo de demonstração, diz que nada sai do servidor', async () => {
+    user = null;
+    stubApi({ 'GET /api/config': { appName: 'EduMind', aiMode: 'demo', aiProvider: 'demonstração', googleEnabled: false, scraperSource: 'mock' } });
+    renderWithProviders(<PrivacyPage />);
+    expect(await screen.findByText(/Neste servidor, o Tutor está no modo de demonstração/)).toBeInTheDocument();
+  });
 });
+
