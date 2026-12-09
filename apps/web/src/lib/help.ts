@@ -1,3 +1,5 @@
+import { AI_DATA_FIELDS, type AiDataField } from '@edumind/contracts';
+
 /** Ajuda curta e contextual de cada tela (dica da aula: telas que precisam de help/treinamento). */
 export interface HelpContent {
   title: string;
@@ -115,10 +117,17 @@ export const HELP: Record<string, HelpContent> = {
 };
 
 /**
- * O que sai do app quando o Tutor usa uma IA real (Claude ou OpenRouter). Mantenha igual ao pedido montado em
- * `apps/api/src/modules/chat/turn.ts` e `study-context.ts`; no modo demonstração nada sai do servidor.
+ * O que sai do app quando o Tutor usa uma IA real (Claude ou OpenRouter). A lista vem de `AI_DATA_FIELDS`
+ * (`packages/contracts/src/ai.ts`), que um teste da API confere contra o pedido montado em
+ * `apps/api/src/modules/chat/turn.ts`; no modo demonstração nada sai do servidor.
+ * `provider` é o nome do provedor (`aiProvider` de `/api/config`); `shareMaterials` falso tira os trechos dos materiais
+ * (o aluno os desligou); com o OpenRouter, que não propõe mudanças, a lista de ids das propostas não vai.
  */
-export const AI_NOTICE =
-  'Para responder, o Tutor envia ao serviço de IA: seu primeiro nome e nível de estudo, a disciplina da conversa, seus tópicos, aulas e prazos, ' +
-  'seus trabalhos com as notas (e a média atual e quanto falta para a meta), o plano de estudos de hoje, trechos dos materiais da disciplina que se parecem com a sua pergunta e as últimas mensagens da conversa. ' +
-  'Seu e-mail, seu sobrenome e sua senha não são enviados.';
+export function aiNotice({ mode, provider, shareMaterials = true }: { mode: 'demo' | 'openrouter' | 'anthropic'; provider?: string; shareMaterials?: boolean }): string {
+  const parts = AI_DATA_FIELDS.filter((f: AiDataField) => !(f.proposalsOnly && mode === 'openrouter') && !(f.key === 'materials' && !shareMaterials)).map((f) => f.text);
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}` : (parts[0] ?? '');
+  return `Para responder, o Tutor envia ao serviço de IA${provider ? ` (${provider})` : ''}: ${list}. Seu e-mail, seu sobrenome e sua senha não são enviados.`;
+}
+
+/** O aviso completo (Claude, com os trechos dos materiais), sem o nome do provedor: para telas que não conhecem a configuração. */
+export const AI_NOTICE = aiNotice({ mode: 'anthropic' });

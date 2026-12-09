@@ -43,6 +43,7 @@ Limites conhecidos:
 | `OPENROUTER_API_KEY` | opcional | tutor de IA real pelo OpenRouter; sem esta e sem `TUTOR_ANTHROPIC_API_KEY` roda em modo demonstração (o padrão) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | opcional (juntos) | login com Google; sem eles o botão fica "em breve" (veja abaixo) |
 | `PUBLIC_URL` | recomendado em PaaS | endereço público (`https://seu.dominio`): retorno do Google e origem aceita nos formulários, mesmo se o proxy trocar o `Host` |
+| `AI_DAILY_LIMIT` | opcional | teto diário de perguntas ao Tutor por aluno (padrão `30`), só com IA real (Claude ou OpenRouter); gravado no banco, não zera com deploy nem ao apagar a conversa. Valor que não seja um inteiro de 1 em diante impede a API de subir. Veja `docs/adr/0003-cadastro-aberto-com-teto-de-ia.md` |
 | `LLM_MODEL` | opcional | modelo do tutor no OpenRouter (padrão `anthropic/claude-haiku-4.5`) |
 | `DB_PATH`, `WEB_DIST`, `PORT`, `TRUST_PROXY`, `COOKIE_SECURE` | já definidos na imagem | `/data/edumind.db`, `/app/apps/web/dist`, `3000`, `true`, `true` |
 | `MATERIALS_DIR` | não (padrão `/data/materials`) | onde ficam os arquivos que os alunos enviam na aba Materiais; fica no mesmo volume do banco |
@@ -184,8 +185,8 @@ que o código deixa de usá-la (assim dá para voltar ao deploy anterior), e pre
 - **Privacidade (LGPD):** a sessão do LEX equivale a uma senha enquanto vale. Informe os alunos do que é guardado e que podem
   desconectar a qualquer momento. Com o Tutor em IA real (Claude ou OpenRouter), cada pergunta envia ao provedor: primeiro nome, nível,
   disciplina, tópicos, aulas, trabalhos **com as notas**, plano de hoje, **trechos dos materiais** da disciplina e as últimas 12 mensagens;
-  e-mail, sobrenome e senha não vão. A tela do Tutor mostra esse aviso ao aluno (`AI_NOTICE`, em `apps/web/src/lib/help.ts`): mantenha-o
-  igual ao pedido montado em `apps/api/src/modules/chat/turn.ts`. Confira nos termos do provedor escolhido a retenção dos dados da API.
+  e-mail, sobrenome e senha não vão. A tela do Tutor mostra esse aviso ao aluno, com o nome do provedor (`aiNotice`, em `apps/web/src/lib/help.ts`): a lista vem de
+  `AI_DATA_FIELDS` (`packages/contracts/src/ai.ts`), e um teste da API a compara com o pedido montado em `apps/api/src/modules/chat/turn.ts`. Confira nos termos do provedor escolhido a retenção dos dados da API.
 - **Custo do Tutor com Claude (estimativa, não medida):** com `claude-opus-5-5` e `effort` `low`, cerca de US$ 0,02 a 0,04 por pergunta
   (US$ 24 a 44 por mil), de 3 a 6 vezes o padrão atual do OpenRouter (Haiku). A estimativa vem de uma amostra de prompt de ~3.700 tokens de
   entrada e ~600 a 1.400 de saída, a preços da lista de novembro de 2026. **A medição com chave real está pendente para o grupo:** antes de

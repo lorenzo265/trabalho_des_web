@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import express, { type Express } from 'express';
 import { googleEnabled } from './config';
 import type { AppDeps, Ctx } from './context';
-import { systemClock, MINUTE } from './clock';
-import { RateLimiter } from './lib/rate-limit';
+import { DAY, systemClock, MINUTE } from './clock';
+import { RateLimiter, SqliteRateLimiter } from './lib/rate-limit';
 import { SecretBox } from './lib/secret-box';
 import { attachAuth } from './middleware/auth';
 import { errorHandler, notFoundHandler } from './middleware/errors';
@@ -19,6 +19,7 @@ import { authRoutes } from './modules/auth/routes';
 import { calendarRoutes } from './modules/calendar/routes';
 import { changeRoutes } from './modules/changes/routes';
 import { chatRoutes } from './modules/chat/routes';
+import { aiProviderLabel } from './modules/chat/select';
 import { goalRoutes } from './modules/goals/routes';
 import { gradeRoutes } from './modules/grades/routes';
 import { lessonRoutes } from './modules/lessons/routes';
@@ -69,6 +70,7 @@ export function createApp(deps: AppDeps): Express {
       chat: new RateLimiter(20, MINUTE, clock),
       lexImport: new RateLimiter(20, 10 * MINUTE, clock),
     },
+    aiDaily: new SqliteRateLimiter(db, config.aiDailyLimit, DAY, clock),
     activeStreams: new Set(),
     pendingSyncs: new Set(),
   };
@@ -92,6 +94,7 @@ export function createApp(deps: AppDeps): Express {
     res.json({
       appName: config.appName,
       aiMode: ctx.llm.mode,
+      aiProvider: aiProviderLabel(ctx.llm.mode, config),
       googleEnabled: ctx.google !== null,
       scraperSource: config.scraperSource,
       lexUrl: config.scraperSource === 'portal' ? config.portalUrl : null,

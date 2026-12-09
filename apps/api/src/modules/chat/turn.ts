@@ -3,10 +3,10 @@ import type { Clock } from '../../clock';
 import { all, insert, one, run, type Db } from '../../db/db';
 import type { MessageRow, ThreadRow } from '../../db/rows';
 import { toMessage } from '../../lib/mappers';
-import { searchMaterials, type MaterialHit } from '../materials/search';
 import { studyPlanContext } from '../plan/repo';
 import { DomainError } from '../../lib/errors';
-import { LlmError, type LlmClient, type ProposalRequest, type TutorRequest } from './llm';
+import { acceptsProposals, LlmError, type LlmClient, type ProposalRequest, type TutorRequest } from './llm';
+import { materialsForPrompt } from './materials-context';
 import { createProposal, proposalRefs } from '../proposals';
 import { loadStudentSituation, studentToday } from '../situation';
 import { studyDataFrom } from './study-context';
@@ -70,7 +70,7 @@ export async function* runTutorTurn(deps: TutorTurnDeps, input: TutorTurnInput):
   let failure: LlmError | null = null;
   let proposalRequest: ProposalRequest | null = null;
   try {
-    const request = buildRequest(db, input, clock);
+    const request = buildRequest(db, input, clock, llm);
     for await (const piece of llm.stream(request, signal)) {
       if (typeof piece !== 'string') {
         proposalRequest ??= piece.proposal; // no máximo uma proposta por turno
@@ -127,21 +127,19 @@ function makeProposal(deps: TutorTurnDeps, input: TutorTurnInput, req: ProposalR
   }
 }
 
-/** Os fatos do turno: situação de estudos + plano, trechos dos materiais e a janela do histórico. */
-function buildRequest(db: Db, input: TutorTurnInput, clock: Clock): TutorRequest {
+/**
+ * Os fatos do turno: situação de estudos + plano, trechos dos materiais (se o aluno não os desligou), a janela do histórico e,
+ * só nos modos que aceitam propostas, os ids para propor mudanças. O que entra aqui é o que `AI_DATA_FIELDS`
+ * (packages/contracts) lista ao aluno: quem acrescentar uma seção acrescenta o item lá (apps/api/test/ai-data-fields.test.ts).
+ */
+function buildRequest(db: Db, input: TutorTurnInput, clock: Clock, llm: LlmClient): TutorRequest {
   const { student, thread } = input;
   // Uma leitura da Situação do aluno por turno: o contexto do Tutor e o plano de hoje usam a mesma.
   const situation = loadStudentSituation(db, student.id, studentToday(input.today, clock()));
   const study = studyDataFrom(situation, thread.subject_id);
   const plan = studyPlanContext(db, student.id, thread.subject_id, situation);
   if (plan) study.plan = plan;
-  // Falha na busca dos materiais não derruba o turno (segue sem trechos).
-  let materials: MaterialHit[] = [];
-  try {
-    materials = searchMaterials(db, { userId: student.id, subjectId: thread.subject_id, query: input.question, limit: MATERIALS_LIMIT });
-  } catch (e) {
-    console.error('[api] falha na busca de materiais:', e);
-  }
+  const materials = materialsForPrompt(db, { userId: student.id, subjectId: thread.subject_id, query: input.question, limit: MATERIALS_LIMIT });
   const history = all<MessageRow>(
     db,
     'select * from (select * from chat_messages where thread_id = ? order by id desc limit ?) order by id',
@@ -153,6 +151,6 @@ function buildRequest(db: Db, input: TutorTurnInput, clock: Clock): TutorRequest
     study,
     materials,
     history,
-    refs: proposalRefs(db, student.id, situation, thread.subject_id),
+    ...(acceptsProposals(llm.mode) ? { refs: proposalRefs(db, student.id, situation, thread.subject_id) } : {}),
   };
 }

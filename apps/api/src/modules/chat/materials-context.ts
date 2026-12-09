@@ -1,4 +1,5 @@
-import type { MaterialHit } from '../materials/search';
+import { one, type Db } from '../../db/db';
+import { searchMaterials, type MaterialHit } from '../materials/search';
 import { clean } from './study-context';
 
 /**
@@ -30,4 +31,19 @@ export function renderMaterialsContext(hits: MaterialHit[]): string | null {
     return `[${i + 1}] ${path}${ref ? ` (${ref})` : ''}: ${clean(h.text, MAX_EXCERPT)}`;
   });
   return [MATERIALS_OPEN_TAG, ...lines, MATERIALS_CLOSE_TAG].join('\n');
+}
+
+/**
+ * Os trechos dos materiais que entram no pedido ao Tutor. Com `users.ai_share_materials = 0` (o aluno desligou) devolve
+ * vazio SEM ler os materiais: nada do conteúdo deles sai do banco. Falha na busca não derruba o turno (segue sem trechos).
+ */
+export function materialsForPrompt(db: Db, q: { userId: number; subjectId: number | null; query: string; limit: number }): MaterialHit[] {
+  const user = one<{ ai_share_materials: number }>(db, 'select ai_share_materials from users where id = ?', q.userId);
+  if (user?.ai_share_materials !== 1) return [];
+  try {
+    return searchMaterials(db, q);
+  } catch (e) {
+    console.error('[api] falha na busca de materiais:', e);
+    return [];
+  }
 }

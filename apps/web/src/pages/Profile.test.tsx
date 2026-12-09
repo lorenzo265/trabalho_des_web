@@ -34,6 +34,15 @@ describe('ProfilePage', () => {
     expect(screen.queryByText('Administrador')).not.toBeInTheDocument();
   });
 
+  it('a seção de privacidade do Tutor tem o interruptor dos trechos dos materiais', async () => {
+    const api = stubApi(routes({ 'PATCH /api/me': () => ({ user: fakeUser({ aiShareMaterials: false }) }) }));
+    renderWithProviders(<ProfilePage />);
+    const section = within(await screen.findByRole('region', { name: 'Privacidade do Tutor' }));
+    await userEvent.click(section.getByRole('checkbox', { name: /trechos dos meus materiais/i }));
+    await waitFor(() => expect(api.called('PATCH /api/me')).toHaveLength(1));
+    expect(api.called('PATCH /api/me')[0]!.body).toEqual({ aiShareMaterials: false });
+  });
+
   it('administrador vê o selo e o atalho para a área admin', async () => {
     currentUser = fakeUser({ role: 'admin' });
     stubApi(routes());

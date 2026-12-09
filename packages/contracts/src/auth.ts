@@ -20,6 +20,8 @@ export const userSchema = z.object({
   google: z.boolean(),
   /** Conta com senha. Contas criadas pelo Google não têm senha e só entram pelo Google. */
   hasPassword: z.boolean(),
+  /** Os trechos dos materiais vão ao serviço de IA junto da pergunta ao Tutor (padrão: sim; o aluno pode desligar). */
+  aiShareMaterials: z.boolean(),
 });
 export type User = z.infer<typeof userSchema>;
 
@@ -58,6 +60,7 @@ export const profilePatchSchema = z.object({
   name: z.string().trim().min(LIMITS.nameMin).max(LIMITS.nameMax).optional(),
   level: studyLevelSchema.optional(),
   weeklyGoalMinutes: z.number().int().min(LIMITS.weeklyGoalMinutesMin).max(LIMITS.weeklyGoalMinutesMax).optional(),
+  aiShareMaterials: z.boolean().optional(),
 });
 export type ProfilePatch = z.infer<typeof profilePatchSchema>;
 
@@ -78,6 +81,11 @@ export const appConfigSchema = z.object({
   appName: z.string(),
   /** `demo` = tutor de demonstração (sem chave); `openrouter` ou `anthropic` = IA real. */
   aiMode: z.enum(['demo', 'openrouter', 'anthropic']),
+  /**
+   * Quem recebe os dados do Tutor, em palavras: `Anthropic (Claude)`, `OpenRouter: <modelo>` ou `demonstração` (nada sai do
+   * servidor). O aviso do Tutor o cita pelo nome.
+   */
+  aiProvider: z.string(),
   /** Login com Google: `true` com GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET configurados (ver docs/deploy.md). */
   googleEnabled: z.boolean(),
   /** Fonte dos scrapers: `mock` (portal de demonstração local) ou `portal` (faculdade real). */

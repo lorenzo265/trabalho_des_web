@@ -2,6 +2,8 @@ import { LIMITS, proposalKindSchema, type ChatProposal, type Message, type Propo
 import { Bot, History, MessageSquarePlus, Send, Sparkles, Square, Trash2, TriangleAlert } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useUser } from '../app/auth';
+import { AiMaterialsSwitch } from '../components/AiMaterialsSwitch';
 import { Markdown } from '../components/Markdown';
 import { ProposalCard } from '../components/ProposalCard';
 import { Page } from '../components/layout/Page';
@@ -11,8 +13,8 @@ import { Modal } from '../components/ui/Modal';
 import { Empty, ErrorState, SkeletonList } from '../components/ui/bits';
 import { useToast } from '../components/ui/Toast';
 import { relativeTime } from '../lib/dates';
-import { AI_NOTICE, HELP } from '../lib/help';
-import { useConfig, useInvalidateDomains, useProposals, useSubjects, useThread, useThreadMutations, useThreads } from '../lib/queries';
+import { aiNotice, HELP } from '../lib/help';
+import { useAiQuota, useConfig, useInvalidateDomains, useProposals, useSubjects, useThread, useThreadMutations, useThreads } from '../lib/queries';
 import { streamChat } from '../lib/sse';
 
 interface Streaming {
@@ -121,6 +123,11 @@ export function TutorPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const config = useConfig();
+  const user = useUser();
+  const realAi = config.data !== undefined && config.data.aiMode !== 'demo';
+  const quota = useAiQuota(realAi);
+  const left = realAi && quota.data?.limit != null ? quota.data : null; // `null` = sem teto (demonstração) ou ainda não carregou
+  const exhausted = left?.remaining === 0;
   const subjects = useSubjects();
   const threads = useThreads();
   const thread = useThread(threadId);
@@ -215,6 +222,7 @@ export function TutorPage() {
       }
     } catch (e) {
       setStreaming((s) => s && { ...s, assistant: '', error: e instanceof Error ? e.message : 'Não foi possível enviar.' });
+      void changed(['chat']); // o teto pode ter sido o motivo (429): confere quantas perguntas restam
     }
   }
 
@@ -298,7 +306,8 @@ export function TutorPage() {
           {config.data && config.data.aiMode !== 'demo' && (
             <details className="ai-notice">
               <summary>O que o Tutor envia ao serviço de IA</summary>
-              <p>{AI_NOTICE}</p>
+              <p>{aiNotice({ mode: config.data.aiMode, provider: config.data.aiProvider, shareMaterials: user.aiShareMaterials })}</p>
+              <AiMaterialsSwitch />
             </details>
           )}
 
@@ -389,6 +398,16 @@ export function TutorPage() {
             <div ref={endRef} />
           </div>
 
+          {left && (
+            <p className="chat-quota small muted" role="status">
+              {left.remaining === 0
+                ? `Você usou as ${left.limit} perguntas de hoje. Cada uma volta 24 h depois de feita.`
+                : left.remaining === 1
+                  ? 'Resta 1 pergunta hoje.'
+                  : `Restam ${left.remaining} perguntas hoje.`}
+            </p>
+          )}
+
           <form className="composer" onSubmit={onSubmit}>
             <label htmlFor="msg" className="sr-only">
               Sua dúvida
@@ -399,7 +418,7 @@ export function TutorPage() {
                 <Square size={18} fill="currentColor" />
               </button>
             ) : (
-              <button type="submit" className="btn btn-primary btn-icon send" disabled={!text.trim()} aria-label="Enviar pergunta">
+              <button type="submit" className="btn btn-primary btn-icon send" disabled={!text.trim() || exhausted} aria-label="Enviar pergunta">
                 <Send size={20} />
               </button>
             )}

@@ -98,7 +98,7 @@ export const fakeChange = (over: Record<string, unknown> = {}) => ({
 const ISO = '2026-11-06T12:00:00.000Z';
 
 export const fakeUser = (over: Record<string, unknown> = {}) => ({
-  id: 1, name: 'Gustavo Peixoto', email: 'aluno@edumind.local', role: 'user', level: 'superior', weeklyGoalMinutes: 600, createdAt: ISO, lastLoginAt: ISO, google: false, hasPassword: true, ...over,
+  id: 1, name: 'Gustavo Peixoto', email: 'aluno@edumind.local', role: 'user', level: 'superior', weeklyGoalMinutes: 600, createdAt: ISO, lastLoginAt: ISO, google: false, hasPassword: true, aiShareMaterials: true, ...over,
 });
 
 export const fakeSubject = (over: Record<string, unknown> = {}) => ({

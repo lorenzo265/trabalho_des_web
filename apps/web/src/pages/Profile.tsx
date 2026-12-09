@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth, useUser } from '../app/auth';
 import { AccessLogTable, Pager } from '../components/AccessLogTable';
+import { AiMaterialsSwitch } from '../components/AiMaterialsSwitch';
 import { GoogleCard } from '../components/GoogleCard';
 import { InstallCard } from '../components/InstallCard';
 import { Page } from '../components/layout/Page';
@@ -132,6 +133,16 @@ export function ProfilePage() {
       <GoogleCard />
 
       <InstallCard />
+
+      <section className="card" aria-labelledby="h-ai-privacy">
+        <div className="card-title">
+          <h2 id="h-ai-privacy">Privacidade do Tutor</h2>
+        </div>
+        <p className="muted small" style={{ marginTop: -6, marginBottom: 10 }}>
+          Quando o Tutor usa uma IA real, cada pergunta leva ao serviço de IA os seus dados de estudo e, se você deixar, trechos dos seus materiais. Desligado, ele responde sem ler os materiais.
+        </p>
+        <AiMaterialsSwitch />
+      </section>
 
       <section className="card" aria-labelledby="h-devices">
         <div className="card-title">

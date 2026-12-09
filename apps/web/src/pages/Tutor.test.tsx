@@ -1,10 +1,16 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useGoals, useLessons, useStudyPlan, useWeekStats } from '../lib/queries';
-import { fakeGoal, fakeLesson, fakeMessage, fakePlan, fakeProposal, fakeSubject, fakeThread, fakeWeekStats, jsonError, renderWithProviders, sseResponse, stubApi } from '../test/utils';
+import { fakeGoal, fakeUser, fakeLesson, fakeMessage, fakePlan, fakeProposal, fakeSubject, fakeThread, fakeWeekStats, jsonError, renderWithProviders, sseResponse, stubApi } from '../test/utils';
 import { TutorPage } from './Tutor';
 
-const CONFIG = { appName: 'EduMind', aiMode: 'demo', googleEnabled: false, scraperSource: 'mock' };
+let currentUser = fakeUser();
+vi.mock('../app/auth', () => ({ useUser: () => currentUser }));
+beforeEach(() => {
+  currentUser = fakeUser();
+});
+
+const CONFIG = { appName: 'EduMind', aiMode: 'demo', aiProvider: 'demonstração', googleEnabled: false, scraperSource: 'mock' };
 const base = (extra: Record<string, unknown> = {}) => ({
   'GET /api/config': CONFIG,
   'GET /api/subjects': { items: [fakeSubject({ id: 1, name: 'Banco de Dados' }), fakeSubject({ id: 2, name: 'Redes' })] },
@@ -211,14 +217,138 @@ describe('TutorPage — falhas e interrupção', () => {
 });
 
 describe('TutorPage — aviso do que vai ao serviço de IA', () => {
-  it.each(['anthropic', 'openrouter'])('com a IA real (%s) o aviso lista o que é enviado: notas e trechos dos materiais incluídos', async (aiMode) => {
-    stubApi(base({ 'GET /api/config': { ...CONFIG, aiMode } }));
+  it.each([
+    ['anthropic', 'Anthropic (Claude)'],
+    ['openrouter', 'OpenRouter: meta/modelo-x'],
+  ])('com a IA real (%s) o aviso cita o provedor pelo nome e lista o que é enviado', async (aiMode, aiProvider) => {
+    stubApi(base({ 'GET /api/config': { ...CONFIG, aiMode, aiProvider } }));
     open();
     const summary = await screen.findByText('O que o Tutor envia ao serviço de IA');
-    expect(summary.closest('details')).toHaveTextContent(/seus trabalhos com as notas \(e a média/);
-    expect(summary.closest('details')).toHaveTextContent(/trechos dos materiais/);
-    expect(summary.closest('details')).toHaveTextContent(/e-mail, seu sobrenome e sua senha não são enviados/);
+    const notice = summary.closest('details')!;
+    expect(notice).toHaveTextContent(`envia ao serviço de IA (${aiProvider})`);
+    expect(notice).toHaveTextContent(/seus trabalhos com prazos e notas/);
+    expect(notice).toHaveTextContent(/o resultado do seu diagnóstico de estudo/);
+    expect(notice).toHaveTextContent(/trechos dos materiais/);
+    expect(notice).toHaveTextContent(/e-mail, seu sobrenome e sua senha não são enviados/);
     expect(screen.queryByText(/Modo demonstração/)).not.toBeInTheDocument();
+  });
+
+  it('só o Claude recebe a lista de ids das propostas; o OpenRouter não', async () => {
+    stubApi(base({ 'GET /api/config': { ...CONFIG, aiMode: 'openrouter', aiProvider: 'OpenRouter: meta/modelo-x' } }));
+    open();
+    const notice = (await screen.findByText('O que o Tutor envia ao serviço de IA')).closest('details')!;
+    expect(notice).not.toHaveTextContent(/metas dos próximos dias/);
+  });
+});
+
+describe('TutorPage — trechos dos materiais no aviso', () => {
+  it('o interruptor está no aviso e, ligado, a lista inclui os trechos', async () => {
+    stubApi(base({ 'GET /api/config': { ...CONFIG, aiMode: 'anthropic', aiProvider: 'Anthropic (Claude)' } }));
+    open();
+    const notice = (await screen.findByText('O que o Tutor envia ao serviço de IA')).closest('details')!;
+    expect(within(notice).getByRole('checkbox', { name: /trechos dos meus materiais/i })).toBeChecked();
+    expect(notice).toHaveTextContent(/trechos dos materiais da disciplina/);
+  });
+
+  it('com os trechos desligados o aviso não os lista', async () => {
+    currentUser = fakeUser({ aiShareMaterials: false });
+    stubApi(base({ 'GET /api/config': { ...CONFIG, aiMode: 'anthropic', aiProvider: 'Anthropic (Claude)' } }));
+    open();
+    const notice = (await screen.findByText('O que o Tutor envia ao serviço de IA')).closest('details')!;
+    expect(within(notice).getByRole('checkbox', { name: /trechos dos meus materiais/i })).not.toBeChecked();
+    expect(notice).not.toHaveTextContent(/trechos dos materiais da disciplina/);
+  });
+
+  it('desligar o interruptor manda o PATCH /me', async () => {
+    const api = stubApi(base({ 'GET /api/config': { ...CONFIG, aiMode: 'anthropic', aiProvider: 'Anthropic (Claude)' }, 'PATCH /api/me': () => ({ user: fakeUser({ aiShareMaterials: false }) }) }));
+    open();
+    const notice = (await screen.findByText('O que o Tutor envia ao serviço de IA')).closest('details')!;
+    await userEvent.click(within(notice).getByRole('checkbox'));
+    await waitFor(() => expect(api.called('PATCH /api/me')).toHaveLength(1));
+    expect(api.called('PATCH /api/me')[0]!.body).toEqual({ aiShareMaterials: false });
+  });
+
+  it('em demonstração não há aviso nem interruptor no Tutor (nada sai do servidor)', async () => {
+    stubApi(base());
+    open();
+    await screen.findByText(/Modo demonstração/);
+    expect(screen.queryByRole('checkbox', { name: /trechos dos meus materiais/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('TutorPage — teto diário (restam N perguntas hoje)', () => {
+  const REAL = { 'GET /api/config': { ...CONFIG, aiMode: 'anthropic', aiProvider: 'Anthropic (Claude)' } };
+
+  it('com IA real mostra quantas perguntas restam hoje', async () => {
+    stubApi(base({ ...REAL, 'GET /api/chats/quota': { limit: 30, remaining: 28 } }));
+    open();
+    expect(await screen.findByText('Restam 28 perguntas hoje.')).toBeInTheDocument();
+  });
+
+  it('no singular, e sem alarme enquanto sobra', async () => {
+    stubApi(base({ ...REAL, 'GET /api/chats/quota': { limit: 30, remaining: 1 } }));
+    open();
+    expect(await screen.findByText('Resta 1 pergunta hoje.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enviar pergunta' })).toBeDisabled(); // sem texto
+  });
+
+  it('esgotado: diz que acabou e não deixa enviar', async () => {
+    stubApi(base({ ...REAL, 'GET /api/chats/quota': { limit: 30, remaining: 0 } }));
+    open();
+    expect(await screen.findByText(/Você usou as 30 perguntas de hoje/)).toBeInTheDocument();
+    await userEvent.type(composer(), 'Oi');
+    expect(screen.getByRole('button', { name: 'Enviar pergunta' })).toBeDisabled();
+  });
+
+  it('em demonstração não há teto: não mostra nada e nem pergunta ao servidor', async () => {
+    const api = stubApi(base());
+    open();
+    await screen.findByText(/Modo demonstração/);
+    expect(screen.queryByText(/perguntas? hoje/)).not.toBeInTheDocument();
+    expect(api.called('GET /api/chats/quota')).toHaveLength(0);
+  });
+
+  it('depois de cada pergunta o número é recarregado', async () => {
+    let remaining = 12;
+    const api = stubApi(
+      base({
+        ...REAL,
+        'GET /api/chats/quota': () => ({ limit: 30, remaining }),
+        'GET /api/chats/3/messages': { thread: fakeThread({ id: 3 }), items: [] },
+        'POST /api/chats/3/messages': () => {
+          remaining = 11;
+          return sseResponse([
+            { event: 'token', data: { t: 'Claro.' } },
+            { event: 'done', data: fakeMessage({ id: 11, threadId: 3, role: 'assistant', content: 'Claro.' }) },
+          ]);
+        },
+      }),
+    );
+    open('/tutor/3');
+    expect(await screen.findByText('Restam 12 perguntas hoje.')).toBeInTheDocument();
+    await userEvent.type(composer(), 'Explique{Enter}');
+    expect(await screen.findByText('Restam 11 perguntas hoje.')).toBeInTheDocument();
+    expect(api.called('POST /api/chats/3/messages')).toHaveLength(1);
+  });
+
+  it('se o servidor barrar (429), a mensagem amigável aparece e o número é recarregado', async () => {
+    let remaining = 1;
+    stubApi(
+      base({
+        ...REAL,
+        'GET /api/chats/quota': () => ({ limit: 30, remaining }),
+        'GET /api/chats/3/messages': { thread: fakeThread({ id: 3 }), items: [] },
+        'POST /api/chats/3/messages': () => {
+          remaining = 0;
+          return jsonError(429, 'ai_daily_limit', 'Você usou as 30 perguntas de hoje ao Professor Tutor. Ele volta a responder em cerca de 24 h.');
+        },
+      }),
+    );
+    open('/tutor/3');
+    await screen.findByText('Resta 1 pergunta hoje.');
+    await userEvent.type(composer(), 'Explique{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Você usou as 30 perguntas de hoje ao Professor Tutor. Ele volta a responder em cerca de 24 h.');
+    await waitFor(() => expect(screen.getAllByText(/Você usou as 30 perguntas de hoje/).length).toBeGreaterThan(1));
   });
 });
 

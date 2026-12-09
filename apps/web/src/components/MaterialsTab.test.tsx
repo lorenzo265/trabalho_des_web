@@ -15,6 +15,9 @@ describe('MaterialsTab', () => {
     renderWithProviders(<MaterialsTab subjectId={1} />);
     expect(await screen.findByText('Nenhum material enviado')).toBeInTheDocument();
     expect(screen.getByText('1,5 MB de 100 MB')).toBeInTheDocument();
+    // o texto não promete que os arquivos "ficam só" na conta: trechos vão ao serviço de IA quando o Tutor usa uma IA real
+    expect(screen.getByText(/trechos deles que combinam com a sua pergunta vão ao serviço de IA/)).toBeInTheDocument();
+    expect(screen.queryByText(/ficam só na sua conta/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Enviar .zip' })).toBeEnabled();
     expect(screen.getByLabelText('Arquivo .zip dos materiais')).toHaveAttribute('accept', '.zip,application/zip');
   });

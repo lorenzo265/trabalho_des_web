@@ -239,7 +239,7 @@ describe('config e saúde', () => {
   it('GET /api/config devolve o AppConfig', async () => {
     const res = await request(t.app).get('/api/config');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ appName: 'EduMind', aiMode: 'demo', googleEnabled: false, scraperSource: 'mock', lexUrl: null });
+    expect(res.body).toEqual({ appName: 'EduMind', aiMode: 'demo', aiProvider: 'demonstração', googleEnabled: false, scraperSource: 'mock', lexUrl: null });
     expect((await request(t.app).get('/api/health')).body).toEqual({ ok: true });
     // em modo LEX, o endereço do LEX vai para o link "Abrir o LEX" do favorito
     const lex = makeApp({ config: { scraperSource: 'portal', portalUrl: 'https://lex.lasalle.edu.br', lexSessionKey: 'chave-de-teste-com-16+' } });

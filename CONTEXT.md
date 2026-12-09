@@ -59,7 +59,7 @@ Página pública que diz o que o app guarda, por quanto tempo, para onde vai e c
 _Evite:_ termos de uso, política de privacidade.
 
 **Teto diário de IA** (`AI_DAILY_LIMIT`, `apps/api/src/config.ts`, ADR 0003, a partir da fase 5)
-Número máximo de perguntas ao Tutor por aluno por dia, 30 por padrão, contado num registro que sobrevive a deploy e à exclusão de conversas. Vale só com provedor real de IA.
+Número máximo de perguntas ao Tutor por aluno por dia, 30 por padrão, contado num registro que sobrevive a deploy e à exclusão de conversas. Vale só com provedor real de IA. O Tutor sabe quantas perguntas restam por `GET /api/chats/quota` (`{ limit, remaining }`, `null` nos dois na demonstração), uma rota à parte em vez de um campo na resposta do chat, que é um stream; o 429 da pergunta que passa do teto traz `Retry-After`. A contagem fica na tabela `rate_limit_hits` (`SqliteRateLimiter`, `apps/api/src/lib/rate-limit.ts`).
 _Evite:_ cota, limite de requisições (esse é o limite por minuto, outro mecanismo).
 
 ## Estudo
