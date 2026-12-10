@@ -60,9 +60,33 @@ _Evite:_ bot, subagente, IA.
 Tela onde o aluno vê os Agentes, o que cada um fez e o que cada um pode fazer.
 _Evite:_ configurações da IA.
 
+**Modo de autonomia**
+O quanto um Agente pode agir sozinho, escolhido pelo aluno (nas Boas-vindas, com o Auto recomendado, e depois na Equipe, no geral ou por Agente). **Perguntar**: toda mudança nos dados vira Proposta. **Auto**: o Agente age, avisa e oferece Desfazer; só pergunta antes de uma Ação maior. **Só sugerir**: o Agente não altera dados (apenas monta o Quadro, escreve recados e guarda memória).
+_Evite:_ permissões da IA, nível de acesso.
+
+**Ação maior**
+O que o modo Auto sempre pergunta antes de fazer: sair do app (Google Agenda, e-mail), mexer em mais de 5 itens de uma vez, criar ou arquivar uma disciplina, ou criar um Ajuste do tipo prova. A lista é fixa; o aluno não a afrouxa.
+_Evite:_ ação crítica, ação sensível.
+
+**Limites fixos**
+O que nenhum Modo de autonomia libera: apagar dados (Agentes só arquivam), mexer em notas, pesos, conta ou senha, entregar trabalho no LEX, e produzir o trabalho final do aluno (o Professor explica, revisa e dá exemplos). E-mail exige confirmar cada mensagem, mesmo no Auto.
+_Evite:_ regras da IA, bloqueios.
+
 **Proposta** (`apps/api/src/modules/proposals`)
-O que o Tutor sugere mudar (ações de estudo ou um Ajuste do plano). Ele propõe, o aluno confirma, e só então se aplica. Estados: `pending` (espera o aluno), `applied`, `rejected`, `expired` (passou de 24 h, `PROPOSAL_TTL_HOURS`) e `failed` (a confirmação não pôde ser aplicada e nada foi gravado). A confirmação confere tudo de novo. A IA nunca apaga nem mexe em notas, pesos, sessões de estudo, conta, LEX ou textos do aluno.
+Uma mudança que um Agente quer fazer e que espera o sim do aluno: tudo no modo Perguntar e as Ações maiores no Auto. Estados: `pending` (espera o aluno), `applied`, `rejected`, `expired` (passou de 24 h, `PROPOSAL_TTL_HOURS`) e `failed` (a confirmação não pôde ser aplicada e nada foi gravado). A confirmação confere tudo de novo.
 _Evite:_ sugestão, comando da IA, ação automática.
+
+**Desfazer**
+Voltar uma ação que um Agente fez sozinho no Auto. Vale por 24 h e só se o item não foi mudado depois; senão o app explica por que não dá, em vez de sobrescrever.
+_Evite:_ reverter, rollback.
+
+**Registro**
+Tudo o que cada Agente fez, com Desfazer, na tela Equipe. O que foi feito com o aluno fora do app também vira um Bloco no Quadro do dia ("enquanto você estava fora...").
+_Evite:_ log, histórico, atividades.
+
+**Cota**
+Teto diário de uso de IA por aluno, visível no Perfil. Acabou a Cota, o Quadro do dia volta ao básico sem IA. Hoje é um valor único; cada plano pago terá a sua.
+_Evite:_ créditos, tokens, limite de API.
 
 **Conversa** (`chat_threads`)
 Uma conversa com o Tutor, geral ou de uma disciplina. O aluno escolhe a conversa; a tela Hoje abre a última usada.
