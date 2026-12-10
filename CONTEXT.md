@@ -46,7 +46,19 @@ _Evite:_ configuração do plano, evento, lembrete de prova.
 Escrita em metas do dia e tópicos (`goal.create`, `goal.update`, `topic.create`, `topic.update`). Tudo passa por `applyStudyActions`: valida, confere o dono, aplica o lote numa transação só e devolve o resultado de cada ação e os domínios alterados. O Tutor só pode propor um recorte delas (`tutorActionSchema`).
 _Evite:_ comando, mutação, atualização direta.
 
-## Tutor
+## Tutor e agentes
+
+**Tutor** (orquestrador)
+A única cara da conversa. Entende o pedido do aluno, chama os Agentes e junta as respostas. A conversa mostra qual Agente trabalhou.
+_Evite:_ chatbot, assistente, IA (como nome).
+
+**Agente**
+Especialista que o Tutor chama, com contexto e ferramentas próprios: **Organizador** (Plano, metas, Ajustes, prazos; monta o Quadro do dia), **Professor** (um por disciplina; explica, gera o Quiz, mantém o Contexto do assunto) e **Coach de foco** (Sessão de foco e Sequência). Agentes podem agir sem o aluno abrir o app, movidos por eventos (sincronização do LEX, virada do dia, prazo chegando). A sincronização com o LEX é uma ferramenta, não um Agente.
+_Evite:_ bot, subagente, IA.
+
+**Equipe**
+Tela onde o aluno vê os Agentes, o que cada um fez e o que cada um pode fazer.
+_Evite:_ configurações da IA.
 
 **Proposta** (`apps/api/src/modules/proposals`)
 O que o Tutor sugere mudar (ações de estudo ou um Ajuste do plano). Ele propõe, o aluno confirma, e só então se aplica. Estados: `pending` (espera o aluno), `applied`, `rejected`, `expired` (passou de 24 h, `PROPOSAL_TTL_HOURS`) e `failed` (a confirmação não pôde ser aplicada e nada foi gravado). A confirmação confere tudo de novo. A IA nunca apaga nem mexe em notas, pesos, sessões de estudo, conta, LEX ou textos do aluno.
