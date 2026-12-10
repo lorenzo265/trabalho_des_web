@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direções de design do EduMind</title>
+<meta name="claude:search" content="Estudo de concorrentes de design para um app de estudos com tutor de IA e três propostas de direção visual: Bancada (objeto físico), Edição (editorial e tipográfica) e Mirante (paisagem viva). Mostra amostras de cada rota, uma tabela comparativa, divergências com as decisões do produto e o dossiê de referências por segmento.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Atkinson+Hyperlegible+Next:wght@400;600;700&family=Big+Shoulders+Display:wght@700;800&family=Bricolage+Grotesque:opsz,wght@12..96,600..700&family=IBM+Plex+Mono:wght@400;500&family=Literata:wght@400;600&family=Martian+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE documento de trabalho: decisão primeiro, depois as razões e o material de apoio
+   IDEA uma prancha de estúdio com três provas lado a lado, cada uma impressa na própria cor e letra
+   PICTURE as três amostras (Hoje + Roda) em tamanho real de celular, uma por rota
+   COLOUR papel branco, tinta grafite, cada rota traz a própria cor; a página em si é neutra
+   TYPE Archivo condensado para títulos, Atkinson Hyperlegible Next para texto
+   LAYOUT laptop: título e conclusão em cima, três amostras em fila, tabela; celular: amostras empilhadas */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111312);--ink:light-dark(#151716,#e9ece8);--mut:light-dark(#555b57,#a3aba6);--line:light-dark(#dfe2dd,#2b302d);--soft:light-dark(#f4f5f2,#1a1d1b);--hl:light-dark(#fff1a8,#4a4210)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 'Atkinson Hyperlegible Next',system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px);border-top:1px solid var(--line)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:Archivo,sans-serif;font-stretch:75%;font-weight:800;letter-spacing:-.01em;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(28px,3.4vw,38px);margin-bottom:18px}
+h2 small{font-family:'Atkinson Hyperlegible Next',sans-serif;font-stretch:100%;font-weight:600;font-size:17px;color:var(--mut);margin-left:8px}
+h3{font-size:17px;margin:22px 0 6px}
+h3 small{font-weight:400;color:var(--mut);font-size:15px;margin-left:6px}
+h4{margin:0 0 4px;font-size:16px}
+p{margin:0 0 10px;max-width:72ch}
+.lead{font-size:19px}
+header.band{border-top:0}
+.ask{background:var(--hl);padding:14px 18px;margin:18px 0 0;max-width:80ch}
+nav.scroll{display:flex;gap:18px;overflow-x:auto;margin-top:18px;font-size:15px}
+nav a{color:inherit;white-space:nowrap;flex:none}
+.specs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:26px}
+.spec{margin:0;border-radius:4px;overflow:hidden;display:flex;flex-direction:column;border:1px solid rgb(0 0 0/.08)}
+.sky{display:block;width:100%;height:70px}
+.sp-in{padding:18px 18px 14px;flex:1;display:flex;flex-direction:column;gap:8px}
+.sp-top{font-size:12px;letter-spacing:.06em}
+.sp-h{font-size:clamp(40px,4.4vw,56px);line-height:.95}
+.sp-tutor{font-size:15px;border-left:3px solid;padding-left:10px;margin:2px 0 6px}
+.ln{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:baseline;border-top:1px solid;padding:8px 0;font-size:15px}
+.ln span{font-size:11.5px;letter-spacing:.04em;white-space:nowrap}
+.go{align-self:flex-start;margin-top:8px;padding:10px 16px;font-weight:800;font-size:15px;letter-spacing:.02em}
+.fz{display:flex;align-items:center;gap:14px;padding:14px 18px;font-size:12px;letter-spacing:.06em}
+.roda{width:84px;height:84px;flex:none}
+.spec figcaption{font-size:11.5px;padding:10px 18px;background:rgb(0 0 0/.04)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-top:1px solid var(--line)}
+th{font-size:14px;color:var(--mut);font-weight:600;border-top:2px solid var(--ink)}
+.cmp td:first-child{font-weight:700;white-space:nowrap}
+.cmp td.rec{background:var(--hl)}
+.dots{white-space:nowrap;letter-spacing:2px}
+.diverg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px;padding:0;list-style:none}
+.diverg li{border-top:1px solid var(--line);padding-top:10px}
+.diverg b{display:block}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 40px}
+.sw{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.sw li{display:grid;grid-template-columns:28px 76px minmax(0,1fr);gap:10px;align-items:start;font-size:14px}
+.sw i{width:28px;height:28px;border-radius:3px;border:1px solid rgb(0 0 0/.12)}
+.sw code{font:13px/28px 'IBM Plex Mono',monospace}
+.scrs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.scr{background:var(--soft);padding:14px 16px;border-radius:4px}
+.scr p{font-size:15px;margin:0}
+.route p{font-size:16px}
+details{margin-top:18px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.bor{font-size:15px}
+.seg{border-top:1px solid var(--line);padding-top:4px;margin-top:10px}
+.seg p{font-size:15.5px}
+.src{font:12px 'IBM Plex Mono',monospace;color:var(--mut);overflow-wrap:anywhere}
+.note{font-size:14px;color:var(--mut)}
+#rota-tatil{border-top:6px solid #F26A1F}#rota-editorial{border-top:6px solid #FFD400}#rota-mundo{border-top:6px solid #2F5A3F}
+@media(max-width:900px){.specs{grid-template-columns:minmax(0,1fr)}.two,.diverg{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--line)}.stack td{border:0;padding:3px 0}.stack td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mut)}.cmp td:first-child{white-space:normal}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Três direções de design para o EduMind</h1>
+<p class="lead" style="margin-top:14px">Recomendo a <b>Edição</b> como base: é a que mais se afasta dos concorrentes de estudo, custa menos para construir (tipografia, sem ilustração e sem WebGL) e funciona igual num celular de entrada e no desktop. Dela, eu traria duas coisas de outras rotas: a Roda com encaixes, som e vibração da <b>Bancada</b>, e a Sequência que nunca pune, da <b>Mirante</b>.</p>
+<p>A base é uma pesquisa com %%NREF%% produtos em 6 segmentos (%%NVER%% conferidos na fonte) e três propostas montadas a partir dela, cada uma por um agente diferente. As três evitam os clichês de "app de IA" que a pesquisa mapeou: gradiente roxo, faísca para indicar IA, vidro fosco, grade de cartões cinza, chat como tela central e Inter em tudo.</p>
+<p class="ask"><b>Decisão pedida:</b> escolher a rota, ou uma combinação, para o próximo protótipo. Também é preciso resolver as divergências com o que já decidimos, listadas mais abaixo.</p>
+<nav class="scroll" aria-label="Seções"><a href="#comparar">Comparação</a><a href="#divergencias">Divergências</a><a href="#rota-tatil">Bancada</a><a href="#rota-editorial">Edição</a><a href="#rota-mundo">Mirante</a><a href="#pesquisa">Pesquisa</a><a href="#metodo">Método</a></nav>
+<div class="specs">%%SPECS%%</div>
+<p class="note" style="margin-top:10px">Amostras feitas para esta página com as cores e fontes de cada proposta. Os dados são fictícios.</p>
+</div></header>
+
+<section class="band" id="comparar"><div class="wrap">
+<h2>Comparação</h2>
+<div class="scroll"><table class="cmp stack"><thead><tr><th>Critério</th><th>Bancada</th><th>Edição</th><th>Mirante</th></tr></thead><tbody>
+<tr><td>A ideia</td><td>Mesa de estudo com instrumentos: régua, timer mecânico, fita perfurada</td><td class="rec">Uma publicação diária: quadro de horários e jornal, uma cor só</td><td>Janela para uma paisagem brasileira de papel recortado que muda com a hora</td></tr>
+<tr><td>Diferença em relação aos concorrentes</td><td>Alta, mas perto da moda Teenage Engineering (mono e laranja)</td><td class="rec">Muito alta: preto e amarelo não aparecem em nenhum app de estudo pesquisado</td><td>Alta, mas a metáfora de crescimento lembra Forest e Flora</td></tr>
+<tr><td>Custo de construir</td><td>Médio: a Roda em SVG e 3D, sons, vibração</td><td class="rec">Baixo: tipografia e grid, sem ilustração e sem WebGL</td><td>Alto: precisa de ilustrador, 7 camadas, paletas por hora e por bioma</td></tr>
+<tr><td>Celular de entrada</td><td>Bom: SVG por padrão, 3D sob demanda</td><td class="rec">Ótimo: texto pinta antes de qualquer script</td><td>Médio: uma imagem por período, sem Three.js</td></tr>
+<tr><td>Força da Roda</td><td class="rec">A peça central: disco serrilhado, um clique por minuto</td><td>Régua circular tipográfica sobre a tela toda amarela</td><td>Anel dentado sobre a paisagem, com o sol andando</td></tr>
+<tr><td>Calor e engajamento</td><td>Satisfação física: som, peso, coleção de fitas</td><td>Fica no texto do Tutor; o risco é parecer frio</td><td class="rec">O mais emocional: a paisagem amadurece com a Sequência</td></tr>
+<tr><td>Principal risco</td><td>A Roda virar enfeite; parecer tendência</td><td>Austeridade; amarelo e preto lembrarem "perigo"</td><td>Custo da ilustração e resultado infantil; usa Bricolage Grotesque, fonte comum em páginas geradas por IA</td></tr>
+</tbody></table></div>
+<p class="note">As células destacadas são a melhor rota em cada critério, na minha avaliação. É um julgamento de design, não uma medição.</p>
+</div></section>
+
+<section class="band" id="divergencias"><div class="wrap">
+<h2>Divergências com o que já decidimos</h2>
+<p>As propostas mudaram alguns pontos que já estavam no <code>CONTEXT.md</code>. Nada disso entra sem você decidir.</p>
+<ul class="diverg">
+<li><b>O que a Roda faz ao segurar (Mirante)</b>Na Mirante, segurar o centro por 3 s começa a sessão. Pela nossa decisão, soltar a Roda começa e segurar 3 s destrava.</li>
+<li><b>Faixa de minutos (Bancada, Mirante)</b>Elas propõem de 5 a 120 minutos, e a Bancada usa um clique por minuto. Decidimos de 10 a 90, em passos de 5.</li>
+<li><b>Quadro do dia como linha do tempo com horas (Bancada, Edição)</b>O nosso Plano distribui tarefas pelos dias, mas não marca horários. Uma régua de horas exigiria que o Organizador encaixasse cada Bloco num horário.</li>
+<li><b>Chave "Ensinar / Responder" no Tutor (as três)</b>A ideia vem do ChatGPT Study Mode e é um conceito novo. Não é o mesmo que os Modos de autonomia, e a semelhança dos nomes pode confundir.</li>
+<li><b>Conteúdo do Menu (Bancada, Edição)</b>Elas colocam Hoje, Equipe, Sequência e Registro no Menu. Decidimos que o Menu leva Disciplinas, Aulas, Plano, Calendário e Progresso.</li>
+<li><b>Tutor no celular em página cheia (Edição)</b>Decidimos que no celular o Tutor é uma folha dentro da tela Hoje.</li>
+<li><b>Regra da Sequência (as três)</b>As propostas usam "2 folgas por mês", "1 descanso por semana" ou "recesso marcado". Decidimos que dias sem estudo previsto no Diagnóstico não quebram a Sequência.</li>
+<li><b>Pergunta de intenção antes do foco (as três)</b>Uma pausa de 5 s com "o que você quer estudar agora?", ideia do one sec. É nova e combina com o Coach de foco.</li>
+</ul>
+</div></section>
+
+%%ROUTES%%
+
+<section class="band" id="pesquisa"><div class="wrap">
+<h2>O que a pesquisa encontrou</h2>
+<p>Em resumo: os apps de foco copiam a árvore do Forest e usam brilhos e gradientes; os tutores de IA põem o chat no centro e uma faísca como símbolo; os planejadores fazem do dia uma linha do tempo, e o ponto fraco deles é desfazer o que a automação fez; os apps de engajamento dependem de mascote e de sequência; as plataformas brasileiras vendem aprovação e quase não têm ritual de estudo. O espaço livre é um app de estudo com marca própria, ritual de foco e agentes que mostram o que fizeram e deixam desfazer.</p>
+%%SEGS%%
+</div></section>
+
+<section class="band" id="metodo"><div class="wrap">
+<h2>Método e limites</h2>
+<p>Seis agentes de pesquisa (modelo Haiku), um por segmento, consultaram sites oficiais, lojas de apps e artigos. Cada referência diz se foi conferida na fonte ou se veio de conhecimento geral. Depois, três agentes de proposta (modelo Sonnet) leram o dossiê inteiro, cada um com uma rota: objeto físico, editorial e mundo vivo.</p>
+<p>Limites: as cores em hex e as fontes dos concorrentes quase nunca puderam ser conferidas, e vários produtos (Khanmigo, Quizlet, Motion, Descomplica, Teenage Engineering) ficaram só com informação de memória. As notas de contraste das paletas foram calculadas pelos próprios agentes e precisam ser conferidas antes de virar regra. Os dados completos estão em <code>docs/pesquisa/design-concorrentes/dados.json</code>.</p>
+</div></section>
+<script>{for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}</script>
+</body>
+</html>

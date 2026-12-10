@@ -1,0 +1,873 @@
+{
+ "research": [
+  {
+   "segment": "foco",
+   "references": [
+    {
+     "product": "Forest (Seekrtech)",
+     "url": "https://apps.apple.com/app/866450515 ; https://www.forestapp.cc/",
+     "visual_identity": "Não consegui verificar cores em hex nem tipografia na página oficial (o texto não as descreve). Identidade baseada em árvore/floresta, tom calmo; a página mostra 'floresta' como diorama acumulado 'across seasons'.",
+     "imagery": "Ilustração de broto, folhas e árvores em estados (plantada, crescendo, murchando, adulta). Alt text indica também fotos/cenas de estudante, trabalhador remoto e pessoa afastando o celular (se são fotos ou ilustrações não foi especificado).",
+     "motion_and_interaction": "A árvore cresce em tempo real durante a sessão; sair do app faz a árvore murchar/morrer. Deep Focus 'puxa de volta' ao tentar trocar de app. Há assets SVG chamados 'flash' sugerindo destaques animados (comportamento não descrito).",
+     "key_features_tools": "Temporizador com cronômetro ou timer; espécies de árvores e sons desbloqueáveis por marcos; moedas para comprar árvores ou plantar árvore real (parceria Trees for the Future, citada na listagem); plantio em grupo com amigos; plano pago Forest Plus (3x moedas). Usuários pedem modo Pomodoro e controles no Apple Watch.",
+     "engagement_strategy": "Stakes emocional (a árvore morre se você sai) + coleção de espécies + social (plantar junto) + impacto real (árvore plantada de verdade).",
+     "distinctive": "A perda visível é a mecânica central: o usuário sente culpa ao ver a árvore murchar. Forte, mas é o modelo que Flora e Garda copiaram.",
+     "lesson_for_edumind": "A Roda de minutos e a sessão de foco podem usar um estado vivo que cresce e murcha, mas com perda suave (pausar sem punir) para não gerar ansiedade num público universitário. Coleção de 'espécies' pode virar recompensa de estudo em vez de pura decoração.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Flora - Green Focus",
+     "url": "https://apps.apple.com/app/id1225155794",
+     "visual_identity": "Look fofo e ilustrado, cores descritas como suaves (Business of Business: 'color scheme, animations and design soothing'). Hex e fonte não verificados.",
+     "imagery": "Ilustração de plantas e sementes; app descrito como 'so cute and wonderfully illustrated' em reviews.",
+     "motion_and_interaction": "Planta cresce durante o timer padrão de 25 min; sair mata a planta. Pausa permitida sem matar a árvore, mas (bug relatado) o timer só fica pausado com a tela ligada e app aberto.",
+     "key_features_tools": "Timer ajustável, bloqueio de apps distrativos, Flora Care (horas focadas viram árvores reais), modo opcional de aposta em dinheiro na conclusão da sessão.",
+     "engagement_strategy": "Mesma mecânica do Forest com camada de aposta financeira (commitment device) e planta organizada por data de plantio, criando coleção visível.",
+     "distinctive": "Ilustração fofa e aposta em dinheiro, mas reviews apontam que é muito parecido com o Forest, incluindo o ícone.",
+     "lesson_for_edumind": "Aposta/compromisso só cabe se for opcional e leve; o aprendizado é que a coleção ordenada pela data cria memória de progresso (útil para a Sequência de dias do EduMind).",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Opal (Opal Screen Time for Focus)",
+     "url": "https://opalapp.com/ ; https://apps.apple.com/app/id1497465230",
+     "visual_identity": "Fundo 'Clouds and Stars' (nome do asset), gradientes em brilho (blue-glow, yellow-glow, ice-glow). Título da home: 'Attention on autopilot.' Tipografia e hex não verificados.",
+     "imagery": "Mockups de iPhone, Mac e TV; gráficos abstratos; 'gems' (gemas) com halo luminoso; fotos circulares de depoimentos com bandeiras de país.",
+     "motion_and_interaction": "Visuais 'generativos' para colocar o usuário no estado certo; reviews falam em 'moving patterns'; animações de tela grande na TV. Gemas de marco como recompensa.",
+     "key_features_tools": "Focus Rules (bloqueio de apps no celular e desktop), Focus Timer ('lock in until the timer runs out'), Hard Mode ('você não pode desligar o Opal'), Waiting Room configurável com espera crescente (nas notas de versão), Opal Score combinando sono, foco e descanso, Advanced Timers & Soundscapes.",
+     "engagement_strategy": "Gemas por tempo de foco e sequências de uso; score unificado; fricção configurável como ferramenta (espera crescente antes de abrir app bloqueado).",
+     "distinctive": "Fricção como feature (Hard Mode e waiting room) e score de bem-estar agregado; a estética é 'premium-tech', com halos e gradientes que lembram o visual de app de música.",
+     "lesson_for_edumind": "Adotar a ideia de fricção graduada (espera crescente) como opção, e a 'gema' como marco visível da Sequência; evitar o halo luminoso genérico de IA.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "one sec",
+     "url": "https://one-sec.app/android ; https://www.bustle.com/wellness/one-sec-app-review-lowering-screen-time",
+     "visual_identity": "Não verificado (página não descrevia cores ou tipografia).",
+     "imagery": "Não verificado visualmente; a intervenção é um exercício de respiração, sem imagem descrita.",
+     "motion_and_interaction": "Ao abrir app alvo, aparece pausa de 5 s com respiração profunda; depois pergunta-se o motivo para continuar. Exige configuração via app Atalhos no iOS (reclamação de setup).",
+     "key_features_tools": "Escolha de 'target app' no onboarding; quick app switching pago (US$19,99/ano); processamento 100% local e offline (afirmado na página Android).",
+     "engagement_strategy": "Ritual de pausa antes de cada uso (intervenção curta e reflexiva), não de recompensa.",
+     "distinctive": "Interrompe o gesto automático com um ritual de 5 segundos e pergunta a intenção, em vez de bloquear.",
+     "lesson_for_edumind": "Ritual de início com pergunta de intenção ('o que você quer estudar agora?') antes de liberar o uso, em 5 s, é diferencial de baixo custo.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Endel",
+     "url": "https://www.endel.io/ ; https://apps.apple.com/app/id1346247457",
+     "visual_identity": "Descrito por reviews como 'beautifully designed and wonderfully simple'; hex e fonte não verificados.",
+     "imagery": "Não foi possível confirmar pelo texto da página se é ilustração, foto ou abstrato; a marca fala de som gerado por IA.",
+     "motion_and_interaction": "Modos de foco com ajuste de som em tempo real ('Dynamic Focus'); reviews criticam 'too much going on' e 'UI is complicated', então a interface não é consenso.",
+     "key_features_tools": "Modos de foco e sono; soundscape de Richie Hawtin para foco profundo (citado na listagem).",
+     "engagement_strategy": "Personalização por som gerado em tempo real; engajamento via ambiência, não via gamificação.",
+     "distinctive": "A identidade é o som, não a tela: a interface quase some para deixar o áudio ser o produto.",
+     "lesson_for_edumind": "Para o Tutor, uma camada sonora sutil no fim do Quadro do dia ou na Sessão de foco pode reforçar o ritual sem tela extra; manter a interface minimalista.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Brain.fm",
+     "url": "https://www.brain.fm/",
+     "visual_identity": "Halos coloridos borrados (aura vermelha, laranja, roxa, verde, azul pelos nomes de arquivo); bullets por categoria (verde Meditar, roxo Sono, azul Relaxar). Cores em hex não verificadas.",
+     "imagery": "Fotos de pessoa meditando, cama para sono, árvore para relaxar; GIFs animados por recurso; ícone SVG por modo; 'Featured in' (Engadget, Forbes, Vice, NBC News).",
+     "motion_and_interaction": "Início em 'One-click focus', sem busca de música; onboarding com questionário curto para ajustar a música; GIFs animados demonstrando recursos.",
+     "key_features_tools": "Modos (Deep Work, Creativity, Learning); timers Infinite, Timer e Interval (estilo Pomodoro); ajuste de modulação; demo em vídeo.",
+     "engagement_strategy": "Personalização inicial via quiz, início com um toque e modos por tipo de tarefa.",
+     "distinctive": "Início de sessão em um toque, sem decisão; o quiz inicial é o ritual de entrada.",
+     "lesson_for_edumind": "Um quiz curto de perfil no Boas-vindas pode calibrar o Coach de foco e reduzir a escolha na hora de começar.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Focus Friend (Hank Green / Honey B Games)",
+     "url": "https://apps.apple.com/app/id6742278016 (site oficial inacessível nesta sessão)",
+     "visual_identity": "Não verificado (site oficial não acessível; listagem não descreve hex).",
+     "imagery": "Mascote: um 'bean' (feijão) que tricota feliz ou fica triste se você usa apps distrativos.",
+     "motion_and_interaction": "Estados emocionais do mascote mudam com o comportamento do usuário.",
+     "key_features_tools": "Timer gratuito; recompensas cosméticas (meias, cachecóis, decoração do quarto do bean); assinatura Pro (US$1,99/mês, US$14,99/ano, US$29,99 vitalício) segundo agregador.",
+     "engagement_strategy": "Mascote com emoção + recompensas cosméticas; a tristeza do mascote é o gatilho de culpa.",
+     "distinctive": "Mascote ADHD-friendly com humor; pouco 'séria', tom leve.",
+     "lesson_for_edumind": "Um companheiro do Tutor pode reagir ao uso do estudo com humor, mas sem culpa excessiva. Recompensa cosmética dá sentido ao progresso sem pagar nada.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Session - Pomodoro Focus Timer (Translucent LLC)",
+     "url": "https://apps.apple.com/app/id1521432881 ; https://setapp.com/apps/session/customer-reviews",
+     "visual_identity": "Descrito por reviews como 'minimalistic yet premium', 'sleek, clean and professional'. Hex e fonte não verificados.",
+     "imagery": "Não verificado visualmente nesta sessão.",
+     "motion_and_interaction": "Timeline de sessões citada como bem feita; no Mac o app aparece como janela no Dock e não no ALT-TAB (elogiado).",
+     "key_features_tools": "Pomodoro; bloqueio de sites e apps no Mac; sessões iniciadas no Mac ou iOS; assinatura de US$6,99/mês ou US$49,99/ano segundo listagem regional.",
+     "engagement_strategy": "Timeline/histórico visível do próprio foco; estética sóbria.",
+     "distinctive": "Clareza e sobriedade, sem mascote nem árvore; reviews reclamam do Mac 'clumsy' e 'needy'.",
+     "lesson_for_edumind": "Mostrar a linha do tempo do dia (o que foi estudado, quando) reforça progresso sem gamificação infantil; cuidar do comportamento desktop.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Tide e Be Focused",
+     "url": "não verificado",
+     "visual_identity": "Não verificado: tide.so redireciona para página de domínio à venda; befocusedapp.com não resolveu nesta sessão.",
+     "imagery": "Não verificado.",
+     "motion_and_interaction": "Não verificado.",
+     "key_features_tools": "Não verificado.",
+     "engagement_strategy": "Não verificado.",
+     "distinctive": "Não verificado.",
+     "lesson_for_edumind": "Não há base para conclusões sobre estes dois produtos nesta pesquisa.",
+     "confidence": "de memória/geral"
+    }
+   ],
+   "segment_patterns": "Padrões do segmento de foco (verificados nas fontes acima): (1) a metáfora de crescimento (árvore, planta, bean) com perda visível quando o usuário sai, quase todo app copia Forest; (2) recompensas por coleção (espécies, gemas, cosméticos) e social; (3) ilustração fofa ou mascote como linguagem de marca, contrastando com o 'premium-tech' de halos e gradientes de Opal e Brain.fm; (4) halos/auras/gradientes borrados, que são o cliché visual mais comum do segmento e lembram visual genérico de IA; (5) fricção como feature: Opal (Hard Mode, espera crescente), one sec (pausa de respiração e pergunta de intenção); (6) timers Pomodoro e Intervalo como padrão, com o timer de contagem como única mecânica; (7) headlines de efeito em CTA ('Attention on autopilot', 'Achieve deep focus in minutes', 'Try for free'), 'Featured in' e percentuais de marketing sem fonte independente. Observação: nenhuma das fontes consultadas descreve um timer físico/giratório com gesto de segurar para destravar; a Roda do EduMind não tem referência direta neste conjunto, e isso é uma oportunidade, não uma prova de viabilidade. Limitações: hex e tipografia não foram verificados em nenhum produto (páginas não descrevem; sessionapp.co, focusfriend.app e befocusedapp.com não resolveram; tide.so redireciona para domínio à venda). Para bloqueio e recompensa, as fontes são principalmente reviews de loja, não análise de design independente."
+  },
+  {
+   "segment": "tutores-ia",
+   "references": [
+    {
+     "product": "Duolingo (streak e Duo, com recursos de IA como Max)",
+     "visual_identity": "Verde e vermelho de marca; a fonte verificada fala de imagens de fogo e 'red-hot lava' no alt text do post do streak. Hex e tipografia não verificados: os valores que apareceram em geradores de design system de terceiros não são confiáveis.",
+     "imagery": "Mascote Duo (coruja) como personagem central. No streak, ele vira uma fênix em chamas em dias de marco. Foi descartada a ideia de cenas com fogo (s'more, vela, béquer) por não ser escalável nem universal.",
+     "motion_and_interaction": "Marcos de streak tratados como 'power-ups' de videogame: o Duo muda fisicamente no dia do marco. A equipe fez várias passagens de animação brutas e disse que o timing e o ritmo foram 'tão importantes quanto' o design. Há um card quadrado compartilhável com a coruja e o texto 'I just reached a streak!', que pode ser postado sem sair do app.",
+     "key_features_tools": "Streak diário, marcos com animação, card de compartilhamento social, mascote com expressões. Sobre o Max, nada verificado.",
+     "engagement_strategy": "Hábito diário (streak) como mecânica central; celebração de marcos; compartilhamento social. O blog diz que as métricas iniciais mostraram 'mais pessoas mantendo seus streaks', sem números.",
+     "distinctive": "A personagem é a mecânica: o mascote reage ao progresso e o marco vira evento visual. Pesquisa com novos usuários mostrou que a metáfora do streak não era entendida, o que motivou o redesign.",
+     "lesson_for_edumind": "Para o Quadro do dia e a Sequência, uma mecânica visual com personagem ou símbolo que muda no marco (por exemplo, o Tutor ou um elemento da Roda mudando de estado), em vez de só um contador. Animar a transição com ritmo testado, e fazer o card de conquista compartilhável direto do app.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Google NotebookLM (com Audio Overviews e Interactive mode)",
+     "visual_identity": "Interface de três painéis (Fontes, Chat, Studio). A fonte não dá cores, tipografia nem espaçamento; a identidade visual não foi verificada.",
+     "imagery": "Pouca imagem própria: o destaque é a estrutura de painéis e o logo do NotebookLM Plus cercado de capturas de tela da interface.",
+     "motion_and_interaction": "Aba de 'Interactive mode (BETA)' no Audio Overview. Ao tocar em 'Join', um dos apresentadores chama o aluno e ele pergunta por voz. O layout se adapta à tarefa, e o chat fica aberto enquanto o áudio toca.",
+     "key_features_tools": "Fontes com citações, chat com citações, Studio com Study Guides, Briefing Docs e Audio Overviews, modo interativo por voz. A fonte diz que o modo ainda é experimental, só vale para novos Audio Overviews e que os apresentadores podem pausar de forma estranha ou errar.",
+     "engagement_strategy": "Ouvir enquanto trabalha ('listen on the go'); a conversa em forma de podcast é o formato de entrega; o aluno interrompe e conversa com a IA no meio da escuta.",
+     "distinctive": "A IA aparece como dois apresentadores em conversa sobre as fontes do próprio aluno, não como um chat genérico. Os outputs são gerados por um clique no painel Studio.",
+     "lesson_for_edumind": "Para a Sessão de foco e o Professor por disciplina: o aluno pode interromper uma explicação com uma pergunta de voz sem sair da tela. Também mostra que outputs gerados (guia, quiz) funcionam bem como cartões separados, com citação à fonte.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "ChatGPT Study Mode (OpenAI, lançado em 29 jul 2025)",
+     "visual_identity": "Interface do ChatGPT (chat). Não encontrei descrição de cores ou tipografia específicas do modo de estudo.",
+     "imagery": "Sem imagem própria segundo as fontes; o modo é um toggle no menu de ferramentas, sem ilustração de destaque.",
+     "motion_and_interaction": "Não encontrei descrição de animação. A interação é em turnos: perguntas guiadas, dicas, perguntas de autorreflexão e seções curtas de explicação.",
+     "key_features_tools": "Toggle 'Study and learn' no menu de ferramentas, ligar e desligar durante a conversa, quizzes e perguntas abertas, feedback de progresso, personalização com a memória de conversas anteriores. Não é retreinado: roda com instruções de sistema personalizadas. A OpenAI planeja visualizações mais claras, metas e acompanhamento de progresso.",
+     "engagement_strategy": "Socrático: não entrega a resposta de pronto. A própria OpenAI cita 'gerenciar carga cognitiva' e 'metacognição'. Críticos apontam que o aluno pode voltar ao modo normal com um clique.",
+     "distinctive": "Mostra a diferença entre responder e ensinar como um modo explícito que o aluno liga e desliga, e não como um comportamento escondido.",
+     "lesson_for_edumind": "Deixar explícito, no Tutor, em que modo ele está (ensinando ou respondendo), com um controle visível. Quizzes e perguntas abertas no próprio fluxo. Mas evitar a aparência de chat genérico: a Sessão de foco e o Quadro do dia podem ser o contraste.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Speak (tutor de idiomas com IA)",
+     "visual_identity": "Não verificado. Não encontrei descrição de cores, tipografia ou forma na fonte consultada.",
+     "imagery": "Não verificado; o material encontrado foca em áudio e roleplay, não em imagem.",
+     "motion_and_interaction": "Roleplay com áudio como prioridade ('feels like a real conversation, not scripted lines', segundo a App Store). Um reviewer disse que a experiência 'quebra para gravar a voz'. Um reviewer também disse que a UI não é tão intuitiva quanto deveria.",
+     "key_features_tools": "Onboarding conversacional ('Magic Onboarding'), que coleta dados do aluno numa conversa de 3 a 5 minutos antes da conta. Sessões de 8 a 10 minutos com o AI Tutor, que lembra conversas anteriores. Fallbacks para quem não consegue falar no início.",
+     "engagement_strategy": "Sessões curtas com memória entre sessões; a conversa de entrada já é a primeira aula.",
+     "distinctive": "Onboarding que já é a aula, com fallbacks para quem não pode falar.",
+     "lesson_for_edumind": "Boas-vindas em conversa, como previsto para EduMind: o Tutor já ensina na primeira interação e coleta o perfil do aluno. Prever alternativas sem voz (botões, texto) desde o início.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Photomath (resolução de problemas com passos)",
+     "visual_identity": "Descrito por um site de crítica como plano e minimalista (DesignRush, sem data). Cores e tipografia não verificadas.",
+     "imagery": "Não verificado; o foco é a matemática em si, sem ilustração de destaque nas fontes lidas.",
+     "motion_and_interaction": "Passos recolhidos por padrão e expansíveis para detalhe. A loja cita 'Animated Steps', que mostram a progressão de um passo específico. Reviews pedem suporte a landscape e zoom.",
+     "key_features_tools": "Leitura de câmera, passos com expansão, Animated Steps, telas de paywall, busca, configurações e perfil (listadas no Lazyweb).",
+     "engagement_strategy": "Não verificado além do uso da câmera como entrada rápida.",
+     "distinctive": "Passos colapsados por padrão, com detalhe sob demanda: a explicação é progressiva, não um bloco de texto.",
+     "lesson_for_edumind": "Para a resolução dentro do Professor e o Quiz: passos colapsados e expansíveis, com animação do passo atual. Também corrige o problema que os reviews apontam: landscape e zoom no desktop.",
+     "confidence": "de memória/geral"
+    },
+    {
+     "product": "Khanmigo (Khan Academy, tutor com IA)",
+     "visual_identity": "Não verificado. A fonte consultada descreve a organização, não cores ou tipografia.",
+     "imagery": "Não verificado nas fontes lidas.",
+     "motion_and_interaction": "Não verificado. A Khan Academy diz ter 'enxugado' o texto e simplificado os balões de ação, uma afirmação da própria empresa.",
+     "key_features_tools": "Tutor de matemática e ciências, tutor de humanidades, feedback de redação, ferramenta de criação de histórias. Assistente de professores separado. Pela fonte, a tela de entrada é o assistente de boas-vindas, seguido da página de atividades.",
+     "engagement_strategy": "Não verificado nas fontes lidas.",
+     "distinctive": "Separa o tutor de matéria em modos explícitos (matemática e ciências contra humanidades), o que diminui a ambiguidade de contexto.",
+     "lesson_for_edumind": "Separar por disciplina no Tutor, como o Professor por disciplina do EduMind, com modos de estudo visíveis e ações em balões curtos e claros.",
+     "confidence": "de memória/geral"
+    },
+    {
+     "product": "Quizlet (Q-Chat e Learn)",
+     "visual_identity": "Não verificado nas fontes lidas.",
+     "imagery": "Não verificado.",
+     "motion_and_interaction": "Não verificado.",
+     "key_features_tools": "Q-Chat foi lançado como tutor adaptativo com a API do ChatGPT. Há conflito de fontes sobre se ainda existe: um blog de concorrente diz que foi descontinuado em junho de 2025, mas reviews de terceiros o tratam como ativo. O Learn mode existe desde 2017. Não achei fonte sobre redesign recente do Learn.",
+     "engagement_strategy": "Não verificado.",
+     "distinctive": "Não verificado.",
+     "lesson_for_edumind": "Sem lição firme. O status do produto precisa ser conferido no site oficial antes de usar qualquer conclusão sobre ele.",
+     "confidence": "de memória/geral"
+    }
+   ],
+   "segment_patterns": "Padrões observados nas fontes verificadas: (1) IA como modo explícito, com controle visível (ChatGPT Study Mode, toggle 'Study and learn'; Khanmigo separa tutor por disciplina); (2) entrada conversacional, em que o onboarding já é a primeira aula (Speak); (3) áudio e conversa como formato de entrega, com interrupção por voz (NotebookLM Interactive mode); (4) passos colapsados e expansíveis para explicação progressiva (Photomath, segundo DesignRush); (5) mecânica de hábito com personagem que reage ao marco (Duolingo streak, com card compartilhável). Cliques frequentes do segmento, por observação geral e não verificada: chat com bolha, ícone de faísca ou estrela para IA, gradiente roxo, cartões de resumo com bordas arredondadas. Ponto cego: não consegui confirmar hex, tipografia nem imagem da maioria dos produtos (Speak, Photomath, Khanmigo, Quizlet ficaram sem fonte visual direta), e nenhum estudo de UX independente foi encontrado. Para hex e fontes reais, o próximo passo é abrir as capturas de tela das lojas ou o site de cada produto."
+  },
+  {
+   "segment": "planejamento",
+   "references": [
+    {
+     "product": "Tiimo (planejador visual para neurodivergentes, iOS/web)",
+     "visual_identity": "Paleta de marca verificada via Mobbin: Tundora #4B4B4B (primária), Wild Sand #F6F6F6 e Silver Tree #59B687 (verde). A página oficial cita um fundo em gradiente roxo em uma ilustração e logotipo preto. Tom calmo e funcional, com cores usadas para organizar tarefas. Fontes não identificadas.",
+     "imagery": "Ilustrações de linha e formas abstratas; figura equilibrando widgets de app; mãos simples (uma formando coração, outra segurando lápis); mascote roxo sorridente como ícone do app; fotos dos cofundadores em fundo neutro. Capturas de tela de widgets na tela inicial.",
+     "motion_and_interaction": "Timer de foco embutido em cada tarefa (acessível com um toque), com contagem regressiva visual para tornar o tempo visível. Drag-and-drop para agendar no planejador web. Widgets e Live Activities mostram as próximas tarefas sem abrir o app. Não encontrei descrição de sons ou hápticos.",
+     "key_features_tools": "Timeline visual do dia unindo eventos, tarefas e rotinas; cores e ícones por atividade; troca de visualizações; focus timer; widgets e Live Activities. Recebeu finalista do Apple Design Award 2024 (categoria inclusão) e foi eleito melhor app de iPhone de 2025 na App Store (fonte de imprensa).",
+     "engagement_strategy": "Não encontrei mecânica de streak ou recompensa nos materiais verificados. O engajamento vem de reduzir atrito para começar (a empresa critica planejadores que assumem foco perfeito) e de co-criação com usuários neurodivergentes.",
+     "distinctive": "O 'visual' é o produto: o dia inteiro é uma timeline colorida. A postura de inclusão (contraste com o 'app genérico') aparece em todo o discurso de design. A ilustração é de linha e temática, não de 3D nem de gradiente de IA.",
+     "lesson_for_edumind": "Para o Quadro do dia, a Roda de minutos e o timer de foco podem se apoiar no mesmo princípio: tornar o tempo visível com forma e cor, em vez de números. Cuidado: reviewers reclamam de poluição visual, então a densidade do quadro precisa de limite.",
+     "url": "https://tiimoapp.com/about ; https://mobbin.com/colors/brand/tiimo-as ; https://tiimoapp.com/resource-hub/tiimo-named-finalist-in-the-2024-apple-design-awards",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Sunsama (planejamento diário com ritual de manhã e encerramento)",
+     "visual_identity": "Não encontrei cores, hex nem fontes nas páginas verificadas. A página oficial mostra capturas de tela e o ícone da marca, sem descrição de estilo.",
+     "imagery": "Capturas de tela do produto como imagem principal (a 'visão unificada do dia' com tarefas e integrações). Sem ilustração descrita.",
+     "motion_and_interaction": "Não encontrei animações ou gestos descritos nas fontes oficiais verificadas.",
+     "key_features_tools": "Ritual de planejamento em cinco passos (Process, Plan, Prioritize, Prepare, Publish); puxa tarefas de ferramentas conectadas, estima duração e posiciona no calendário. Encerramento agendado pelo usuário, com notificação in-app e etapa de revisão. Opção de planejar a noite anterior. Assistente de IA (Sunny) e rascunho de plano por IA que o usuário revisa, mantém ou altera; a página diz que o app não reorganiza o calendário sozinho.",
+     "engagement_strategy": "Ritual fixo de início e fim do dia: a estrutura ('bookends') é o hábito. Não há streak ou recompensa mencionados na fonte oficial.",
+     "distinctive": "Posicionamento explícito contra auto-agendadores agressivos: a decisão final fica com o humano. O encerramento do dia é um recurso de primeira classe, não um detalhe.",
+     "lesson_for_edumind": "Modelo de 'ritual' que combina com o Quadro do dia: a IA rascunha, o aluno aprova. Para o Tutor, o encerramento pode virar a tela de 'o que você aprendeu?' como fechamento do dia, mantendo a decisão do aluno.",
+     "url": "https://www.sunsama.com/features/daily-planning-and-shutdown ; https://www.sunsama.com/llms.txt ; https://help.sunsama.com/docs/evening-daily-planning",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Motion (agendamento automático com IA)",
+     "visual_identity": "Não verificado: sunsama e motion.com retornaram 403 para o fetch. Sem dados de cor ou tipografia.",
+     "imagery": "Não verificado.",
+     "motion_and_interaction": "Reagendamento contínuo e automático: a agenda se reajusta quando o dia muda, segundo a central de ajuda (via busca).",
+     "key_features_tools": "Auto-agendamento de tarefas no calendário com recálculo automático.",
+     "engagement_strategy": "Não verificado.",
+     "distinctive": "Contraponto útil: o modelo totalmente automático. Um avaliador do G2 afirmou não ter encontrado botão de desfazer; é uma opinião isolada, não confirmada pela empresa.",
+     "lesson_for_edumind": "Modo 'Auto' da Equipe deve ter desfazer visível. Motion mostra o risco de reajuste silencioso: o aluno perde a noção do que mudou. O Registro com desfazer do EduMind responde a essa lacuna.",
+     "url": "https://usemotion.com/help/time-management/auto-scheduling/concept-auto-scheduling ; https://clickup.com/blog/motion-review/ (fontes de terceiros)",
+     "confidence": "de memória/geral"
+    },
+    {
+     "product": "Structured (timeline diário, iOS)",
+     "visual_identity": "Página oficial descreve 'cores vibrantes' na timeline, sem hex nem fonte nomeada. Fetch da página principal retornou 403 em uma tentativa, mas o conteúdo foi obtido por outra via.",
+     "imagery": "Duas capturas da timeline (semanal e diária). Ícones de estação (inverno, outono) no recurso 'alinhe seu ritmo'.",
+     "motion_and_interaction": "A página não menciona swipe, arraste ou replanejamento; a função 'Replan' aparece apenas na descrição da loja de apps (via busca).",
+     "key_features_tools": "Timeline única combinando tarefas, to-dos, rotinas e hábitos; Replan para tarefas perdidas (descrito na loja); acessibilidade gratuita com VoiceOver e fonte para dislexia.",
+     "engagement_strategy": "Não há streak ou gamificação nas fontes verificadas. Posicionamento para neurodivergentes e para 'mais estrutura'.",
+     "distinctive": "A timeline como única superfície do dia, sem listas separadas.",
+     "lesson_for_edumind": "Uma única timeline do dia é mais fácil de ler no celular. Replan com um gesto é um padrão a considerar para tarefas perdidas no Quadro do dia.",
+     "url": "https://apps.apple.com/app/structured-daily-planner/id1499198946 ; https://www.structured.app/",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Things 3 (lista de tarefas, Cultured Code)",
+     "visual_identity": "Não verificado em hex. Reviewers elogiam atenção a cores, tons e ícones (comentário em fórum).",
+     "imagery": "Não verificado.",
+     "motion_and_interaction": "Animações descritas como precisas e de qualidade (Medium, fonte de terceiros). Botão 'Magic Plus' insere tarefas inline. Um comentarista critica excesso de movimento, o que mostra o limite do ornamento.",
+     "key_features_tools": "Lista Hoje com início e prazo separados; tarefas repetidas não atrasadas rolam para o dia seguinte. Redesign para iOS 26 anunciado na App Store.",
+     "engagement_strategy": "Não há gamificação. Engajamento vem de clareza e de sensação de cuidado no detalhe.",
+     "distinctive": "Ênfase em animações precisas e pouco ruído, com o princípio de que o movimento precisa servir à tarefa.",
+     "lesson_for_edumind": "Separar 'quando começo' de 'até quando' é útil para o planejamento acadêmico (prova x leitura). Animações devem ter função, não ser decoração.",
+     "url": "https://culturedcode.com/things/features/ ; https://www.macstories.net/reviews/things-3-beauty-and-delight-in-a-task-manager/",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Amie (calendário com agentes de IA, Mac/iOS)",
+     "visual_identity": "Não verificado: não obtive a página de design nem dados de cor.",
+     "imagery": "Não verificado.",
+     "motion_and_interaction": "Não verificado.",
+     "key_features_tools": "Assistente que propõe horários a partir de linguagem natural; agente no Slack que acha horário para o grupo; agente por cópia de e-mail; servidor MCP remoto, que permite operar o app a partir de outros agentes; gravação de chamadas sem bot; criação de rascunhos e tickets no Linear.",
+     "engagement_strategy": "Não verificado.",
+     "distinctive": "Agente acessível por canais existentes (Slack, e-mail) em vez de só dentro do app, e MCP como superfície de agente.",
+     "lesson_for_edumind": "Mostrar a ação do agente onde o aluno já está (chat, notificação) reduz a sensação de caixa-preta. Vale considerar um canal 'de fora' para o Tutor.",
+     "url": "https://clickup.com/blog/amie-calendar-review/ ; https://amie.so/changelog (vendor)",
+     "confidence": "de memória/geral"
+    },
+    {
+     "product": "Todoist, MyStudyLife, Notion Calendar, Akiflow, Routine (não concluídos)",
+     "visual_identity": "Não obtidos. Todoist: página de ajuda não descreveu Hoje/Em breve. MyStudyLife: site retornou 403. Notion Calendar, Akiflow e Routine não foram pesquisados.",
+     "imagery": "Não verificado.",
+     "motion_and_interaction": "Não verificado.",
+     "key_features_tools": "Não verificado nesta rodada.",
+     "engagement_strategy": "Não verificado.",
+     "distinctive": "Não verificado.",
+     "lesson_for_edumind": "Pesquisa incompleta: MyStudyLife é o concorrente mais próximo do público universitário e precisa de nova tentativa (outra URL ou app store) antes de decidir.",
+     "url": "https://www.todoist.com/help/articles/use-todoist-upcoming-view ; https://www.mystudylife.com/",
+     "confidence": "de memória/geral"
+    }
+   ],
+   "segment_patterns": "Padrões observados: (1) a timeline do dia é a superfície principal (Structured, Tiimo, Sunsama) e a lista de tarefas virou o plano B; (2) o ritual de início e fim do dia (Sunsama, Structured) é o principal recurso de engajamento; não encontrei streaks como mecânica central nos concorrentes verificados; (3) IA se apresenta como rascunho que o humano aprova (Sunsama) ou como agendamento contínuo sem desfazer claro (Motion); o desfazer é o ponto fraco do segmento; (4) cor é funcional (categorias, prioridade), não decorativa; (5) ilustração de linha e mascote aparecem em apps de acessibilidade (Tiimo), não em planejadores corporativos; (6) gestos de reagendar com swipe/replan são comuns, mas poucas fontes os descrevem com precisão. Clichê de IA a evitar: gradientes roxos genéricos, ícones de estrela/brilho para 'IA', cards com sombra suave e 'assistente' com avatar redondo. Limitação: Motion, Sunsama e Structured tiveram páginas oficiais bloqueadas ou sem detalhe visual; cores hex verificadas só para Tiimo (via Mobbin, que é terceiro). Não há números de engajamento verificados. Texto em português; fontes de terceiros (ClickUp, Asian Efficiency, Mobbin) marcadas como tal."
+  },
+  {
+   "segment": "engajamento",
+   "references": [
+    {
+     "product": "Duolingo",
+     "visual_identity": "Verde como cor de marca e Duo (coruja) como símbolo central. Estilo ilustrativo plano e geométrico. Não consegui verificar hex, fontes nem paleta: a página oficial de design (design.duolingo.com) redireciona para blog.duolingo.com/hub/design e o conteúdo não traz valores de cor. Tom 'divertido e de motivação' em vez de educacional: 'We're not an education company. We're a fun and motivation company' (Matt Sims, citado no artigo de Ars/Apple).",
+     "imagery": "Ilustração de personagem. Duo é 'more or less a cylinder with wings', forma simples que reduziu o tempo de animação e ilustração. Elenco de personagens com personalidades marcadas: Lily ('perpetually unimpressed teen with a dismissive slow-clap'), Oscar ('dramatic teacher'), Eddy ('fitness buff'). Escrita de histórias mantida por equipe de roteiristas. Duo aparece em widgets e em ilustrações de estados (feliz, orgulhoso, derretendo).",
+     "motion_and_interaction": "Animações sutis de personagem quando o aluno acerta, descritas como 'a reward in themselves'. Princípio de motion da marca: 'Find a rhythm — even without sound, every animation should have a beat'. Design para animação desde o início (Gregory Hartman: 'design for animation from the beginning'). Sobre hápticos e som: não encontrei fonte oficial. Só há fonte de terceiro (skill 'duo-design') afirmando que feedback sonoro é 'non-optional' e 'cheap to add, disproportionately rewarding', e um estudo de caso Medium sobre ícone de alto-falante ao pronunciar palavras. Tratar como não verificado.",
+     "key_features_tools": "Trilha de lição única ('the path', substituiu 'the tree') com sequência linear; streaks como mecânica central; lições curtas ('brisk and breezy'); widget de home screen 'addictive and delightful' (artigo do blog, ago.); celebrações centradas no personagem, não em confete. Melhoria de abas centrais descrita em 'Elevating craft: How we refreshed our core tabs'.",
+     "engagement_strategy": "Ritual diário com streak; personagem como ponto de afeição e de humor (ele 'encoraja' com insistência, viralizou por isso); recompensa por acerto com animação do personagem; ritmo de lição curto.",
+     "distinctive": "O personagem tem voz e humor (ironia, desdém, drama) em vez de só fofura. A marca assume o lado 'divertido' sem fingir ser educacional. É o caso de mascote mais conhecido do segmento, e por isso o mais copiado.",
+     "lesson_for_edumind": "O Duo funciona porque o humor é específico e tem roteiro. Para o EduMind, o Tutor precisa de personalidade própria e textual, não só uma mascote. Evitar o 'fofo genérico'. Se houver personagem, que tenha tom e limites definidos. Animações de acerto curtas e com ritmo; não depender de som (o EduMind deve funcionar com o celular silencioso, em sala ou biblioteca).",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Brilliant",
+     "visual_identity": "Identidade vem mais das mecânicas de exercício do que de logotipo. Blorbs e personagens BCU criados pelos próprios artistas da Brilliant. Cores e tipografias não encontradas nas fontes consultadas. Estilo 'whimsical', balanceado por orientação clara.",
+     "imagery": "Personagens e ilustrações próprias (Blorbs). Animações de transição e celebração dentro das lições. Não há fotografia relevante no caso.",
+     "motion_and_interaction": "Animações 'whimsical' dentro da lição que celebram acertos. Animação de carregamento em forma de tangram, que reforça a ideia de resolver problemas (relatado pela Screens Design). Explicações interativas para respostas erradas, em vez de só 'errado'. Animação de trilha, nós e linhas feita em Rive, com variantes de cor por tópico e eventos que disparam quando o streak é atingido. Rive usa state machine para transições e arquivos menores que Lottie; um arquivo serve Android, iOS e web.",
+     "key_features_tools": "Lesson e challenge tiles, tooltips de detalhe de lição, rastreador de progresso com pontos, 'Level Gameboard', companheiro de aprendizado que leva à próxima lição, página de trilha de aprendizagem que mantém escolha do usuário, leaderboards, streaks, narrativa com personagens. Processo: seis conceitos de baixa fidelidade testados com usuários de jogos e não jogadores; dez semanas de exploração (ustwo).",
+     "engagement_strategy": "Mecânicas de jogo (níveis, ligas, streak, pontos) carregam a identidade. Métrica declarada pelo estúdio: retenção na semana um e motivação sustentada. A equipe de motivação trata animação como energia da experiência.",
+     "distinctive": "A regra 'Game Feel' com limite explícito: o jogo não pode distrair do aprendizado STEM. Animação da carga com tangram ligada ao conteúdo, não a um spinner genérico. Caso de referência para usar animação de estado como linguagem de produto.",
+     "lesson_for_edumind": "Adotar a regra do 'game feel sem distrair': cada elemento lúdico precisa servir o foco. Usar animação de carregamento e de transição ligada ao tema de estudo. Animações em Rive/state machine (ou equivalente) para estados do Quadro do dia, do Quiz e da Roda, com um único arquivo multiplataforma. Ponto fraco apontado em reviews: sem modo escuro e só em inglês. Para EduMind, modo escuro e português são requisitos básicos.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Headway",
+     "visual_identity": "Ilustração própria marcante, com cerca de 1500 capas de conteúdo educacional em estilo único (fonte de terceiro, não oficial). Tom: playful e 'cute' no onboarding. Sem guia de estilo oficial encontrado. Hex e fontes não verificados.",
+     "imagery": "Ilustração em duas camadas: (1) capas de conteúdo com metáforas visuais, premiadas com Gold em Digital Art and Graphic Design no Novum Design Award; (2) um personagem recorrente, um cérebro, em onboarding, conquistas e avatares. Ilustração também no onboarding (cérebro num relógio).",
+     "motion_and_interaction": "Animação de conquista com o cérebro (Dribbble). Não encontrei documentação de hápticos ou som.",
+     "key_features_tools": "Microaprendizagem diária, onboarding em tela com escolha de preferências de aprendizado (ouvir, ver), conteúdo em formato curto.",
+     "engagement_strategy": "Hábito diário com conteúdo curto; personagem recorrente para reconhecimento; conquistas ilustradas.",
+     "distinctive": "A ilustração de capa é o diferencial, não o mascote. É o caso mais claro de identidade por ilustração de conteúdo, não por personagem.",
+     "lesson_for_edumind": "Usar ilustração temática por matéria ou por tema (capas de disciplina) em vez de um mascote único, o que dá identidade sem infantilizar. Escolha de preferências de aprendizado no onboarding é um padrão reaproveitável no 'Boas-vindas'.",
+     "confidence": "de memória/geral"
+    },
+    {
+     "product": "Headspace",
+     "visual_identity": "Identidade calma e acolhedora: fontes e hex não encontrados nas fontes consultadas (o case da Figma não lista famílias de fonte nem cores). Análises de terceiros (blakecrosley, webdesignhot) descrevem 'light, wellness, sans, playful, illustrative, warm', mas sem confirmação da marca.",
+     "imagery": "Ilustração expressiva e sistemática, regida por regras internas com equipe dedicada, com 'strict rules that maintain consistency across thousands of assets'. Fundamentos publicados: logotipo, tipografia, personagem, ícones e fotografia. Advertising Week informa que a Headspace não tem mascote oficial.",
+     "motion_and_interaction": "Não encontrei detalhes de animação ou háptico nas fontes consultadas.",
+     "key_features_tools": "Sistema de design em Figma: tokens de cor e tipografia criados por auditoria, depois primitivos de espaçamento, tamanho e raio; variáveis com modos claro e escuro; multi-biblioteca após a fusão com a Ginger (2021); Dev Mode para engenheiros. Cerca de 85% de um arquivo típico vem de tokens e componentes; ganhos de tempo declarados de 20–30% (simples) a até 50% (complexo) (dados da própria Figma/Headspace, não verificados de forma independente).",
+     "engagement_strategy": "Não é gamificado: o engajamento vem de confiança e acolhimento. Não há streak ou placar na marca central.",
+     "distinctive": "Sistema de tokens maduro que permite várias marcas sob uma base. Um 'Ginger' não aparece como personagem; a busca por personagem Ginger não trouxe resultado. O exemplo de como ilustração e sistema evitam o visual genérico é a regra de consistência, não o personagem.",
+     "lesson_for_edumind": "Antes de desenhar telas, criar tokens (cor, tipo, espaço, raio) com modos claro e escuro em variáveis, o que dá consistência entre celular e desktop. Documentar regras de ilustração (quando, onde, quais formas) para que várias pessoas desenhem sem divergir. Acolhimento calmo é o contraponto ao 'alegre demais' do Duolingo; o Coach de foco se beneficia disso.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Finch",
+     "visual_identity": "Visual não descrito em texto nas fontes lidas (só screenshots). Paleta e tipografia não verificadas. Tom: bem-estar, calmo e pessoal, com pet virtual.",
+     "imagery": "Ilustração do pet e do ambiente. O widget mostra o próprio pet, com roupas, acessórios e decoração do quarto; muda com evolução e estações.",
+     "motion_and_interaction": "Pet dorme à noite e faz aventuras por timer. Não encontrei detalhes de háptico nem de som.",
+     "key_features_tools": "Widget de home screen como 'living pet' com barra de progresso das tarefas do dia; aventuras com estados 'In Progress' e 'Completed'; chat com o pet após a aventura; check-in de manhã; visitas aleatórias de amigos como surpresa.",
+     "engagement_strategy": "Loop: tarefas de autocuidado (humor, diário, metas) → recompensas (energia, roupas, decoração) → progresso (evolução, novas áreas, aventuras). 'Anti-nag': ganchos orientados a eventos em vez de lembretes constantes. Resenhas mistas: alguns acham que a gamificação não se destaca.",
+     "distinctive": "A presença do pet no celular fora do app ('presence'): ele age enquanto o usuário não olha. Isso tira a culpa do lembrete, mantendo o hábito.",
+     "lesson_for_edumind": "Para o Quadro do dia e a Sequência, mostrar um estado vivo fora do app (widget) e aventuras com tempo real em vez de notificações insistentes. Visitas aleatórias e surpresas como recompensa de engajamento, sem penalizar a falta de uso. Atenção: o loop de pet pode virar infantil, então precisa de estética sóbria.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Elevate",
+     "visual_identity": "Estilo flat e moderno, com ícones coloridos sobre fundo branco nas telas principais (DesignRush). Tela de boas-vindas com logotipo de cérebro; carregamento em gradiente azul-escuro; botão 'Done' ciano (captions de terceiros do ScreensDesign, não confirmados). Hex não verificados.",
+     "imagery": "Ícones e ilustrações simples; logotipo de cérebro como marca. Não encontrei um caso de redesenho documentado.",
+     "motion_and_interaction": "Não documentado nas fontes encontradas.",
+     "key_features_tools": "Exercícios curtos de treino cognitivo; onboarding e paywall; fluxos de tela documentados em screen libraries.",
+     "engagement_strategy": "Treino diário com exercícios cognitivos e progresso visível; sem personagem.",
+     "distinctive": "Nenhuma marca forte; representa o padrão 'flat com ícones coloridos e cérebro', que é justamente o genérico a evitar.",
+     "lesson_for_edumind": "Serve de contraexemplo: o padrão flat com cérebro e botão ciano é o que o EduMind deve evitar. Mostra também que o engajamento de treino cognitivo pode vir sem personagem, mas aí depende de feedback claro.",
+     "confidence": "de memória/geral"
+    },
+    {
+     "product": "Mimo",
+     "visual_identity": "Design flat, com linguagem limpa e cores de categoria. Hex e fontes não encontrados. Revisões destacam o design 'sleek' e 'satisfying'.",
+     "imagery": "Ilustração e ícones simples; pouco uso de personagem na análise encontrada.",
+     "motion_and_interaction": "Feedback de acerto com indicadores visuais e escritos de congratulação; sem detalhes de háptico ou som nas fontes lidas.",
+     "key_features_tools": "Lições curtas de programação (poucos minutos); pontos, badges e conquistas; lembrete diário no onboarding (opt-in de responsabilidade); freemium com cursos gratuitos e Mimo PRO; mecânica de vidas/corações, que gerou críticas em reviews.",
+     "engagement_strategy": "Lições curtas e conquistas; lembrete diário pedido no início; progresso visível.",
+     "distinctive": "Pouco distintivo visualmente. Caso de referência sobre o que as lições curtas exigem da interface.",
+     "lesson_for_edumind": "Lições em blocos de poucos minutos e lembrete diário opt-in dão um padrão claro para o Foco. A crítica às vidas mostra que mecânica punitiva afasta; o EduMind deve preferir recompensa a penalidade.",
+     "confidence": "de memória/geral"
+    },
+    {
+     "product": "Imprint (Visual Micro Learning)",
+     "visual_identity": "Interface que prioriza imagem: cards coloridos ocupando a tela. Estilo visual consistente, descrito como premium. Hex e fontes não encontrados nas fontes consultadas. Nota: a Imprint encontrada é app de microaprendizagem visual, não de diário.",
+     "imagery": "Imagem é o conteúdo principal; cards visuais com ilustração ou imagem que ajudam a fixar ideias (reviews).",
+     "motion_and_interaction": "Navegação por toque, tipo stories ('tap-forward'); animações integradas nas lições para esclarecer conceitos; 'Card Saved' como confirmação. Sem háptico ou som documentados.",
+     "key_features_tools": "Lições em cards animados, objetivos de aprendizado com trilha, quiz integrado com feedback certo/errado, convite de amigo com passe de 7 dias de convidado.",
+     "engagement_strategy": "Consumo rápido em cards; loop social de convite; paywall após o onboarding com destaque de plano anual. Reviews criticam pressão de upsell e e-mails promocionais.",
+     "distinctive": "Uso de imagem como unidade de aprendizado: a imagem é o conteúdo, não decoração. Isso se aproxima do que o EduMind precisa para o 'o que você aprendeu?' pós-sessão.",
+     "lesson_for_edumind": "Usar imagem como conteúdo (diagrama, esquema) no quiz e na revisão, e não só como enfeite. Cuidar do upsell agressivo, que afasta. O 'o que você aprendeu?' pode ser uma sequência de cards em tela cheia.",
+     "confidence": "verificado na fonte"
+    }
+   ],
+   "segment_patterns": "Padrões quase universais no segmento: (1) mascote ou personagem como âncora emocional (Duo, Blorbs, pet do Finch, cérebro do Headway e do Elevate); (2) ilustração plana e geométrica, com cores saturadas; (3) streak como mecânica central de retorno; (4) animação de celebração ao acerto, que costuma ser personagem reagindo, não confete; (5) home screen com widget de progresso; (6) onboarding por conversa ou preferências, com opt-in de lembrete diário; (7) freemium com paywall logo após o onboarding e upsell de plano anual.\n\nClichês a evitar, por serem genéricos de app feito com IA: cérebro com relógio ou cérebro-logotipo; 'flat com ícones coloridos sobre fundo branco' (Elevate); gradiente azul-escuro com botão ciano; mascote fofo sem roteiro; confete e estrelas como celebração; pet ou avatar que só existe para reter.\n\nPontos que diferenciam os casos sólidos: humor com roteiro (Duolingo); regra explícita de 'game feel sem distrair' (Brilliant); animação ligada ao tema (tangram) e state machine para estados (Brilliant/Rive); sistema de tokens com modos claro/escuro (Headspace); pet presente fora do app e eventos em vez de lembretes (Finch); imagem como conteúdo (Imprint).\n\nLacunas de fonte: hex e fontes não foram verificados para nenhum produto. Háptico e som só têm fonte oficial em nenhum caso; o único material é de terceiros. Headway, Elevate, Mimo e Imprint não têm estudo de caso oficial de design encontrado; suas descrições vêm de screen libraries, reviews e vitrines, e estão marcadas como de memória/geral quando não passaram pela fonte. Dados de receita de terceiros (ScreensDesign para Imprint) são inconsistentes e não devem ser usados."
+  },
+  {
+   "segment": "brasil",
+   "references": [
+    {
+     "product": "Descomplica (Faculdade/College, LMS e marketing)",
+     "visual_identity": "Não consegui extrair hex, fontes nem paleta: as miniaturas do Dribbble vieram vazias e a página oficial não expõe CSS. Pelos títulos de projetos, há Visual Guidelines, Broche/Branding Assets e Landing page com foco em SEO. Tom de marca: jovem, educativo, orientado a conversão.",
+     "imagery": "Não verificado visualmente. Pelos títulos, uso de ilustração (o perfil do designer lista animação e ilustração como especialidades) e de merchandise com o slogan \"Learning is all around\".",
+     "motion_and_interaction": "Não verificado. Os projetos listados incluem 'Live lesson experience' e 'Setting up a study plan', sem detalhes de animação.",
+     "key_features_tools": "Pelos títulos de projetos no Dribbble: dashboard LMS (web e mobile), página de perfil, configuração de plano de estudos, tela de exercício, experiência de aula ao vivo. Pós Descomplica tem versão mobile.",
+     "engagement_strategy": "Plano de estudos personalizado e dashboard de progresso. Sem gamificação evidente nos títulos observados.",
+     "distinctive": "Tem um sistema de marca explícito (guidelines, broche) e um produto LMS com dashboard mobile dedicado, o que o aproxima de um app de estudo e não só de um site de vendas.",
+     "lesson_for_edumind": "O Descomplica mostra o que é o 'padrão de mercado' para o app de estudo: dashboard com plano e progresso. O EduMind se diferencia ao substituir o dashboard por um 'Quadro do dia' montado por IA. Vale estudar o plano de estudos como referência de funcionalidade, sem copiar a estética de LMS.",
+     "confidence": "de memória/geral",
+     "url": "https://dribbble.com/descomplica"
+    },
+    {
+     "product": "Stoodi",
+     "visual_identity": "Não extraí hex nem fontes (a página não expõe estilos). Layout em seções com títulos em caixa alta, cards de preço e listas de benefícios. Logo branco usado sobre fundo escuro ou colorido (inferência pelo nome do arquivo).",
+     "imagery": "Logo, selos nos cards de plano ('Mais vendido', 'Mais recomendado'), uma imagem promocional colorida e fotos de depoimentos de alunos. Sem ilustração própria observada.",
+     "motion_and_interaction": "Não verificado na página estática.",
+     "key_features_tools": "Cronogramas de estudo personalizados por carreira (Medicina, Engenharia, Direito, Tech), mais de 6.000 videoaulas, mais de 30.000 exercícios e simulados, acompanhamento de progresso, teste de 7 dias com garantia de devolução.",
+     "engagement_strategy": "Urgência e prova social: 'Inscrição GARANTIDA', números de resultado (+35% nas médias do ENEM, 8 milhões de alunos alcançados), selos de 'mais vendido'. Engajamento vem de promessa de aprovação, não de ritual diário.",
+     "distinctive": "Discurso de método baseado em neurociência e preparação 'iniciada' para o ENEM 2026, com tom informal e direto ('COMECE AGORA', 'Quem começou cedo, chegou lá!').",
+     "lesson_for_edumind": "A copy de Stoodi é o contraste certo: promete aprovação por pressão. O EduMind pode falar de foco e de progresso do próprio aluno (a Sequência de dias, a Roda), sem urgência artificial. Evitar selos de 'mais vendido' e depoimentos em cards.",
+     "confidence": "verificado na fonte",
+     "url": "https://www.stoodi.com.br"
+    },
+    {
+     "product": "Me Salva!",
+     "visual_identity": "Não consegui acessar o site oficial (domínio bloqueado na sessão). Só há snippets de terceiros: Educa Mais Brasil e um case da AhaSlides. Não há cores, fontes nem paleta verificadas.",
+     "imagery": "Não verificado.",
+     "motion_and_interaction": "Não verificado.",
+     "key_features_tools": "Plano de estudos que considera a rotina diária do aluno e os conteúdos mais cobrados na prova (fonte: Educa Mais Brasil). App na App Store e Google Play com questões do ENEM e provas de vestibulares. Aulas online com ferramenta de interatividade (AhaSlides), que o time elogiou pelo design.",
+     "engagement_strategy": "Foco em aprovação em vestibular e ENEM. Não identifiquei mecânica de engajamento contínuo nas fontes.",
+     "distinctive": "Pelo que se lê nas fontes, a interatividade das aulas veio de uma ferramenta externa de apresentação, não de um produto próprio de engajamento.",
+     "lesson_for_edumind": "Mostra que o público de vestibular aceita interatividade quando ela é direta (perguntas durante a aula). Antes de desenhar a Roda ou o Quiz, validar com o site oficial, que não foi possível consultar.",
+     "confidence": "de memória/geral",
+     "url": "https://www.educamaisbrasil.com.br/pre-vestibular-enem/me-salva"
+    },
+    {
+     "product": "Passei Direto (e Studenta, a marca internacional)",
+     "visual_identity": "Marca de caps (capelo) herdada pela Studenta, desenvolvida pela FutureBrand São Paulo com 'paleta de cores' mantida, segundo o comunicado de 2022. Hex e fontes não encontrados. Descrita como divertida, alto astral e jovem, identidade que 'explora o universo divertido'.",
+     "imagery": "Marca com capelo como símbolo principal. Imagens de apoio não verificadas.",
+     "motion_and_interaction": "Não verificado.",
+     "key_features_tools": "Acesso pelo navegador e apps Android e iOS. Materiais de resumos, anotações, videoaulas e perguntas e respostas organizados por disciplina do curso. Download offline no premium. Login por e-mail ou Facebook.",
+     "engagement_strategy": "Comunidade: comentários, perguntas e compartilhamento de arquivos entre alunos. Cadastro seguindo disciplinas. Não identifiquei gamificação nas fontes.",
+     "distinctive": "É o único da lista que assume um tom explicitamente lúdico e de entretenimento no posicionamento de marca (o próprio comunicado fala em 'fusão entre entretenimento e aprendizado').",
+     "lesson_for_edumind": "Mostra um caminho de marca alegre e lúdica para estudante, mas com risco de cair em clichê de fofura. Para o EduMind, a diversão pode vir da interação (girar a Roda, segurar o centro) e não de mascote.",
+     "confidence": "verificado na fonte",
+     "url": "https://marcaspelomundo.com.br/anunciantes/uol-edtech-apresenta-sua-nova-marca-internacional-studenta"
+    },
+    {
+     "product": "Qconcursos",
+     "visual_identity": "Não extraí hex nem fontes. Página inicial com banner, carrossel e grade de cards por concurso, logos institucionais nos cards (Banco Central, Polícia Federal).",
+     "imagery": "Ilustrações no hero e nos carrosséis (cursos, videoaulas, PDF, mapas mentais, questões, simulados, análises), fotos de alunos em depoimentos, logos de órgãos públicos.",
+     "motion_and_interaction": "Não verificado na página estática.",
+     "key_features_tools": "Questões e simulados com provas anteriores, cadernos de questões que o aluno cria e compartilha, videoaulas e PDFs, mapas mentais, 'MétodoQ' que diz ao aluno o que fazer a cada dia, 'Raio X', 'Análise de desempenho' e 'Análise de concorrência', que comparam o aluno com a média de outros candidatos.",
+     "engagement_strategy": "Comparação social com outros concurseiros e comunidade com comentários e discussões. Não identifiquei streak, ranking ou pontos na página.",
+     "distinctive": "O 'MétodoQ' é uma sugestão diária de o que fazer, um primeiro passo de orientação guiada. A análise de desempenho comparativa é o único recurso de métrica pessoal observado nesta lista.",
+     "lesson_for_edumind": "A orientação diária do MétodoQ conversa diretamente com o Quadro do dia do EduMind, mas o EduMind pode fazer isso em conversa com o Tutor em vez de lista de tarefas. O Raio X comparativo é algo a evitar: compara com outros, o que pode gerar ansiedade. Medir o progresso do próprio aluno é mais coerente com foco.",
+     "confidence": "verificado na fonte",
+     "url": "https://www.qconcursos.com"
+    },
+    {
+     "product": "Estratégia Concursos / Estratégia Educacional (multiproduto)",
+     "visual_identity": "Não encontrei hex nem fontes na página. Logo Estratégia Educacional e uma linha de selos por produto (Concursos, Carreira Jurídica, OAB, ENEM e Vestibulares, Militares, MED). Fundo decorativo no hero.",
+     "imagery": "Grade de 18 fotos numeradas de alunos aprovados, fotos de perfil de depoimentos, mockups de telefone do app, selo e estrela ao lado do número de alunos.",
+     "motion_and_interaction": "Não verificado.",
+     "key_features_tools": "Cursos completos atualizados e acesso pelo app ou computador. A página não menciona questões, cadernos, planos de estudo ou gamificação.",
+     "engagement_strategy": "Prova social por aprovados em 1º lugar, '+800 mil' alunos e foco em resultado. Engajamento, na prática, é a promessa de aprovação.",
+     "distinctive": "A grade de fotos de aprovados é a imagem-padrão do segmento de concurso, e é justamente o que um app de foco não deveria replicar.",
+     "lesson_for_edumind": "Referência do que o EduMind não deve fazer em imagem: rostos de aprovados em massa. A imagem do EduMind deveria ser o próprio trabalho do aluno (progresso, Roda, sequência).",
+     "confidence": "verificado na fonte",
+     "url": "https://www.estrategia.com"
+    }
+   ],
+   "segment_patterns": "Padrões observados (fontes verificadas na página inicial, exceto onde indicado): 1) Promessa de aprovação e urgência: 'COMECE AGORA', 'Inscrição GARANTIDA', 'Comece 2027 com o próximo passo já decidido'. 2) Prova social em massa: contagens de alunos (+800 mil, 28 milhões de concurseiros, 8 milhões alcançados), grades de fotos de aprovados, depoimentos com foto, 'Aprovado em 1º lugar'. 3) Selos e cards de preço ('Mais vendido', 'Mais recomendado'), teste grátis de 7 dias com garantia. 4) Tom motivacional com 'você' e emoji no CTA. 5) Ilustrações genéricas de 'curso, videoaula, mapa mental, simulado' em carrossel, sem identidade própria. 6) Dashboard de LMS com cards e métricas (Descomplica, Dribbble), que é o que todo mundo faz. 7) Gamificação ausente ou tímida: nenhuma das páginas observadas mostra streak, pontos ou mascote de forma central. O único recurso de 'comparação' é o Raio X do Qconcursos.\n\nO que ninguém faz, pelo que foi possível verificar: sessão de foco com interação física (roda, segurar para destravar), onboarding em conversa, agente que monta o dia do aluno, quiz de fechamento de sessão ligado à aula recém-feita, e uma identidade visual que não use foto de aprovado nem ilustração de carrossel.\n\nLimitações desta pesquisa: não consegui acessar Responde Aí (domínio não resolveu), Me Salva! (idem) nem Passei Direto (bloqueado). Moodle e Blackboard não foram pesquisados. Nenhuma fonte deu hex, fonte ou animação verificados. Os itens de 'de memória/geral' são baseados em títulos de projetos e snippets de terceiros. Para fechar as cores e a motion, é preciso acesso direto aos sites (ou às lojas de app) em ambiente com essas origens liberadas, ou capturas de tela dos apps."
+  },
+  {
+   "segment": "anti-ia",
+   "references": [
+    {
+     "product": "Teenage Engineering (site, OP-1, Playdate, Rabbit r1 como colaboração)",
+     "visual_identity": "Fundo preto ou cinza-neutro, tipografia monoespaçada única em todos os pontos de contato (produto, embalagem, site, documentação, redes), cantos retos no site. Cor comprometida está no produto (laranja, amarelo) e não na interface. Descrição de fontes de terceiros: duas fontes bitmap proprietárias e raio 0px no site. Os produtos têm cantos arredondados, o site não.",
+     "imagery": "Produto em 3D renderizado sobre fundo limpo, que o usuário pode girar. O objeto é o herói, não foto de estilo de vida. Ícones funcionais para os modos do OP-1 (sintetizador, gravação, bateria, mixer), elogiados por designwanted.com.",
+     "motion_and_interaction": "Não verificado em fonte primária nesta pesquisa. Os produtos são físicos: botões, knobs e encoders dão feedback tátil que a interface imita.",
+     "key_features_tools": "Interface de sintetizador com modos bem separados; o objeto físico substitui menus. Documentação pública da marca (fonte: shadcn.io, terceiros).",
+     "engagement_strategy": "Produto como objeto de desejo e coleção; limitação deliberada como identidade ('restrição como estética', blakecrosley.com, terceiro).",
+     "distinctive": "Design de produto como linguagem: a mesma lógica de grid e tipografia vai do aparelho ao site. A limitação é a estratégia, não um defeito.",
+     "lesson_for_edumind": "Tratar a Roda da Sessão de foco como objeto físico (escala, peso, resistência simulada, marcas de graduação) em vez de um slider genérico. Usar uma única família monoespaçada em rótulos de tempo e contagem para dar identidade ao app inteiro, sem gradiente. Evitar cantos arredondados universais: escolher uma geometria e aplicar em tudo.",
+     "confidence": "de memória/geral"
+    },
+    {
+     "product": "Things 3 (Cultured Code)",
+     "visual_identity": "Fundo branco-azulado frio e um único acento azul-cobalto reservado para links e botão principal. Token de terceiro: #2576eb (engenharia reversa, não oficial). Tipografia do sistema (San Francisco no Apple). Muito espaço em branco.",
+     "imagery": "Quase nenhuma. Ícones coloridos e funcionais, sem ilustração. A cor vem de listas e tags, não de imagem decorativa.",
+     "motion_and_interaction": "Animações curtas e precisas ao concluir tarefas (conhecidas pela sensação de satisfação ao marcar item). Não verificado em fonte primária nesta pesquisa.",
+     "key_features_tools": "Quick Entry global, Hoje/Próximo/Algum dia com linguagem própria, áreas e projetos, atalhos de teclado. Duas Apple Design Awards (Mac 2009, iPhone 2017), segundo a App Store.",
+     "engagement_strategy": "Prazer de concluir (checkbox e movimento) e rituais de revisão diária; o app parece calmo, o que reduz a ansiedade de quem estuda.",
+     "distinctive": "Calma visual sem parecer vazia: hierarquia por tipografia e espaço, não por caixas. Tem a cor certa no lugar certo.",
+     "lesson_for_edumind": "A tela 'Hoje' pode ser uma lista com hierarquia tipográfica e espaço, sem cards. Reservar um único acento para ação principal (ex.: 'Começar foco'). Usar a sensação de conclusão como recompensa leve no fim de cada bloco do Quadro.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Playdate (Panic, design industrial de Teenage Engineering)",
+     "visual_identity": "Tela monocromática preto e branco não iluminada (reflexiva), carcaça amarela vivida. Interface em pixel e fonte de sistema simples.",
+     "imagery": "Pixel art e jogos pequenos. Sem fotos; a identidade é o objeto e a tela de 1 bit.",
+     "motion_and_interaction": "Manivela (crank) lateral que se recolhe e se puxa; serve para navegar menus e controlar jogos. Resistência suficiente para controle fino (review NPR e Tom's Hardware). Não verificado: o tipo de feedback do motor.",
+     "key_features_tools": "Season de 12 jogos entregues semanalmente (TechCrunch 2019), Pulp para criar jogos em tiles, SDK open-source.",
+     "engagement_strategy": "Temporada de conteúdo com cadência semanal e uma mecânica física que obriga a interagir de um jeito novo. Crítica: a manivela às vezes parece gimmick.",
+     "distinctive": "Um controle analógico para um mundo digital. A interação física é o diferencial, não o conteúdo.",
+     "lesson_for_edumind": "A Roda de minutos da Sessão de foco segue esse princípio: girar é o gesto central. Cuidado para não virar gimmick: a roda precisa ter função clara (escolher minutos com precisão) e ser opcional com teclado/toque.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Nubank (Nu Sans, refresh 2026 com a Koto)",
+     "visual_identity": "Roxo como cor de marca mantido e ampliado para novos setores (Pentagram). Hex do roxo não confirmado: #820AD1 e #8d0de3 aparecem em fontes não oficiais. Tipografia proprietária Nu Sans, com versões Display e Text e 32 variações de peso e largura, derivada do encaixe de 'n' e 'u' do logo.",
+     "imagery": "Foto e ilustração de pessoas em contextos cotidianos; o cartão roxo (apelidado de 'roxinho') é o objeto central. Não verificado em detalhe nesta pesquisa.",
+     "motion_and_interaction": "Não verificado em fonte primária nesta pesquisa.",
+     "key_features_tools": "NuDS, design system construído no Figma, usado em Brasil, México e Colômbia; 80% de adoção e novo tema em um sprint (Figma, customer story). Nu Design Day.",
+     "engagement_strategy": "Marca como sistema: regras de tipografia, espaço e cor que se repetem em todos os produtos. Engajamento via produto financeiro, não via gamificação visual.",
+     "distinctive": "Fonte própria derivada do logo. Cor de marca usada como assinatura, não como enfeite. É o caso brasileiro mais forte de marca autoral no digital.",
+     "lesson_for_edumind": "Construir uma marca de assinatura cromática e tipográfica que não dependa do roxo IA. Uma escolha de cor (ex.: um tom quente ou terroso, não violeta) aplicada com disciplina vale mais que muitos acentos. Criar a tipografia do EduMind a partir de um detalhe do logotipo, como o Nubank fez.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Poolsuite FM (antigo Poolside FM)",
+     "visual_identity": "Retrô de computação dos anos 90: monocromático e pixelado, referência a Mac antigo e a Windows inicial. Versão mobile inspirada no Nokia 3310. Referências declaradas: Il Pelicano (Itália) e Chateau Marmont (Los Angeles).",
+     "imagery": "Pixel-art, granulado, vídeo de baixa resolução em loop, ícones de desktop antigo. Marketing (NFT, protetor solar) escondido atrás de ícones vintage.",
+     "motion_and_interaction": "Loops de vídeo e cursor e janelas que parecem de sistema antigo. Não verificado em fonte primária.",
+     "key_features_tools": "Player de música lo-fi com temas; a interface é o produto.",
+     "engagement_strategy": "Atmosfera e nostalgia como produto. Mantém o usuário no app por ambiente, não por tarefa. Nota: TapSmart se contradiz sobre prêmio (vencedor vs. indicado Apple Design Award); tratar como indicado.",
+     "distinctive": "Coerência total de um estilo tão específico que vira marca. Mostra que um estilo forte pode engajar sem ser utilitário.",
+     "lesson_for_edumind": "Para foco, um ambiente sonoro-visual (ex.: uma 'mesa de estudo' de fundo com granulado e loop lento) pode reforçar a Sessão de foco. Mas o estilo retrô inteiro é uma assinatura pesada; usá-lo só na tela de foco, não no app.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Linear (redesign de tema com LCH)",
+     "visual_identity": "Tema claro e escuro gerados em espaço de cor LCH (não HSL), com elevação de superfícies (fundo, painel, diálogo) controlada pelo modelo. Mudança anunciada em 2026 (changelog 12/03/2026, ui refresh).",
+     "imagery": "Nenhuma. Interface de dados e lista, sem ilustração.",
+     "motion_and_interaction": "Atalhos de teclado como interação principal; transições discretas. Não verificado em detalhe nesta pesquisa.",
+     "key_features_tools": "Ferramenta de cor na barra de desenvolvedor, construída com Claude Code para testar combinações (post 'behind the latest design refresh'). Fonte secundária diz que variáveis de tema caíram de 98 para 3; não confirmado na fonte da Linear.",
+     "engagement_strategy": "Densidade e velocidade: o usuário domina o app pelo teclado e sente progresso. Não é gamificação.",
+     "distinctive": "Sistema de cor matemático e explicado publicamente, com elevação por percepção, não por sombra.",
+     "lesson_for_edumind": "Definir a paleta do EduMind em LCH ou OKLCH para que o contraste e a elevação entre Hoje, Menu e Sessão de foco sejam consistentes no claro e no escuro. Sem sombra e sem gradiente: a hierarquia vem de luminosidade.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Nothing (Nothing OS, Ndot)",
+     "visual_identity": "Preto e branco com um único vermelho como acento. Tipografia Ndot, dot-matrix proprietária, usada no logotipo e na interface do OS 1.0; reduzida em versões seguintes em favor de sans legível, segundo reviews. Não confirmei o rótulo 'Swiss design' citado na busca.",
+     "imagery": "Produto em render e transparência; a interface usa transparência com material fosco no OS 5.0.",
+     "motion_and_interaction": "Transparência e camadas com leve efeito fosco (anunciado no OS 5.0, post oficial da comunidade). Não verificado em detalhe.",
+     "key_features_tools": "Widgets de tela de bloqueio em dot-matrix (OS 1.0), depois reduzidos. Atualizações de sistema com anúncio público.",
+     "engagement_strategy": "Identidade que o usuário reconhece de longe; a comunidade participa do desenvolvimento do OS.",
+     "distinctive": "Motivo tipográfico único, depois recuado de propósito. Um motivo forte deve ser usado com intenção, não em tudo.",
+     "lesson_for_edumind": "O EduMind pode ter um motivo visual de assinatura (ponto, grade ou pictograma da Roda) e usá-lo só em momentos chave (abertura, fim de sessão, conquista), não em todas as telas, para não cansar nem prejudicar a leitura.",
+     "confidence": "verificado na fonte"
+    },
+    {
+     "product": "Are.na",
+     "visual_identity": "Interface escura e densa; estilo descrito por terceiros como sem sombra, sem gradiente e sem cantos arredondados (resumo de fã, não especificação oficial). Dados em blocos e canais.",
+     "imagery": "Conteúdo do usuário em primeiro plano (imagens, textos, links), sem ilustração de marca.",
+     "motion_and_interaction": "Mínima. Foco na leitura e na coleção.",
+     "key_features_tools": "Modelo de dois elementos: blocos (texto, imagem, link, arquivo) e canais (contêineres que podem conter canais). API pública que trata conteúdo e contêiner como unidades. Crítica de design da Pratt (2026) elogia a UI que convida à reflexão e não à rolagem casual.",
+     "engagement_strategy": "Engajamento por curadoria e reflexão, oposto ao feed infinito; o usuário constrói algo.",
+     "distinctive": "Interface que deliberadamente desencoraja consumo rápido. Um produto de coleção, não de notificação.",
+     "lesson_for_edumind": "Para o 'Registro' da Equipe e para 'O que você aprendeu?' pode-se usar a lógica de blocos e canais: o aluno monta o próprio caderno de conceitos. Estilo escuro denso e sem enfeite combina com foco prolongado.",
+     "confidence": "verificado na fonte"
+    }
+   ],
+   "segment_patterns": "Padrões do \"estilo genérico de IA\" que aparecem em apps e landing pages de IA: gradiente roxo-azul ou roxo-rosa em fundo ou botão; ícone de sparkle/brilho como símbolo de IA; glassmorphism (vidro fosco e borda translúcida em tudo); grade \"bento\" de cards cinza com cantos muito arredondados; chat em bolha central com campo de texto flutuante; fonte Inter ou sistema em todos os textos com pesos iguais; ilustração 3D de objetos flutuantes ou blobs genéricos; sombras difusas em todos os elementos; cores de acento pastel sem função clara. Estes são padrões de observação geral do mercado e não foram verificados caso a caso nesta pesquisa; devem ser checados antes de virar regra.\n\nPadrões do segmento de estudo e produtividade: tons de azul e verde \"calmos\", ícones de check e streak com confete, gamificação com mascote, listas e cards pastel. Os produtos de referência acima (Things, Linear, Are.na) evitam esses padrões usando hierarquia tipográfica, espaço e um único acento.\n\nLacunas da pesquisa: não foram verificadas em fonte primária as animações e sons de Teenage Engineering, Things e Poolsuite, nem os hex oficiais de Nubank e Partiful (Partiful não publica hex oficial, segundo Made Good). Daylight DC-1 e Rabbit r1 foram vistos e não entraram como referência principal: o DC-1 é uma tela refletiva de sol (útil como conceito de legibilidade em luz forte) e o r1 teve recepção mista, com design de Teenage Engineering. Aviso sobre datas: a fonte da Nubank divergente (blog em 10/06/2026 e outra notícia em 02/11/2026) não foi resolvida."
+  }
+ ],
+ "proposals": [
+  {
+   "route": "tatil",
+   "name": "Bancada",
+   "concept": "O EduMind vira uma bancada de estudo: uma mesa de trabalho com instrumentos de verdade. O Quadro do dia é uma folha ao lado de uma régua de horas, os agentes são ferramentas com plaquetas, e a Sessão de foco gira em torno de um timer mecânico, a Roda, um disco de aço serrilhado com 60 dentes, um clique por minuto e uma trava que só solta se você segurar o centro por 3 s. O mundo de onde vem tudo isso é o laboratório e a prancheta de desenho: régua, compasso, timer de cozinha, fita de máquina de somar, cartão perfurado. Peso, resistência e som fazem parte da interface. A cor vem do material (grafite, aço, feltro escuro, um laranja de sinalização), nunca de gradiente decorativo. Uma única geometria vale para o app todo: retângulos com chanfro de 2 px, círculos só para a Roda e para LEDs de status. Hierarquia vem de tipografia, espaço e luminosidade, sem sombra difusa e sem cartões com borda.",
+   "why_not_generic_ai": "1) A tela central não é chat: o Hoje é uma régua de horas com Blocos pendurados, e o Tutor escreve como um diário de bordo (linhas com hora em mono na margem), sem bolhas e sem avatar redondo. 2) O símbolo do Tutor é um compasso de desenho, nunca faísca, estrela ou cérebro. 3) A paleta é cinza-alumínio, grafite, feltro escuro e um laranja de sinalização usado só na ação principal, sem roxo, sem navy com neon, sem creme com ferrugem. 4) Nada de glass, halo ou blur: a elevação vem de luminosidade (LCH) e de uma aresta sólida de 2 px, como numa chapa. 5) Tipografia com três vozes que têm função: Big Shoulders Display (estampa industrial, só em títulos e números), Atkinson Hyperlegible Next (leitura) e Martian Mono (etiquetas, horas e minutos), sem Inter. 6) A imagem é o próprio objeto: Roda, fita perfurada, fichas e diagramas de linha por disciplina, sem ilustração 3D de blobs, sem emoji, sem mascote. 7) O gesto é o diferencial: girar com detentes, apertar teclas, segurar para destravar. Ninguém no dossiê tem isso, e é difícil de copiar com um prompt de IA porque depende de peso, som e resposta tátil. 8) Cada elemento lúdico serve ao foco (regra do Brilliant): a Roda escolhe minutos, a fita registra a Sequência, e a tecla responde o Quiz.",
+   "palette": [
+    {
+     "role": "Bancada (fundo claro, alumínio anodizado esverdeado)",
+     "hex": "#E6E8E3"
+    },
+    {
+     "role": "Folha (superfície clara do Quadro e dos Blocos; não é creme)",
+     "hex": "#F4F5F1"
+    },
+    {
+     "role": "Grafite (texto principal e traço; 14:1 sobre Folha)",
+     "hex": "#1B201E"
+    },
+    {
+     "role": "Grafite suave (texto secundário; ~6,5:1 sobre Bancada)",
+     "hex": "#4A524E"
+    },
+    {
+     "role": "Laranja-sinal (única cor de ação: preenchimento de 'Começar foco', ponteiro da Roda, fatia de tempo; sempre com texto Grafite por cima, ~5:1)",
+     "hex": "#F26A1F"
+    },
+    {
+     "role": "Laranja-tinta (laranja quando precisa ser TEXTO ou ícone sobre fundo claro; ~4,8:1 sobre Bancada)",
+     "hex": "#B03F08"
+    },
+    {
+     "role": "Feltro (fundo escuro: Sessão de foco sempre, e tema escuro do app)",
+     "hex": "#121615"
+    },
+    {
+     "role": "Feltro 2 (superfície escura elevada por luminosidade, sem sombra)",
+     "hex": "#1C2321"
+    },
+    {
+     "role": "Papel-luz (texto sobre Feltro; ~15:1)",
+     "hex": "#E9ECE7"
+    },
+    {
+     "role": "Aço (corpo da Roda, ferramentas, linhas; só gráfico, nunca texto). Aço-claro #C9CFCB, Aço-escuro #5E6763 para o serrilhado",
+     "hex": "#9AA39E"
+    },
+    {
+     "role": "Cobalto-tinta (agente Organizador; ~7,8:1 sobre Folha). No escuro: #8FA6FF",
+     "hex": "#2342B0"
+    },
+    {
+     "role": "Verde-giz (agentes Professor, uma variação por disciplina só no diagrama; ~5,9:1 sobre Folha). No escuro: #6FD1A6",
+     "hex": "#1F6B4F"
+    },
+    {
+     "role": "Latão (ilhós e marcos da Sequência; só gráfico, 4:1 sobre Bancada). No escuro: #D4AE4B",
+     "hex": "#8F6A12"
+    },
+    {
+     "role": "Carmim-tinta ('ainda não' no Quiz e alertas; sempre acompanhado de texto e símbolo, nunca só cor; ~7:1 sobre Folha)",
+     "hex": "#A32A2A"
+    }
+   ],
+   "typography": "Display: Big Shoulders Display (700 e 800) para títulos de tela (Hoje, Equipe), números grandes e o numeral da Roda. Tamanhos: título de tela 44/40 no celular e 64/58 no desktop, em caixa alta com tracking -0.01em; numeral da Roda 128 px no celular e 200 px no desktop. Texto: Atkinson Hyperlegible Next 400/600, 17/26 no celular e 18/28 no desktop (mínimo 16; respeita a escala de fonte do sistema até 200%), pensada para legibilidade, boa para dislexia e baixa visão e bem diferente do Inter. Mono: Martian Mono 500 (largura média) para etiquetas, horas, minutos e Registro, em 13/16, caixa alta, tracking +0.06em; nunca abaixo de 13 px. Regra: Big Shoulders só onde o texto tem até 3 palavras ou é número; parágrafos sempre em Atkinson; mono só para dado (hora, duração, contagem, código de disciplina). Carregar com subset latino, font-display: swap, no máximo 4 arquivos (Big Shoulders 700, Atkinson 400 e 600, Martian Mono 500) para o celular de entrada. Cada ocorrência de mono em etiqueta deve ter ao menos 4.5:1.",
+   "imagery": "Estratégia: a imagem é o objeto e o trabalho do aluno, não ilustração de marca. (1) A Roda: peça-herói, desenhada como objeto único. No celular de entrada é SVG em camadas (disco de aço com conic-gradient para o brilho escovado, 60 dentes, ponteiro laranja, chanfro). Em aparelhos capazes, o mesmo objeto vira malha 3D simples (um cilindro com normal map de serrilhado). (2) Régua: a linha do tempo do Hoje é uma régua com traços a cada 15 min e numerais em mono. (3) Fita perfurada: a Sequência é uma fita de cartão com furos redondos. (4) Fichas: telas de 'O que você aprendeu?' e Quiz são fichas de arquivo em tela cheia, com a imagem como conteúdo (diagrama, esquema), à la Imprint. (5) Capa de disciplina: cada Professor tem uma etiqueta com o código da disciplina em mono e um único diagrama de traço fino da matéria (parábola e eixos para Cálculo, grafo para Algoritmos, balança para Direito, molécula para Química), vetor de 1 cor com traço de 2 px, no lugar de mascote (lição do Headway). (6) Texturas: papel milimetrado a 6% de opacidade só no fundo do Quadro, e grão estático (ruído SVG a 4%) só na Sessão de foco. (7) Foto: apenas as do próprio aluno (foto do caderno ou da lousa para virar Bloco). PROIBIDO: gradiente decorativo (a única exceção é o brilho do metal da Roda), halo, blur de vidro, sparkles, estrela, cérebro, confete, emoji como ícone, ilustração 3D genérica de objetos flutuantes, fotos de aprovados ou de estudantes sorrindo, mascote. Ícones: pictogramas de ferramenta em traço de 2 px com cantos retos (compasso, esquadro, lupa, cronômetro, fita), desenhados sob medida, sem biblioteca genérica.",
+   "motion": "Tudo o que se move é mecânico: tem massa, atrito e para. GSAP (Draggable com inércia, timelines curtas): a Roda gira com inércia de 600 ms e encaixa no minuto mais próximo com um overshoot de 2 a 3 graus e assentamento rápido (cada dente é um detente); o ponteiro e a tampa da Roda usam o mesmo easing 'power3.out' para parecer um objeto só. Transições de tela: 180 ms, deslizar como gaveta ou virar folha, nunca fade com blur. Rive ou Lottie leve só para a fita perfurada (perfurar um furo = 400 ms, com um empuxo de 3 px) e para a abertura da Roda. Three.js/WebGL: só na Roda da Sessão de foco e na revelação da Roda no Boas-vindas, carregado sob demanda, um objeto e uma luz que acompanha a inclinação do aparelho (DeviceOrientation) ou o mouse, para o brilho correr pelo serrilhado; devicePixelRatio máximo 1.5, sem pós-processamento; cai para o SVG se WebGL falhar, deviceMemory <= 2, hardwareConcurrency <= 4 ou 'reduzir movimento' estiver ligado. Não usar WebGL em Hoje, Menu, Equipe nem no Quiz. Som (opt-in, desligado por padrão, perguntado no Boas-vindas; amostras de menos de 25 KB no total): 'tique' de 6 ms a cada dente, 'clack' de trava ao iniciar, 'destrava' mais grave ao completar os 3 s, sino curto de latão no fim, 'tecla' no Quiz. Nunca há tique por segundo durante a sessão (evita ansiedade) e nada toca sozinho. Háptico (navigator.vibrate onde existir; no iOS PWA não existe, então a compensação é visual): 8 ms por dente, 20 ms a cada 5 min, padrão duplo ao destravar. Reduzir movimento (sistema ou chave no Perfil): sem inércia nem overshoot, a Roda salta de dente em dente, a fatia de tempo atualiza uma vez por minuto, transições viram corte ou fade de 120 ms, o brilho do metal fica fixo, a luz não segue a inclinação, e a perfuração da fita é um furo que aparece. Som e háptico são independentes de movimento.",
+   "agents_representation": "Os agentes são ferramentas da bancada com plaqueta, não rostos. O Tutor é o compasso de desenho, em Grafite, e tem a única voz em primeira pessoa; o Organizador é a régua/esquadro (Cobalto-tinta); cada Professor é uma lupa com a etiqueta da disciplina em mono (CÁLC II, DIR CIV, ALG) e o diagrama de linha em Verde-giz; o Coach de foco é o cronômetro/timer (Laranja-tinta, a cor mais perto da Roda). Cada um aparece como uma chapa retangular com chanfro de 2 px, o pictograma, o nome em Big Shoulders, a função em mono e um LED de status (aceso em Laranja-sinal quando trabalhando, apagado quando parado), sempre com texto ao lado ('trabalhando', 'esperando você'). Nas conversas não há bolha nem avatar: o Tutor escreve como um diário de bordo, com hora em mono na margem esquerda, texto em Atkinson e uma tira vertical de 3 px na cor do agente que está falando, e o aluno aparece com o prefixo '>' em mono. Quando um agente age, o Registro imprime uma linha numa fita de máquina de somar. O Tutor tem personalidade textual, seca, direta e com humor discreto (lição do Duolingo: o humor precisa de roteiro, mas sem culpa): 'Cálculo pesa mais hoje. Começo por ele, ou você prefere aquecer?'. Um seletor físico de três posições, 'Ensinar / Responder / Só sugerir', mostra o modo em que o Tutor está (lição do ChatGPT Study Mode e do Khanmigo). Sem estrelinha de IA em lugar nenhum.",
+   "screens": {
+    "hoje": "Fundo Bancada com papel milimetrado a 6%. Topo: data em mono ('QUA 10 DEZ · SEM 14'), depois HOJE em Big Shoulders 44 px. Abaixo, uma frase do Tutor em Atkinson 17, uma linha só ('Três blocos até 18h. Cálculo II pesa mais.'). O corpo é uma régua vertical à esquerda (traço a cada 15 min, numerais em mono a cada hora) e os Blocos do Quadro do dia pendurados nela, sem caixa nem sombra: cada Bloco é uma peça Folha com chanfro de 2 px, uma aba de 4 px na cor do agente que o montou, título em Atkinson 600, duração em mono ('45 MIN') e um mini-arco que mostra o tamanho do tempo (um traço = 15 min). Só o próximo Bloco tem o botão laranja 'Começar foco' (a única cor de ação da tela, altura 56 px). Blocos feitos recebem o carimbo em mono 'FEITO 14:32' e perdem saturação. No máximo 5 Blocos visíveis; o resto fica em 'mais 3 depois' (limite de densidade, lição do Tiimo). Deslizar um Bloco para a esquerda reagenda (Replan), e a ação cai no Registro com desfazer. Ao tocar em 'Começar foco' aparece o ritual de 5 s: a pergunta do Tutor 'O que você quer saber daqui a 25 min?' numa linha de texto, que pode ser pulada; a resposta vira a etiqueta da Roda. No horário do usuário aparece 'Encerrar o dia', que fecha o Quadro como a capa de um caderno e mostra o que foi aprendido. Celular: a gaveta do Tutor sobe de baixo e há sempre uma linha de entrada com 3 teclas de resposta rápida. Desktop: a régua e o Quadro ficam no centro (680 px) e o Tutor ocupa a margem direita (360 px) como diário de bordo fixo, enquanto o índice do Menu fica à esquerda.",
+    "tutor": "Não é uma tela de chat: é a margem do caderno do Hoje. Aparece como gaveta no celular e como coluna direita no desktop. As falas do Tutor são linhas de texto com hora em mono à esquerda e uma tira de 3 px na cor do agente; as do aluno começam com '>' em mono, sem bolha. O campo de entrada é uma linha de comando fixa no rodapé (Feltro 2 no escuro, Folha no claro), com microfone como segunda opção e 3 teclas de sugestão ao lado. No topo, o seletor físico de 3 posições (Ensinar / Responder / Só sugerir), com detente e clique. Respostas do Professor trazem os passos colapsados e expansíveis ('ver passo a passo', lição do Photomath) com o passo atual destacado por uma barra Laranja-tinta. Cada saída do Tutor que vira conteúdo (guia, Quiz) é um bloco separado do Catálogo, com a fonte citada em mono, e pode ser arrastado para o Quadro. O aluno pode interromper uma explicação com uma pergunta de voz sem sair da tela (lição do NotebookLM).",
+    "menu": "Um índice de caderno, não uma grade de ícones. Lista tipográfica em Big Shoulders 28 px com linha pontilhada até uma coluna à direita onde o resumo vivo aparece em mono: 'HOJE .......... 3 BLOCOS · PRÓXIMO 14:00', 'EQUIPE ........ 3 AGENTES · 1 PENDENTE', 'SEQUÊNCIA ..... 12 DIAS', 'REGISTRO ...... 5 AÇÕES HOJE', 'PERFIL'. Itens com pendência ganham um LED laranja com texto. Celular: abas de índice (cortes de 4 px) na borda direita da tela, com a lista em tela cheia ao tocar; alvos de 56 px. Desktop: coluna fixa de 240 px à esquerda, com atalhos de teclado em mono (G H para Hoje, G E para Equipe). O Perfil é uma ficha de catálogo com campos em mono, chaves de Som, Háptico, Reduzir movimento e Luz forte, e a opção de destravar a Roda com dois toques e confirmação em vez de segurar (acessibilidade motora).",
+    "equipe": "Um painel de bancada com as chapas dos agentes em coluna única (celular) ou três colunas (desktop). Cada chapa: pictograma (compasso, esquadro, lupa, cronômetro), nome, função em mono, LED com texto de status e, embaixo, o seletor de autonomia de 3 posições com detentes e clique: Perguntar, Auto, Só sugerir, com a frase do que isso muda no agente logo abaixo ('No modo Auto, o Organizador remarca blocos sem perguntar. Tudo aparece no Registro e dá para desfazer'). O Registro é uma fita contínua, no estilo de máquina de somar: cada ação é uma linha com hora, agente, o que fez e um botão 'desfazer' em Laranja-tinta; desfazer carimba 'DESFEITO' e risca a linha, em vez de apagá-la (lição do Motion: reajuste silencioso é o ponto fraco). No modo Auto, um aviso na chapa mostra quantas ações aconteceram desde a última vez que o aluno olhou.",
+    "boas_vindas": "O onboarding é uma conversa de uma pergunta por vez, em tela cheia e tipografia grande, como o Tutor calibrando um instrumento. Fundo Feltro, texto Atkinson 22 px, o Tutor escreve linha a linha (sem digitação teatral: 120 ms por linha). As respostas são teclas físicas (botões de 56 px com aresta inferior sólida e deslocamento de 2 px ao apertar), com opção de texto ou voz desde o início (fallback da lição do Speak). Perguntas: curso e semestre; disciplinas (importar a grade ou fotografar); melhor horário; quanto tempo você aguenta sem olhar o celular (calibra o Coach, lição do Brain.fm); e 'o celular costuma estar numa biblioteca?' que decide se o som fica desligado. A pergunta de som e háptico permite testar um 'tique' no próprio aparelho. Em seguida o Tutor já ensina: 'Me diga um tema da sua próxima prova e eu explico em três linhas'. O fecho é a Roda aparecendo pela primeira vez, onde o aluno gira para 10 minutos e faz a 'Primeira volta', a sessão de teste mais curta. Cada passo mostra '3 de 6' em mono e permite voltar.",
+    "sessao_de_foco_roda": "Tela cheia em Feltro #121615, sem barra, sem tab, com grão estático a 4%. No centro, a Roda: 300 px de diâmetro no celular e 480 px no desktop, disco de aço serrilhado de 60 dentes, um ponteiro laranja fixo no topo, numerais de 5 em 5 em Martian Mono 13 px na moldura e, no miolo, o numeral dos minutos em Big Shoulders 800 (128 px) com 'MIN' em mono. Escolha: o aluno gira com o dedo ou com a roda do mouse, e cada dente encaixa com 'tique' e 8 ms de háptico, de 5 a 120 min (uma volta = 60, com um pequeno contador '2ª volta'). Alternativas à Roda: botões - e + de 56 px, setas do teclado (±1), PageUp e PageDown (±5), digitar o número. Tocar no centro 'arma' a Roda: o 'clack' de trava e um pino desce. Durante a sessão, o disco gira devagar para trás e uma fatia de Laranja-sinal sobre o aço mostra o tempo que falta, como um Time Timer (lição do Tiimo: tempo visível pela forma), sem numeral de segundos e sem tique por segundo. Abaixo, em mono, a etiqueta da intenção ('DERIVADAS PARCIAIS'). Destravar: segurar o centro por 3 s, com um anel de 6 px que se preenche em segmentos (como um êmbolo cedendo) e uma contagem em mono '2… 1…' para quem usa reduzir movimento. Soltar antes zera suavemente, sem aviso de erro. Destravar leva a 'Pausar' (sem punir, a fatia fica congelada e mostra 'PAUSA 04:12') ou 'Encerrar'; sair não mata nada (lição do Forest: perda suave). Pausa guardada vale por 10 min. Ao fim, o sino de latão, a Roda abre como uma tampa e a tela passa a 'O que você aprendeu?'. Desktop: atalhos Espaço (iniciar), Esc nunca sai (só destrava), e o scroll gira a Roda.",
+    "quiz_e_fim": "Sequência de fichas em tela cheia, uma por vez, em Folha sobre Feltro (ou todo escuro no tema escuro). Ficha 1: 'O que você aprendeu?', um campo de linha única (texto ou voz) com 3 teclas sugeridas pelo Tutor a partir da intenção da Roda. Fichas 2 a 4: Quiz de múltipla escolha com a pergunta em Atkinson 20 px, e o diagrama no alto quando houver (a imagem é o conteúdo). As 4 alternativas são teclas A B C D de 64 px que afundam 2 px ao tocar e fazem o som de 'tecla'. Acerto: a tecla fica pressionada, ganha o símbolo ✓ em traço de 2 px, a palavra 'Isso' em mono e um pequeno movimento de ajuste, sem confete. Erro: a tecla mostra ○ e a palavra 'Ainda não' em Carmim-tinta, e a ficha expande uma explicação curta com o passo a passo colapsável (lição do Brilliant: explicar em vez de só dizer 'errado'); o aluno pode tentar de novo, sem vidas (lição do Mimo). O progresso é mostrado em 3 furos que vão sendo perfurados no topo da ficha. Fim: a ficha do dia recebe o carimbo 'VOLTA 25 MIN · CÁLC II · 14:32' e a Sequência perfura o furo do dia na fita (400 ms), com um clack de som se ligado. A Sequência: fita de cartão que sobe pela tela, um furo por dia estudado (mínimo uma Roda de 10 min). Marcos de 7, 30 e 100 dias trocam o material da fita (aço, ilhós de latão e depois uma fita completa que vai para uma 'prateleira' de fitas ordenadas por data, lição do Flora). Dia perdido não zera nada: aparece uma 'folga' (furo vazado com contorno) e a fita continua, com 2 folgas por mês. Botão opcional 'compartilhar ficha': um cartão quadrado com o carimbo do dia, sem rosto e sem mascote."
+   },
+   "engagement": "O ritual tem cinco gestos físicos, sempre os mesmos: (1) escrever a intenção em 5 s (one sec), (2) girar a Roda, (3) tocar o centro para travar, (4) estudar sem tela, (5) responder a ficha e perfurar o dia na fita. A repetição é o hábito, e cada gesto tem som, peso e resposta própria. A recompensa é material e honesta: a fita ganha furos, depois ilhós de latão, depois uma prateleira de fitas antigas, e o aluno vê a própria coleção ordenada por data. Nada de ranking, comparação com colegas (o Raio X do Qconcursos é o que evitamos), contador de vidas, aposta nem urgência de 'Inscrição garantida'. Sequência é por dias estudados, com 2 folgas por mês e fita guardada em vez de zerada. Marcos aparecem como mudança de material, não como animação de confete, e têm ritmo testado (lição do Duolingo). O aviso é um só por dia, no horário que o aluno escolher, escrito no tom do Tutor, sem som por padrão, com opt-in no Boas-vindas, e nunca culpa ('Cálculo II espera 25 min hoje. A Roda está pronta'). 'Encerrar o dia' (Sunsama) fecha o Quadro com o que foi aprendido e a decisão de amanhã fica com o aluno. Surpresa leve: de vez em quando o Tutor deixa um recado no Registro ('Você voltou a Derivadas 3 dias seguidos. Quer um Quiz de revisão?'), sem punição por ausência.",
+   "mobile_vs_desktop": "Celular (360 a 430 px): uma coluna, polegar primeiro. O Tutor é gaveta de baixo para cima com linha de entrada sempre visível, o Menu é uma lista em tela cheia com abas de índice na borda direita, a Roda tem 300 px com alvos de 56 px, o háptico faz parte do clique (onde existir). Peso: só duas fontes em primeiro plano, SVG em vez de 3D e menos de 250 KB de JS inicial; 3D e Rive entram sob demanda. A Sessão de foco em retrato; em paisagem a Roda fica à esquerda e a intenção, o Pausar e o Encerrar à direita. Desktop (1024 px ou mais): três zonas (índice 240, Quadro 680, Tutor 360) e a Roda em 480 px com o scroll do mouse, setas e Espaço; foco visível em Laranja-tinta de 3 px com 2 px de recuo; atalhos G+letra para trocar de tela; o som sobe um pouco (dentes mais sonoros) e a luz da Roda segue o mouse. O tema se resolve com um único conjunto de tokens em OKLCH com modo claro (Bancada) e modo escuro (Feltro), e a Sessão de foco é sempre escura. Há uma opção 'Luz forte' com contraste máximo (Grafite sobre Folha, sem papel milimetrado), inspirada no Daylight DC-1, para uso ao ar livre.",
+   "borrowed_from": [
+    "Playdate (manivela): o princípio de um gesto físico central com resistência. A Roda gira com inércia e detentes, mas ganha alternativas (botões, teclado, número) para não virar gimmick, como o dossiê alerta.",
+    "Teenage Engineering (OP-1): restrição como estética, uma única família monoespaçada para dados, geometria única e o objeto como herói. Não copiamos o laranja sobre preto nem o 0 px do site: o laranja só aparece como ação e o chanfro é de 2 px.",
+    "Things 3: hierarquia por tipografia e espaço (sem cartões), um único acento reservado à ação principal, e a satisfação de concluir como recompensa. Tomamos também a lição de que a animação precisa ter função.",
+    "Linear (LCH): paleta definida em OKLCH com elevação por luminosidade, sem sombra e sem gradiente, mesma lógica em claro e escuro.",
+    "Nothing (Ndot): um motivo de assinatura usado de propósito e só em momentos-chave. Aqui, o serrilhado e o furo ficam na Roda e na fita, e não em todas as telas.",
+    "Poolsuite FM: a atmosfera retrô inteira só na Sessão de foco (feltro, grão), não no app todo.",
+    "Are.na: blocos e coleção como lógica do Registro e das fichas, interface densa sem enfeite que convida à reflexão e não à rolagem.",
+    "Nubank: marca de assinatura cromática e tipográfica com disciplina, não muitos acentos. Aqui o 'assinatura' é grafite, aço e laranja-sinal, longe do roxo.",
+    "Tiimo: tempo visível por forma e cor, e limite de densidade do Quadro (evitar poluição). Também a lição de que a timeline é a superfície principal. A fatia laranja da Roda e a régua do Hoje vêm daqui.",
+    "Structured e Sunsama: uma única timeline do dia, Replan por gesto e ritual de encerramento ('Encerrar o dia'). Sunsama: a IA rascunha e o humano aprova, daí o Perguntar como padrão.",
+    "Motion (contraexemplo): reagendamento silencioso sem desfazer. Origem do Registro como fita com desfazer sempre visível.",
+    "one sec: o ritual de 5 s com pergunta de intenção antes de começar o foco.",
+    "Forest e Flora: perda suave (sair não mata nada) e coleção ordenada por data (a prateleira de fitas). Rejeitado: a culpa pela árvore morta e a aposta em dinheiro por padrão.",
+    "Opal: fricção como recurso (o gesto de segurar 3 s para destravar). Rejeitado: o visual premium-tech de halos e gradientes.",
+    "Duolingo: marco de Sequência como evento visual com ritmo testado e humor com roteiro no Tutor. Rejeitado: mascote, confete, tom de pressão e a lógica de vidas.",
+    "Brilliant: 'game feel sem distrair', animação ligada ao tema, state machine (Rive) e explicação interativa no erro. Corrigimos a ausência de modo escuro e de português.",
+    "Headspace: tokens e regras de ilustração documentadas, com modos claro e escuro desde o início; ilustração só dentro do sistema (diagramas de linha, pictogramas).",
+    "Headway: identidade por capa de conteúdo em vez de mascote, aplicada nas etiquetas de disciplina com diagrama de linha.",
+    "Imprint: imagem como conteúdo; 'O que você aprendeu?' como sequência de fichas em tela cheia com diagrama.",
+    "Photomath: passos colapsados e expansíveis na explicação do Professor e no erro do Quiz.",
+    "ChatGPT Study Mode e Khanmigo: modo do Tutor explícito e visível (seletor 'Ensinar / Responder / Só sugerir'), separação por disciplina.",
+    "NotebookLM: interromper uma explicação com pergunta de voz sem sair da tela; saídas geradas como blocos separados com fonte citada.",
+    "Speak e Brain.fm: Boas-vindas em conversa que já ensina, com fallback sem voz e perguntas curtas que calibram o Coach.",
+    "Endel: a interface some e o som é a identidade; usado no tique da Roda e no sino, sem tique contínuo.",
+    "Finch: anti-nag (evento no lugar de lembrete), um aviso por dia e surpresa leve sem punir a ausência.",
+    "Descomplica, Stoodi, Qconcursos e Estratégia (contraexemplos): dashboard de LMS, selos de 'mais vendido', foto de aprovados, comparação com outros alunos e urgência. Nada disso entra. A única inspiração é o plano diário do MétodoQ, que vira Quadro do dia montado em conversa.",
+    "Elevate (contraexemplo): flat com cérebro e botão ciano, que fica explicitamente fora."
+   ],
+   "risks": "1) Skeuomorfismo vira gimmick: se a Roda for lenta, cansativa ou só enfeite, o aluno rejeita. Mitigação: alternativas (botões, teclado, número), a Roda continua o jeito mais rápido de escolher minutos, e testar com 5 alunos em celular de entrada antes de polir. 2) Semelhança com Teenage Engineering e a moda 'brutalista de mono + laranja': mitigada pelo uso do laranja só como ação, pelo cinza-alumínio esverdeado, por Atkinson no texto e pelo vocabulário próprio (fita, ficha, régua). Mesmo assim, é um risco de parecer tendência. 3) Desempenho: WebGL e o brilho do metal em celular de entrada. Mitigação: SVG como padrão, 3D sob demanda e orçamento de 250 KB de JS inicial. 4) iOS PWA sem navigator.vibrate: o háptico não existe lá, então a compensação visual (deslocamento e aresta) precisa funcionar sozinha. 5) Som em sala e biblioteca: desligado por padrão e perguntado no Boas-vindas. 6) Segurar 3 s pode frustrar ou excluir quem tem limitação motora: há a opção de dois toques com confirmação no Perfil, e soltar antes não gera erro. 7) Custo de produção: pictogramas sob medida, diagramas por disciplina e amostras de som exigem tempo de design; começar com 4 disciplinas-modelo e um gerador de etiqueta. 8) Três famílias tipográficas pesam e podem poluir; mantê-las apenas pelas funções descritas. 9) Os valores de contraste informados são estimativas: rodar um verificador de OKLCH/WCAG antes de congelar os tokens. 10) O dossiê não verificou hex nem fonte de nenhum concorrente, então a diferenciação é feita contra padrões descritos, não contra medições; validar por teste de 5 segundos com alunos. 11) GSAP: confirmar a licença vigente dos plugins (Draggable, Inertia) no momento da implementação.",
+   "accessibility": "Contraste: texto normal >= 4.5:1 e grande/UI >= 3:1 em todas as combinações indicadas (Grafite sobre Folha ~14:1; Grafite suave sobre Bancada ~6,5:1; Laranja-tinta sobre Bancada ~4,8:1; Grafite sobre Laranja-sinal ~5:1; Papel-luz sobre Feltro ~15:1). Aço e Latão só em gráfico, com contorno de 3:1; validar tudo em OKLCH/WCAG antes de congelar. Cor nunca é o único sinal: LED tem texto, acerto e erro têm símbolo (✓ e ○) e palavra, aba de agente tem nome. A Roda é um role=slider com aria-valuenow, aria-valuetext ('25 minutos'), setas, PageUp/PageDown, Home/End, mais botões - e + e campo numérico; leitores de tela recebem anúncios a cada 5 minutos e não a cada dente. Destravar: segurar 3 s com contagem em texto e a alternativa de dois toques + confirmação (Perfil), também por teclado (segurar Espaço ou Enter, ou pressionar duas vezes). Alvos >= 48 px (56 px nas ações principais). Foco visível de 3 px em Laranja-tinta. Texto até 200% sem quebrar, Atkinson Hyperlegible Next por legibilidade. Reduzir movimento respeitado (sistema e chave no Perfil): sem inércia, sem overshoot, sem luz que segue a inclinação, transições em corte ou fade de 120 ms, fatia de tempo atualizada por minuto. Som e háptico são opcionais, independentes e nunca o único aviso (o fim da sessão também aparece em texto, flash de borda estático e notificação). Modo escuro completo e modo 'Luz forte' com contraste máximo. Tudo em português, com fallback sem voz."
+  },
+  {
+   "route": "editorial",
+   "name": "Edição (rota editorial: o app como quadro de horários impresso)",
+   "concept": "O EduMind vira uma publicação que sai todo dia. Cada dia é uma Edição numerada, impressa em tinta preta sobre papel frio, com um único amarelo de \"lista telefônica\" usado como tinta de destaque. O objeto de origem é o quadro de horários de rodoviária cruzado com a página de um jornal de bairro. O Quadro do dia é uma tabela de horários com linhas, régua e hora em monoespaçada. O Tutor assina uma nota do editor em coluna de texto, sem balão. A Equipe é o expediente (os créditos da publicação). O Registro é a errata, onde corrigir é desfazer. A Sequência é a contagem de edições: \"Edição nº 41\". A Sessão de foco é a única tela que a tinta amarela toma inteira, e a Roda é uma régua circular de tipografia condensada que se imprime tique a tique. A identidade vem de grid, tipo e uma cor comprometida. Não há mascote nem ilustração decorativa.",
+   "why_not_generic_ai": "1) A cor é amarelo-lista (#FFD400) com tinta quase preta sobre papel verde-acinzentado frio. Não há roxo, navy com neon, nem creme com ferrugem. O segmento de foco é verde calmo e azul, e isso nos afasta dele. 2) A hierarquia vem de régua de 1 px, coluna e tamanho de tipo, e não de cartões cinza com borda e sombra. Não há raio de borda (raio 0 em todo o app), sombra, vidro nem gradiente. 3) O Tutor não é um chat em bolha. É uma coluna de texto com assinatura e data (nota do editor), e as respostas do aluno entram recuadas, em monoespaçada, como carta. No desktop a conversa é uma coluna ao lado do Quadro e não a tela central. 4) Nada de sparkle, cérebro, coruja ou avatar redondo: cada agente é um cabeçalho tipográfico com código de duas letras. 5) A fonte principal é Archivo no eixo condensado (wdth 62-75), em caixa alta nos números e títulos. Não é Inter em tudo. 6) A celebração é um carimbo \"EDIÇÃO FECHADA\" e o número da edição, não confete. 7) Os padrões do segmento (árvore que murcha, mascote fofo, halo luminoso, foto de aprovados) ficam de fora. Cada elemento tem origem num objeto impresso real (tabela de horários, expediente, errata, gabarito de prova) e por isso tem lógica própria, o que um template de IA não tem.",
+   "palette": [
+    {
+     "role": "Papel (fundo claro, verde-acinzentado frio, não creme)",
+     "hex": "#F2F3EE"
+    },
+    {
+     "role": "Tinta (texto, réguas, ações secundárias; contraste 17:1 sobre o papel)",
+     "hex": "#101210"
+    },
+    {
+     "role": "Amarelo-lista (a cor comprometida: ação principal 'Começar foco', linha atual do Quadro, fundo inteiro da Sessão de foco; sempre com tinta preta por cima, contraste 13:1)",
+     "hex": "#FFD400"
+    },
+    {
+     "role": "Marca-texto (linha selecionada, hover, resposta marcada no Quiz; nunca como cor de texto)",
+     "hex": "#FFEE8A"
+    },
+    {
+     "role": "Cinza de régua (texto secundário, horas passadas, rótulos; 5,9:1 sobre o papel)",
+     "hex": "#5B5F57"
+    },
+    {
+     "role": "Filete (linhas de 1 px, divisores; só decorativo, nunca carrega informação sozinho)",
+     "hex": "#C9CBC2"
+    },
+    {
+     "role": "Vermelho-carimbo (só para o selo AUTO, Registro/desfazer e erro no Quiz; sempre com texto; 5,4:1 sobre o papel)",
+     "hex": "#C41E16"
+    },
+    {
+     "role": "Papel escuro (fundo do modo escuro)",
+     "hex": "#151713"
+    },
+    {
+     "role": "Texto no modo escuro (13:1 sobre o papel escuro)",
+     "hex": "#ECEDE6"
+    },
+    {
+     "role": "Filete no modo escuro",
+     "hex": "#3A3D36"
+    }
+   ],
+   "typography": "Três famílias do Google Fonts, todas variáveis e em subconjunto latino (woff2, font-display: swap, menos de 130 kB no total). \n1) Archivo (eixos wght e wdth) para display e UI. Títulos e números grandes usam wdth 62, peso 800, caixa alta e tracking -0,01em, como letreiro de quadro de horários. Rótulos de UI e botões usam wdth 100, peso 600. 'Hoje' na capa: clamp(64px, 18vw, 120px) no celular e 160px no desktop, line-height 0,9. Títulos de bloco: 22/26, peso 700, wdth 80. Botões: 16/20, caixa alta, tracking 0,04em. \n2) Literata (opsz, wght) para tudo o que se lê em frases: nota do Tutor, explicação do Professor, enunciado do Quiz, 'o que você aprendeu?'. Corpo 17/26 no celular, 18/28 no desktop, coluna de no máximo 62 caracteres. É uma serifa desenhada para leitura em tela e funciona bem em celular de entrada. A nota do Tutor usa Literata 19/28 com a primeira letra em Archivo 800 de 3 linhas (capitular) só na primeira nota do dia. \n3) IBM Plex Mono para horas, durações, número da Edição, código de disciplina e as respostas do aluno ao Tutor. Tamanhos 12/16 e 14/20, tracking 0,06em, sempre com font-variant-numeric: tabular-nums. \nRegras: no máximo 3 tamanhos por tela; só a caixa alta de Archivo vai em condensado (acentos em PT-BR conferidos em wdth 62 antes de travar o eixo, com recuo para wdth 75 se o til encostar na linha de cima). Zoom de texto até 200% sem quebra: o grid de 4 colunas vira 1. Fallback: Arial Narrow/Georgia/ui-monospace com size-adjust para não saltar o layout.",
+   "imagery": "Quase sem imagem, por decisão. A imagem existe só como conteúdo, nunca como enfeite (lição da Imprint e da Headway: a imagem é a unidade de aprendizado). \nUsos permitidos: (a) diagramas e esquemas gerados pelo Professor, desenhados em traço de uma tinta só (preto sobre papel, com no máximo hachura de linha para áreas), com legenda em Plex Mono e citação da fonte ('fig. 2, p. 41 da apostila'); (b) a foto que o próprio aluno tira do caderno ou do slide, convertida em duotone preto e amarelo (mix-blend-mode: multiply sobre #FFD400, ou SVG feColorMatrix) com meio-tom, para parecer clichê de jornal; (c) a 'capa da semana': uma composição tipográfica gerada com os conceitos estudados, em caixa alta condensada, ocupando a página inteira (coleção ordenada por data, ideia do Flora). \nÍcones: poucos e tipográficos. Cada tipo de Bloco tem um código de uma letra num quadrado de 28 px com filete (L leitura, E exercício, R revisão, F foco, P prova). Setas e fechar são desenhadas com traço de 2 px e cantos retos. Padrão de recesso e de dia perdido: hachura diagonal de 45 graus, em SVG repetido de 4 KB. \nProibido: mascote, 3D, blobs, halos, gradiente, sombra, vidro, emoji, estrela e faísca, cérebro, foto de aprovado e foto de banco de imagem de estudante, confete. Textura de papel só como ruído estático opcional de 3% (um PNG de 6 KB) e desligado em aparelhos fracos.",
+   "motion": "GSAP (3.13 em diante, plugins gratuitos) com um único conceito de movimento: o painel de rodoviária que vira números. \nOnde sim: (1) Troca de valores do Quadro (hora que muda quando o Tutor replaneja, duração, contagem de blocos) com efeito de painel de letras e números que viram, 180 ms por dígito com escalonamento de 30 ms, no máximo 3 valores por vez. (2) Flip do GSAP para reordenar as linhas do Quadro quando o Tutor ou o aluno move um Bloco (240 ms, ease power2.out). (3) A Roda: Draggable em modo de rotação com snap a cada 5 minutos, InertiaPlugin para soltar com atrito, e o numeral central troca por Flip. (4) Marcar um Bloco como feito: traço de riscado que corre pela linha em 160 ms (sensação de concluir do Things 3). (5) Carimbo de 'EDIÇÃO FECHADA': escala de 1,15 para 1 com leve rotação de -3 graus em 220 ms, sem repique. \nHápticos (navigator.vibrate, onde houver; no iOS PWA não existe, e o app funciona igual): 8 ms a cada tique de 5 minutos da Roda, 40 ms ao destravar, 25 ms ao fechar a Edição. Som: desligado por padrão, pois o público estuda em sala e biblioteca. Opção de ligar um tique seco de Roda e um som de carimbo, ambos gerados em WebAudio, com menos de 5 kB. \nThree.js/WebGL: não usar. Não há ganho que justifique o custo em celular de entrada, e a rota é impressa e plana. Se um dia houver necessidade de efeito de papel, usar CSS e SVG. \nReduzir movimento (prefers-reduced-motion, via gsap.matchMedia): o painel que vira, o Flip e o carimbo viram troca instantânea com fade de 120 ms; a Roda continua girando (é o gesto de controle, não decoração), sem inércia; o destravar mostra uma contagem '3, 2, 1' e uma barra linear em vez do anel que se enche. Orçamento: no máximo 2 elementos animados ao mesmo tempo, 60 fps em celular de 3 GB de RAM, e nenhuma animação de loop.",
+   "agents_representation": "Os agentes são colunistas da publicação, não personagens. Cada um tem: um código de duas letras em Archivo 800 num quadrado de 40 px com filete (TU Tutor, OR Organizador, CF Coach de foco, e o Professor leva o código da disciplina, por exemplo CA para Cálculo I, EC para Economia), o nome em caixa alta condensada, uma linha de função em Literata 15 e uma assinatura com data em Plex Mono ('Tutor, 10 dez, 07:42'). Sem rosto, sem avatar redondo e sem cor própria: a disciplina se distingue por código e por hachura, não por cor, para não precisar de uma paleta de 8 cores. \nO Tutor é o editor-chefe. Quando fala, aparece como 'Nota do editor': um bloco de texto em Literata, com filete grosso de 4 px à esquerda, sem fundo e sem bolha. Quando o aluno responde, o texto entra recuado, em Plex Mono, com 'Você' em caixa alta, como uma carta ao editor. O modo do Tutor é um interruptor tipográfico sempre visível no topo da coluna ('Ensinando / Respondendo', ideia do Study Mode do ChatGPT): a palavra ativa fica sublinhada com 3 px de amarelo. \nQuando um agente age, a ação aparece como linha de Registro na própria tela ('OR moveu Cálculo para 16:00', com Desfazer ao lado), e não como mensagem solta. A Equipe também mostra quem está trabalhando agora com um traço piscando de 1 Hz ao lado do código (parado em reduzir movimento).",
+   "screens": {
+    "hoje": "Celular (4 colunas, margem 16 px). Topo: filete duplo de 1 px, 'EDUMIND' em Archivo 800 wdth 62 caixa alta, e à direita 'EDIÇÃO Nº 41' em Plex Mono 12. Abaixo, linha de data: 'QUI 10 DEZ 2026' em Plex Mono. Depois 'Hoje' em Archivo 800 de 64 a 120 px. Em seguida a nota do Tutor (Literata 19/28, filete grosso à esquerda, no máximo 3 linhas, com 'ler mais' que abre a coluna do Tutor) com a assinatura 'Tutor, 07:42'. O Quadro do dia vem logo depois, uma tabela de linhas de 64 px de altura separadas por filete de 1 px: hora em Plex Mono 14 à esquerda (08:30), título do Bloco em Archivo 700 22, código de tipo (L, E, R, F, P) em quadrado de 28 px e, à direita, a duração em quadradinhos de 15 minutos (■■■■ para 1 hora, tabular). A linha da hora atual vira amarelo-lista cheio com tinta preta. A linha do próximo Bloco de foco traz o botão 'COMEÇAR FOCO' em largura total, 56 px de altura, amarelo com tinta, raio 0; é o único botão amarelo da tela. Arrastar uma linha para a esquerda mostra 'ADIAR' (replanejar com um gesto, lição do Structured), para a direita 'FEITO' (riscado). Rodapé fixo: campo 'Escreva ao Tutor' de uma linha só com sublinhado de 2 px (sem pílula flutuante), e a barra de três palavras 'HOJE · TUTOR · MENU' em caixa alta, sem ícones. Densidade: no máximo 7 linhas visíveis; o resto fica sob 'Mais 3 blocos'. Desktop (12 colunas): Quadro nas colunas 1-7, coluna do Tutor fixa nas colunas 9-12 com a conversa em rolagem própria, e 'Hoje' em 160 px; atalhos J/K para linhas, Enter para começar foco, '/' para escrever ao Tutor.",
+    "tutor": "A coluna do Tutor é a conversa, mas desenhada como coluna de jornal. No celular abre como página cheia (transição por deslizamento lateral, não folha de baixo). Topo: o interruptor 'ENSINANDO / RESPONDENDO' e o código do Professor da disciplina do momento ('CA, Cálculo I'). Corpo: notas do Tutor em Literata 18/28 com filete grosso de 4 px, separadas por uma linha com hora em Plex Mono; respostas do aluno recuadas 24 px em Plex Mono 15. Passos de resolução ficam recolhidos: cada passo é uma linha numerada '1. Isolar x' e abre sob demanda (lição do Photomath), com o passo atual em marca-texto. Citações da fonte vêm em nota de rodapé numerada ('[1] apostila, p. 41'). Ações propostas pelo Tutor aparecem como linhas de Bloco do catálogo com dois botões de texto, 'ACEITAR' e 'AJUSTAR', e não como balões. Entrada de texto: sublinhado de 2 px; um botão de voz 'FALAR' opcional (pergunta por voz sem sair da tela, lição do NotebookLM), sempre com a opção de texto igual. No desktop fica na coluna da direita; a tela do Tutor nunca ocupa a tela inteira e nunca é o centro do app.",
+    "menu": "O Menu é o índice da revista. Lista numerada em Archivo 800 de 40 px: '01 Hoje', '02 Tutor', '03 Sequência', '04 Equipe', '05 Perfil', '06 Disciplinas', cada uma com leader de pontos até a direita e um resumo vivo em Plex Mono 13 ('3 blocos, próximo 14:00', 'Edição nº 41', '2 agentes em Auto', 'Cálculo I, prova em 6 dias'). Linhas de 72 px, filete de 1 px entre elas, toque em qualquer ponto da linha. Sem cartões, sem bento. O item atual fica em marca-texto. No desktop o Menu vira o índice fixo na coluna 1-2 e as outras telas ocupam o resto; atalhos de teclado 1 a 6. O Perfil abre como página com formulário tipográfico: rótulo em Plex Mono caixa alta acima, valor em Literata 18 e campos só com sublinhado.",
+    "equipe": "Título 'Equipe' em Archivo 800 e, abaixo, 'o expediente desta edição' em Plex Mono. Cada agente é uma linha de crédito: código de duas letras, nome em caixa alta, função, e à direita o modo de autonomia como três palavras em Archivo 600 ('PERGUNTAR · AUTO · SÓ SUGERIR'), a ativa com sublinhado grosso de 3 px em amarelo; o toque troca (alvo de 48 px de altura). Modo 'AUTO' ganha um selo de texto 'AUTO' em vermelho-carimbo com filete, para ser visível mesmo em preto e branco. Uma frase em Literata explica a consequência do modo em linguagem simples ('No Auto, o Organizador move blocos sem perguntar. Você pode desfazer por 24 horas.'). Abaixo, o Registro, como errata: lista cronológica de linhas 'HORA · AGENTE · AÇÃO' em Plex Mono 13 com 'DESFAZER' ao lado; ao desfazer, a linha original fica riscada e uma nova linha 'desfeito' aparece, e nada some (resposta ao problema do Motion sem botão de desfazer). Filtro por agente com as mesmas palavras sublinhadas. No desktop, Equipe e Registro ficam lado a lado em duas colunas.",
+    "boas_vindas": "Onboarding em conversa, mas sem balão: uma pergunta por página, em Literata 28/36 no celular, ocupando a metade de cima, como página de formulário impresso. As respostas são uma lista de opções com letra (A, B, C), 56 px de altura cada, como gabarito de prova; a escolhida preenche de marca-texto. Texto livre sempre tem alternativa em botões, e nada exige voz (lição do Speak). Sequência da conversa: (1) o Tutor se apresenta em duas linhas e pergunta o curso; (2) quiz curto de perfil de 4 perguntas (quando você rende mais, quanto tempo cabe por sessão, o que te distrai; ideia do Brain.fm) que calibra o Coach de foco; (3) 'o que você quer estudar agora?' com 5 segundos de pausa antes de liberar (ritual do one sec), e o Tutor já dá a primeira micro-aula sobre esse tema, de modo que o onboarding já é a primeira lição (lição do Speak); (4) pergunta opcional sobre lembrete diário (opt-in, com horário em Plex Mono); (5) a primeira Edição é impressa: o Quadro do dia se monta na tela linha a linha (painel que vira, 400 ms no total). Barra de progresso é a palavra 'PÁGINA 2 DE 5' em Plex Mono, sem barra colorida.",
+    "sessao_de_foco_roda": "A tela inteira vira amarelo-lista (#FFD400) com tinta #101210: a única tela totalmente colorida, para o momento de entrar em foco ser inconfundível. Sem barra de navegação. Escolha dos minutos: a Roda é um disco de diâmetro min(78vw, 360 px), com 60 tiques de 1 px na borda (a cada 5 minutos o tique é mais longo e leva o numeral em Archivo 800 wdth 62, de 18 px) e no centro o número de minutos em Archivo 800 wdth 62 de 144 px, com 'MIN' em Plex Mono embaixo. O aluno gira com um dedo e a Roda estala a cada 5 min, com háptico de 8 ms. Acessibilidade: a Roda é role=slider com aria-valuenow, setas do teclado mudam 5 minutos, e há botões '−5' e '+5' visíveis ao lado. Durante a sessão: o numeral central mostra o tempo restante em Plex Mono tabular, os tiques passam de contorno para preenchidos, um a um, como se a régua fosse sendo impressa (pausar para sem punição: os tiques ficam parados e a palavra 'PAUSADO' aparece; ninguém 'murcha'). O assunto do Bloco fica em Literata 20 embaixo. Travado: a palavra 'TRAVADO' em Plex Mono no topo. Destravar: segurar o centro por 3 s enche um anel de 4 px em preto sobre o amarelo; ao soltar antes, o anel volta em 200 ms. Em reduzir movimento, o anel vira uma contagem '3, 2, 1'. Alternativa para teclado e leitor de tela: manter Espaço pressionado por 3 s, ou o botão 'DESTRAVAR' dentro de Configurações com confirmação em dois toques. Sair antes do fim pede 5 s de pausa e a pergunta 'Por que sair agora?' com três respostas em texto (fricção graduada do Opal e pausa do one sec); sair não derruba a Sequência.",
+    "quiz_e_fim": "Ao fim do tempo, a tela passa do amarelo para o papel (200 ms) e aparece 'O QUE VOCÊ APRENDEU?' em Archivo 800 de 48 px. O aluno escreve uma linha em Literata (ou toca em conceitos sugeridos pelo Tutor, em lista de opções com letra) e isso vira uma anotação do dia que fica no caderno por disciplina. Em seguida, o Quiz de múltipla escolha, ligado à aula recém-feita: enunciado em Literata 22/30, opções A a D em linhas de 64 px com a letra num quadrado de 32 px (gabarito de prova). Ao tocar, a linha escolhida se enche de marca-texto e o resultado aparece escrito: 'CERTO' em tinta preta ou 'ERRADO' em vermelho-carimbo sublinhado, sempre com texto, nunca só cor; o Professor abre a explicação em passos recolhidos. Sem placar de pontos nem comparação com outros alunos. Perguntas de 3 a 5 por quiz, com 'Pular' sempre disponível. Fechamento: o carimbo 'EDIÇÃO FECHADA' (Archivo 800 em vermelho-carimbo, rotação de -3 graus, 220 ms) com a data, o novo número da edição e a Sequência atualizada, em página cheia. Um botão 'COMPARTILHAR PÁGINA' gera uma imagem de proporção 4:5 com o número da edição e o título dos conceitos do dia (lição do cartão do Duolingo). A Sequência, em tela própria (acessível do Menu), é uma grade de quadradinhos de 24 px por dia, preenchidos de tinta para dias estudados, vazios para os não estudados (sem vermelho nem culpa) e hachurados para dias de recesso que o aluno marca com antecedência; marcos de 7, 30 e 100 edições viram 'edição especial', em que o cabeçalho do Hoje inverte para amarelo-lista por aquele dia."
+   },
+   "engagement": "O ritual tem dois tempos, como uma publicação. De manhã, a Edição sai: o Tutor imprime o Quadro do dia com uma nota do editor, e o aluno aprova, ajusta ou adia (a IA rascunha, o humano decide, lição do Sunsama). À noite, o fechamento: 'o que você aprendeu?', o Quiz e o carimbo 'EDIÇÃO FECHADA'. A Sequência é o número da edição, que só sobe. Não há vidas, corações nem árvore que morre: perder um dia deixa um quadrado vazio, e o aluno pode marcar recesso com antecedência, de modo que o hábito não vira ansiedade (crítica às vidas do Mimo e à culpa do Forest). As recompensas são colecionáveis e ligadas ao que foi estudado: toda semana fechada gera uma 'capa da semana' tipográfica com os conceitos aprendidos, guardada em ordem de data (coleção ordenada do Flora, a gema do Opal em forma de selo tipográfico), e cada marco gera uma edição especial. Fricção opcional e graduada: o aluno pode ligar o 'modo rígido' na Sessão de foco (5 s de pausa e pergunta de intenção para sair, que cresce se ele sair repetidamente). Sem ranking, sem comparação com outros alunos (evita o Raio X do Qconcursos), sem selo de urgência e sem som por padrão. Notificação: um lembrete diário opt-in no horário que o aluno escolheu, mais um widget de tela inicial que mostra só a próxima linha do Quadro em Plex Mono (tempo à vista, como o Tiimo e o Finch, sem insistir).",
+   "mobile_vs_desktop": "Celular (275 a 430 px): grid de 4 colunas, margem de 16 px, uma coluna só; o Quadro é a tela, o Tutor abre em página cheia por deslizamento; navegação por três palavras no rodapé, sem ícones; alvos de toque de 48 px no mínimo; a Roda ocupa 78% da largura. Pensado para celular de entrada: sem blur, sem sombra, sem vídeo, sem WebGL; fontes variáveis em subconjunto; no máximo 2 animações simultâneas; primeira pintura do Hoje em texto antes de qualquer script de animação. Funciona offline (PWA) com o Quadro do dia em cache. Desktop (a partir de 1024 px): 12 colunas, três zonas lado a lado como página de jornal: Menu como índice fixo nas colunas 1-2, Quadro nas 3-8 e coluna do Tutor nas 9-12. 'Hoje' em 160 px, o que dá ao desktop uma cara de primeira página e não de celular esticado. Atalhos de teclado (J/K, Enter, '/', 1 a 6, Espaço para segurar o destravar). Na Sessão de foco o desktop mostra a Roda em 420 px centralizada e, abaixo, a linha do Bloco em Literata; roda do mouse e setas giram a Roda; o amarelo ocupa a janela inteira. Em tela larga, a lição do Session (comportamento de janela no Dock) vale: a sessão em janela própria compacta (320 x 480) para ficar ao lado do material de estudo, opcional.",
+   "borrowed_from": [
+    "Things 3: Hoje como lista com hierarquia tipográfica e espaço, sem cartões; um único acento reservado para a ação principal (aqui o amarelo em 'Começar foco'); riscado ao concluir; separar 'quando começo' de 'até quando'. Descartado: o azul-cobalto e o fundo branco-azulado como identidade.",
+    "Tiimo e Structured: o dia como uma única linha do tempo; tornar o tempo visível com forma (quadradinhos de 15 min) e não só número; replanejar com um gesto. Descartado: ilustração de linha e mascote do Tiimo, e a densidade que gera poluição visual (daí o limite de 7 linhas).",
+    "Sunsama: ritual de abertura e de encerramento do dia, e a IA que rascunha e deixa a decisão com o aluno. Virou a Edição da manhã e o 'Edição fechada' da noite.",
+    "Motion (contraponto): o reajuste silencioso sem desfazer virou o Registro como errata, com Desfazer visível e nada que desapareça.",
+    "Teenage Engineering: uma família monoespaçada para tempo e rótulos, raio 0 em todo o app, restrição como estética, e a ideia de o aparelho (a Roda) ser o herói. Descartado: fundo preto como padrão.",
+    "Playdate: o gesto físico central (a manivela) justifica a Roda, mas com a cautela de que não vire gimmick: por isso Roda com teclado, botões -5/+5 e leitor de tela.",
+    "Opal: fricção graduada (espera crescente, modo rígido opcional) e o marco em forma de gema, aqui virado selo tipográfico. Descartado: halos, brilhos e gradientes, que são o cliché do segmento.",
+    "one sec: pausa de 5 s com pergunta de intenção, usada no Boas-vindas ('o que você quer estudar agora?') e ao tentar sair da Sessão de foco.",
+    "Forest e Flora: o estado vivo durante a sessão (a régua de tiques que vai sendo impressa) e a coleção ordenada por data (capas da semana). Descartado: a morte da árvore e a aposta em dinheiro; pausar não pune.",
+    "Duolingo: o marco como evento visual (edição especial com cabeçalho invertido) e o cartão compartilhável direto do app; humor com roteiro, que aqui vai para o texto do Tutor e não para um mascote. Descartado: coruja, fogo e o foco em perda.",
+    "Brilliant: 'game feel sem distrair' como regra de revisão de cada elemento, explicação interativa no erro do Quiz, e animação ligada ao tema (aqui o painel de horários).",
+    "Headspace: tokens com modos claro e escuro desde o início e regras escritas de uso de imagem; contraponto de acolhimento ao 'alegre demais'.",
+    "ChatGPT Study Mode e Khanmigo: o modo do Tutor (Ensinando/Respondendo) sempre visível e o Professor separado por disciplina; passos recolhidos do Photomath como explicação progressiva.",
+    "NotebookLM: pergunta por voz sem sair da tela e citação da fonte em nota numerada.",
+    "Speak: o onboarding que já é a primeira aula, com alternativa sem voz. Brain.fm: quiz curto de perfil que calibra o Coach de foco.",
+    "Imprint e Headway: imagem como conteúdo (diagramas do Professor, foto do caderno em duotone) e identidade pela capa por tema em vez de mascote.",
+    "Nubank: uma cor de assinatura aplicada com disciplina e uma tipografia pensada como marca; Linear: paleta definida em OKLCH com hierarquia por luminosidade (usar OKLCH para derivar o modo escuro) e sem sombra.",
+    "Nothing: um motivo de assinatura (a régua de tiques da Roda) usado só em momentos-chave, não em todas as telas. Poolsuite: estilo forte e específico só na tela de foco (o amarelo cheio).",
+    "Are.na: sem enfeite, interface que convida à reflexão, e a lógica de blocos para o caderno de conceitos ('o que você aprendeu?').",
+    "Concorrentes brasileiros (Stoodi, Qconcursos, Estratégia, Passei Direto): serviram de negativo. Sem selo de 'mais vendido', sem foto de aprovados, sem comparação com outros candidatos, sem urgência. A orientação diária do MétodoQ virou a nota do editor no Quadro do dia."
+   ],
+   "risks": "1) Austeridade: tinta, filete e amarelo podem soar frios ou de 'boletim'. Mitigação: o humor e o calor vão para o texto do Tutor (copy com roteiro), para a nota do editor e para o carimbo; testar com 5 alunos se o app dá vontade de abrir de manhã. 2) Amarelo cheio na Sessão de foco pode cansar em sessões longas ou sob luz forte; oferecer tema 'papel' (fundo claro, só a Roda amarela) e respeitar o modo escuro (fundo #151713 com Roda amarela). 3) Amarelo e preto lembram sinalização de alerta e a lista telefônica; é uma associação intencional, mas validar que não soa como 'perigo'. 4) Archivo condensado em caixa alta com acentos do português (Ã, Ç, É) pode ficar apertado; testar wdth 62 e recuar para 75. 5) O painel que vira é a assinatura de movimento e pode virar gimmick ou irritar se usado em tudo; limite de 3 valores por vez e desligado em reduzir movimento. 6) Estética tipográfica depende de copy boa e de dados bem formatados; um Quadro com títulos de Bloco longos quebra o grid, então o catálogo precisa de título curto (máximo 28 caracteres) e um limite de linhas. 7) Peso de três famílias variáveis (meta de menos de 130 kB, subconjunto latino) em rede lenta; fallback com size-adjust e sistema sem salto de layout. 8) Hápticos não existem no iOS PWA; a Roda precisa ser boa sem eles. 9) A Roda de 3 s pode frustrar quem tem tremor motor ou usa leitor de tela; por isso existem as alternativas de teclado e de confirmação em dois toques. 10) A pesquisa não verificou hex, fontes nem animação de nenhum concorrente; a proposta se baseia em padrões e lições, e os valores devem ser testados em protótipo antes de travar o sistema.",
+   "accessibility": "Contraste: tinta #101210 sobre papel #F2F3EE dá cerca de 17:1; tinta sobre amarelo #FFD400 cerca de 13:1; cinza de régua #5B5F57 sobre papel cerca de 5,9:1; vermelho #C41E16 sobre papel cerca de 5,4:1 (todos acima de AA 4,5:1 para texto). No modo escuro, #ECEDE6 sobre #151713 dá cerca de 13:1 e o amarelo mantém tinta preta por cima. O amarelo nunca é cor de texto sobre o papel claro. Cor nunca carrega informação sozinha: CERTO e ERRADO são palavras, o modo AUTO tem selo de texto, dias de recesso têm hachura, a linha atual do Quadro tem marcador de tipo além do preenchimento. Texto: corpo de 17 px no mínimo, escalável até 200% sem perda de função, coluna de leitura de até 62 caracteres, fim de alinhamento justificado (usar bandeira à esquerda). Alvos de toque de 48 px ou mais. Reduzir movimento (prefers-reduced-motion): painel que vira, Flip e carimbo viram troca com fade de 120 ms, o anel de destravar vira contagem '3, 2, 1', sem animação em loop. Roda: role=slider com aria-valuemin, aria-valuemax, aria-valuenow e aria-valuetext ('25 minutos'), setas do teclado de 5 em 5, botões -5 e +5; o destravar tem alternativa por teclado (Espaço pressionado por 3 s) e por confirmação em dois toques (configurável). Leitor de tela: a tabela do Quadro é uma lista semântica com hora e duração lidas em sequência ('08:30, 1 hora, Cálculo I, tipo exercício'); o Registro anuncia ações dos agentes com aria-live=polite. Sem som por padrão e nada depende de som ou vibração. Fonte Literata para texto longo, com opção de trocar para fonte de sistema ou uma fonte para dislexia no Perfil. Funciona em celular silencioso e sem voz: toda entrada por voz tem alternativa de texto.\""
+  },
+  {
+   "route": "mundo",
+   "name": "Mirante",
+   "concept": "O EduMind vira um mirante: uma janela de estudo de frente para uma paisagem brasileira de recorte de papel em sete camadas, que muda de luz com a hora real do aluno e amadurece com a Sequência. O objeto de origem é o diorama de caixa de luz e a serigrafia de paisagem, com céu em faixas chapadas, grão de papel e sombra de contato entre camadas. O aluno escolhe o bioma nas Boas-vindas: Cerrado, Mata Atlântica, Pampa, Caatinga, Ribeirinho ou Litoral. A paisagem aparece só na \"janela\", no topo da Hoje e como fundo no desktop. Texto e controles ficam em placas opacas com um canto chanfrado, como placa esmaltada de estrada. O mundo nunca pune: faltar a um dia traz neblina, não árvore morta, e a neblina abre em 3 s quando o aluno volta. A luz também tem função. O arco do sol no alto da Hoje mostra onde cada Bloco cai no dia, e na Sessão de foco o sol anda conforme os minutos passam.",
+   "why_not_generic_ai": "1) Não há gradiente suave, brilho, vidro nem sparkle. O céu é feito de 5 faixas chapadas com grão, as superfícies são opacas e a elevação vem de luminosidade, não de sombra difusa. 2) Não há cards cinza com borda nem bento. A Hoje é um Quadro em linhas separadas por filete, com hierarquia tipográfica, como o Things. 3) O Tutor não é bolha de chat nem avatar redondo. É um \"caderno de campo\" em linhas de texto, com um lampião desenhado como pictograma de placa. 4) A tipografia tem três papéis (Bricolage Grotesque, Atkinson Hyperlegible Next e Martian Mono), nada de Inter em tudo. 5) A paleta sai do bioma e da hora do dia: verde-mata, ipê amarelo, azul de chuva, pôr salmão. Não tem roxo, navy com neon, nem creme com serif e ferrugem. 6) A ilustração é autoral, em camadas desenhadas à mão por um ilustrador, com paisagem brasileira específica. Não é 3D de blobs, nem foto de aprovado, nem ícone de emoji. O 3D só dá profundidade (parallax e luz por camada) e não há objeto modelado. 7) A geometria é única: canto chanfrado de 45°, aplicado em tudo, no lugar do raio arredondado universal. 8) O progresso é espaço e luz, não confete nem contador. Com isso a proposta se afasta do Forest (árvore que morre) e do Duolingo (mascote).",
+   "palette": [
+    {
+     "role": "Fundo claro (Névoa)",
+     "hex": "#E4E9E2"
+    },
+    {
+     "role": "Superfície elevada, painéis do Quadro e do Tutor (Papel)",
+     "hex": "#F6F7F1"
+    },
+    {
+     "role": "Texto principal (Tinta), contraste 14:1 sobre Papel",
+     "hex": "#17211C"
+    },
+    {
+     "role": "Texto secundário e rótulos (Tinta suave), cerca de 7:1 sobre Papel",
+     "hex": "#46534B"
+    },
+    {
+     "role": "Ação principal (Ipê). Só como preenchimento de botão e marco, sempre com texto Tinta por cima; nunca como texto sobre claro",
+     "hex": "#F2B705"
+    },
+    {
+     "role": "Ipê escuro: link e destaque textual sobre Papel, cerca de 4,9:1",
+     "hex": "#8A6500"
+    },
+    {
+     "role": "Progresso, acerto no Quiz, Sequência mantida (Mata), texto branco 8:1",
+     "hex": "#2F5A3F"
+    },
+    {
+     "role": "Informação e modo Só sugerir (Chuva), cerca de 4,8:1 sobre Papel",
+     "hex": "#3F7391"
+    },
+    {
+     "role": "Erro e Desfazer destrutivo, cerca de 6:1 sobre Papel",
+     "hex": "#A93226"
+    },
+    {
+     "role": "Fundo do tema escuro (Serra)",
+     "hex": "#111B18"
+    },
+    {
+     "role": "Superfície elevada do tema escuro (Serra 2)",
+     "hex": "#1B2925"
+    },
+    {
+     "role": "Texto no tema escuro (Luar)",
+     "hex": "#DDE7E0"
+    },
+    {
+     "role": "Céu madrugada (só ilustração)",
+     "hex": "#46586B"
+    },
+    {
+     "role": "Céu manhã (só ilustração)",
+     "hex": "#CFE0D6"
+    },
+    {
+     "role": "Céu tarde (só ilustração)",
+     "hex": "#EBD7A0"
+    },
+    {
+     "role": "Céu entardecer (só ilustração)",
+     "hex": "#E58A5B"
+    },
+    {
+     "role": "Céu noite (só ilustração)",
+     "hex": "#1E2D36"
+    }
+   ],
+   "typography": "Display: Bricolage Grotesque (Google Fonts, variável, eixo de largura 85–90, peso 700). Usada em saudação e títulos de tela e na frase do Tutor. Mobile: H1 34/36, H2 24/28, título de Bloco 20/24 com peso 600. Desktop: H1 44/46, H2 28/32. Texto: Atkinson Hyperlegible Next (Google Fonts), corpo 17/26 no celular e 18/28 no desktop, secundário 14/20. Peso 400 e 600, sem peso 300. Ela foi desenhada para legibilidade e ajuda quem tem baixa visão ou dislexia. Números e rótulos: Martian Mono (Google Fonts), peso 500. É a assinatura \"de instrumento\", como a mono única da Teenage Engineering. Usada em horas dos Blocos (13/16, maiúsculas, tracking 0,06em), na graduação da Roda (22), nos minutos do centro da Roda (72 no celular, 96 no desktop) e nos resumos vivos do Menu. Regra: um tom por papel. A Bricolage fala, a Atkinson explica, a Martian Mono mede. Nunca usar mono em parágrafo, nem display em botão. Carregar os três com font-display swap e subconjunto latino, cerca de 90 kB no total.",
+   "imagery": "Ilustração autoral em recorte de papel, 7 planos do fundo para a frente: céu em faixas, serra distante, serra média, mata ou cerrado, campo, margem de rio ou trilha, primeiro plano com capim e vegetação. Cada plano tem 5 rampas de cor (madrugada, manhã, tarde, entardecer, noite), feitas por troca de paleta indexada, e 2 variantes de estação (águas de outubro a março, seca de abril a setembro) só para céu, campo e árvores. Os marcos da Sequência são sprites desenhados à parte: trilha (dia 1), janela acesa na casa (3), buriti (7), ipê florido (14), rio (30), ponte (60), serra com vista (100). Cada Professor ganha uma capa-vinheta de 120 px com um elemento da natureza, como o Headway faz com capas, e não um mascote. Pictogramas de agentes seguem o mesmo traço de placa: 2 px, cantos retos, glifo preenchido. Proibido: gradiente suave, halo ou brilho luminoso, glassmorphism, 3D de blobs ou objetos flutuantes, emoji como ícone, cérebro, fotos de aprovados, foto de banco de imagem, estrelas e confete. Tudo é entregue em SVG ou WebP. As camadas ficam em 2 resoluções (800 e 1600 px de largura) com cerca de 60 kB cada. Um grão de papel de 256 px é compartilhado por todas.",
+   "motion": "GSAP: transição de período do dia (2,4 s, power2.inOut) fazendo tween das variáveis de cor de cada camada. ScrollTrigger recolhe a janela da Hoje de 230 px para uma faixa de 72 px que só mostra céu e posição do sol. A Roda usa Draggable com InertiaPlugin e encaixe a cada 5 min, e um arrasto lento permite ajuste fino de 1 min. A neblina que abre ao voltar dura 3 s. O marco novo sobe e assenta em 1,2 s, com um tempo marcado (ritmo testado, como o Duolingo faz). Three.js (r17x, um único canvas, só na janela e no fundo do desktop): 7 planos texturizados com câmera ortográfica e leve perspectiva, parallax de no máximo 6 px por ponteiro ou giroscópio, ShaderMaterial simples com tinta por camada, névoa e grão. DPR limitado a 1,5, 30 fps, renderiza sob demanda (scroll, mudança de hora, gesto) e pausa com a aba oculta. Em celular de entrada (hardwareConcurrency menor que 6 ou deviceMemory menor que 4) não carrega Three.js: usa 1 imagem WebP por período com crossfade CSS. Sem loop contínuo. Só o capim balança uma vez, ao abrir o app. Reduzir movimento: sem parallax, sem inércia, sem neblina animada, troca de período por fade de 150 ms, e a Roda encaixa direto. O destravar mostra contagem \"3, 2, 1\" em texto além do arco. Sons: desligados por padrão e nunca tocam com o celular no silencioso. Estoque mínimo de 3 sons: clique de madeira por encaixe da Roda (30 ms), sino curto grave no fim da Sessão e um ambiente opcional (grilos à noite, vento à tarde) em loop de menos de 300 kB. Hápticos: navigator.vibrate(6) por encaixe e 20 ms ao destravar, no Android. No iOS, o encaixe é só visual (o tick do número muda de peso por 80 ms).",
+   "agents_representation": "Os agentes são placas esmaltadas de 44 px: quadrado com canto chanfrado, fundo de uma cor do sistema e glifo preenchido. Nunca avatar redondo, nunca rosto, nunca mascote. Tutor: lampião, em placa Ipê com glifo Tinta. É a única placa amarela do app. Organizador: marco de trilha (um poste com seta), em placa Mata. Coach de foco: relógio de sol (gnomon), em placa Chuva. Cada Professor: uma planta ou elemento do bioma do aluno (folha de buriti, bromélia, araucária), em placa de uma cor de disciplina. As cores de disciplina saem de 6 tons terrosos opacos da paleta, mas o rótulo de texto vem sempre junto, nunca só cor. A voz do Tutor aparece em linhas de texto no \"caderno de campo\", em Bricolage 20/26, com uma barra vertical Ipê de 3 px à esquerda e o rótulo \"Tutor\" em mono. As linhas do aluno ficam em Atkinson 17/26 alinhadas à direita, sem fundo. Um interruptor visível de dois estados, \"Ensinar | Responder\", mostra o modo atual. Para a ação de um agente, uma linha \"Organizador moveu Cálculo II para 16h · Desfazer\", em vez de balão. Quando um agente trabalha, o lampião da placa acende por 1,2 s, sem spinner.",
+   "screens": {
+    "hoje": "Celular: a janela da paisagem ocupa 230 px no topo, com a hora real do aluno, e recolhe para uma faixa de 72 px ao rolar. Sobre o céu corre um arco fino do sol, com um tique para cada Bloco do dia. Na janela não há texto direto sobre a imagem: a saudação (Bricolage 34, \"Boa tarde, Marina\") vai numa placa Papel chanfrada de 20 px de margem, que cobre o canto inferior esquerdo da janela. Abaixo, o Bloco \"agora\" tem uma barra Ipê de 4 px e o botão \"Começar foco\", de 56 px de altura e largura total, em Ipê com texto Tinta. Em seguida vem o Quadro do dia: linhas de 72 px separadas por filete de 1,5 px (Mata a 20%), sem cartões. Cada linha tem hora em mono, título em Bricolage 20, placa pequena da disciplina e a ação \"mover\" por arrasto longo. O Tutor entra como uma barra \"recado\" fixa de 64 px no rodapé, com a última frase dele e um toque para abrir o caderno. Não há campo de chat central. O último item do Quadro é \"+ Bloco\", que abre um catálogo em folha de baixo para cima. Desktop (1440): a paisagem ocupa toda a tela como fundo. Barra lateral esquerda de 72 px só com glifos. O Quadro fica numa placa Papel central de 600 px de largura. O caderno do Tutor fica numa placa à direita de 380 px, sempre aberto. O arco do sol cruza o topo da tela inteira.",
+    "tutor": "O caderno de campo. No celular é uma folha que sobe até 92% da altura. No desktop é a placa fixa da direita. Cabeçalho: nome do Professor da disciplina em abas (Cálculo II, Direito Civil), com o glifo da placa, e o interruptor \"Ensinar | Responder\" (borrowed do Study Mode). Corpo: linhas de texto sem balão (Tutor com barra Ipê à esquerda, aluno alinhado à direita), sem avatares. Explicações em passos: cada passo é uma linha recolhida (\"Passo 2 de 4 · isole x\") que o aluno abre; o passo atual tem uma pequena animação. Entrada: linha de texto com sublinhado de 2 px, botão \"Enviar\" em texto com seta, e um botão de voz opcional que sempre tem equivalente em texto. Ações do Tutor aparecem como linhas com \"Desfazer\". Sem ícone de brilho, sem fundo gradiente, sem nome \"IA\" em destaque.",
+    "menu": "Um índice tipográfico, não uma grade. Faixa de céu de 96 px no topo, com a hora real. Abaixo, linhas de 64 px: glifo de placa, nome do atalho em Bricolage 22 e um resumo vivo em Martian Mono 13 (por exemplo \"Cálculo II · prova em 6 d\", \"Sequência · 12 dias\", \"Registro · 2 mudanças novas\"). Atalhos: Hoje, Equipe, Sequência, Disciplinas, Perfil. No Perfil ficam bioma, horário fixo do cenário, tema claro ou escuro, sons e hápticos, e \"destravar com confirmação\". Desktop: o mesmo índice vira uma coluna de 320 px com o resumo à direita de cada linha.",
+    "equipe": "Uma lista de placas com estado em uma linha (\"Organizador · montando o Quadro de amanhã\"), uma linha por agente. Abrir um agente mostra o modo de autonomia como controle segmentado de 3 posições (Perguntar | Auto | Só sugerir), com a posição ativa em Mata, 48 px de altura e rótulo sempre escrito. Cada modo tem uma frase embaixo (\"Auto: eu mudo e te aviso\"). O Registro é um diário de bordo vertical: hora em mono, o que o agente fez e o botão \"Desfazer\" em texto sublinhado. Itens desfeitos ficam riscados e a 60% de tinta, com \"Refazer\". Sem sombra e sem cartão. No desktop, Registro à direita da lista de agentes.",
+    "boas_vindas": "A conversa começa na madrugada: céu de faixa #46586B, só a serra e uma janela acesa. O Tutor faz 6 perguntas curtas, uma por vez: bioma da paisagem, curso, disciplinas, melhor horário de estudo, quanto de lembrete aceita e modo de autonomia. Cada resposta avança o céu uma faixa, e ao final amanhece por inteiro (2,4 s). Respostas são linhas grandes tocáveis de 56 px, com campo de texto livre abaixo e sempre sem exigir voz. É a primeira aula: a pergunta 3 já monta o primeiro Bloco. Tem um botão \"Pular\" discreto em cada passo. Ao fim, 5 s de \"O que você quer estudar agora?\" com 3 sugestões (Brain.fm e one sec como inspiração), levando direto ao primeiro foco.",
+    "sessao_de_foco_roda": "Tela cheia, sem barra. A paisagem preenche o fundo no período real. A Roda tem diâmetro de min(78vw, 70vh, 420 px), com anel dentado, graduação a cada 5 min em Martian Mono 22 e encaixes. Faixa de 5 a 120 min. O aluno gira com o dedo ou o mouse, e com o teclado usa setas (±5) e Shift+setas (±1). O centro é um disco Ipê com os minutos em mono 72 (celular) ou 96 (desktop), e embaixo \"segure 3 s para começar\". Ao segurar, o anel de tiques acende em sentido horário (3 s) e solta se o aluno largar antes. Durante a sessão, a Roda vira o relógio: o anel mostra o que falta, e o sol anda no arco do céu pela proporção do tempo, terminando no fim de tarde se for tarde, ou noite se for noite. Mostra \"faltam 18 min\" em mono 20. Sair do app põe uma nuvem sobre a paisagem (pausa sem punição) que abre quando volta. Para sair antes, segurar o centro 3 s (Destravar). O alternativo acessível é \"destravar com confirmação\": toque + \"Tem certeza?\". Com reduzir movimento, a contagem do destravar aparece como \"3…2…1\" em texto.",
+    "quiz_e_fim": "No fim da sessão, o sino soa e a paisagem fica parada em luz dourada. \"O que você aprendeu?\" vem como 3 cartões de tela cheia em sequência (estilo stories do Imprint): o aluno escolhe entre 3 frases que o Tutor rascunhou ou escreve a sua, uma por tela. Depois o Quiz, de 4 a 5 perguntas, uma por tela: enunciado em Bricolage 24 e 4 faixas de resposta de 64 px com letra A a D em mono. O acerto vira Mata com o texto \"Certo\" e o erro ganha hachura diagonal com \"Não foi\", nunca só cor, e abre a explicação em passos recolhidos. Sem confete, sem estrela. No fim, o resumo (minutos, acertos) e o marco da Sequência: o dia vira uma fatia de panorama, e se for dia de marco o elemento novo sobe na paisagem (1,2 s). Um botão \"Compartilhar a paisagem\" gera um PNG quadrado do dia, opcional, para a Sequência."
+   },
+   "engagement": "Ritual em 3 momentos, sem barulho. Abertura: a luz do app já está na hora certa, e uma neblina abre em 3 s se o aluno ficou dias fora. Antes do foco: 5 s de intenção (\\\"o que você quer estudar agora?\\\"), vindo do one sec. Encerramento do dia às 21h (horário ajustável, vindo do Sunsama): o Tutor escreve uma linha do que foi feito, a paisagem anoitece e o aluno ajusta o dia seguinte. A Sequência é uma faixa panorâmica em que cada dia estudado vira uma fatia de 32×56 px com a luz do momento em que ele terminou o foco. O mês forma uma paisagem contínua (a lógica de coleção por data do Flora). Dia perdido vira fatia com neblina, não X vermelho. Há um dia de descanso automático por semana que não quebra a Sequência. Marcos aos 1, 3, 7, 14, 30, 60 e 100 dias fazem surgir um elemento novo na paisagem (cosmético, de graça). Visitas raras: um bicho, uma chuva de verão ou um arco-íris, que aparecem por evento (como o Finch) e não por lembrete. Notificação: no máximo 1 por dia. Widget na tela inicial mostra a paisagem na luz atual e o número da Sequência. Não há ranking, comparação com outros alunos, vidas, aposta nem loja.",
+   "mobile_vs_desktop": "Celular: a janela tem 230 px, o Quadro ocupa a coluna, o Tutor entra como barra de recado e abre em folha, a Roda usa o polegar e os hápticos funcionam no Android. Em celular de entrada, 1 WebP por período e sem Three.js. Desktop: a paisagem é o fundo da tela inteira (Three.js com parallax de ponteiro), há barra lateral de glifos de 72 px, o Quadro numa placa central de 600 px e o caderno do Tutor fixo à direita de 380 px. A Sessão de foco tem atalhos de teclado (setas, Espaço para segurar o centro) e a Roda dá resposta ao scroll do mouse. A janela é o diferencial no desktop, onde ocupa tela que os concorrentes deixam vazia. Em ambos: um canvas só, ícones e texto sempre sobre superfície opaca, e a mesma geometria chanfrada.",
+   "borrowed_from": [
+    "Forest e Flora: o estado vivo que cresce com o foco e a coleção organizada por data. Mudei a perda: neblina que abre, em vez de planta que morre, porque a Roda e a Sequência não podem gerar ansiedade.",
+    "Opal: fricção graduada como recurso. Adotei o destravar de 3 s e o modo com confirmação. Descartei os halos e gradientes luminosos, que são o clichê do segmento.",
+    "one sec: o ritual de 5 s com pergunta de intenção antes de abrir o foco.",
+    "Brain.fm: início em um toque e questionário curto de entrada, que virou as Boas-vindas.",
+    "Endel e Poolsuite FM: o ambiente como produto e a coerência de um estilo forte. Usei o ambiente só na janela e na Sessão de foco, em som opcional, e não o estilo retrô inteiro.",
+    "Session e Tiimo: tornar o tempo visível por forma e cor, e a linha do dia como superfície principal. Virou o arco do sol e a Roda como relógio. Do Tiimo evitei a poluição visual, com limite de densidade no Quadro.",
+    "Sunsama: a IA rascunha, o humano aprova, e o encerramento do dia como recurso de primeira classe.",
+    "Motion: o contraponto. O Registro com desfazer visível responde ao reajuste silencioso.",
+    "Things 3: lista com hierarquia tipográfica, um único acento para a ação principal, animação com função.",
+    "Duolingo: o marco como evento visual com ritmo testado e o cartão compartilhável. Descartei o mascote, o humor de personagem e a mecânica de perda.",
+    "Brilliant: a regra de que o lúdico não pode distrair do foco e a animação ligada ao tema. Adotei o mesmo princípio de estados com state machine (no EduMind via GSAP, com Rive como opção).",
+    "Headway: identidade por ilustração de conteúdo (capas por disciplina) em vez de personagem único.",
+    "Headspace: sistema de tokens com modos claro e escuro e regras escritas de ilustração, para vários desenhistas não divergirem.",
+    "Finch: presença fora do app (widget) e eventos em vez de lembrete insistente. Evitei o pet.",
+    "Imprint: imagem como conteúdo e cartões de tela cheia, que viraram o \"o que você aprendeu?\".",
+    "NotebookLM, ChatGPT Study Mode, Photomath e Speak: IA com modo explícito (Ensinar | Responder), passos recolhidos, interrupção por voz com equivalente em texto, e o onboarding que já é a primeira aula.",
+    "Teenage Engineering e Playdate: o controle como objeto físico, com monoespaçada única e encaixes, aplicado à Roda. Aprendi também que não pode virar gimmick: a Roda tem alternativa por teclado e por toque.",
+    "Nubank: marca de assinatura cromática e tipográfica disciplinada, sem depender do roxo.",
+    "Linear: cor definida em OKLCH com elevação por luminosidade e sem sombra, para garantir contraste nos temas claro e escuro.",
+    "Nothing: um motivo de assinatura usado com intenção. Aqui é o chanfro do canto, mas a paisagem só aparece em momentos-chave, não em todas as telas.",
+    "Are.na: o caderno como coleção de blocos (Registro e \"o que você aprendeu?\") e o tema escuro denso, sem enfeite.",
+    "Descomplica, Stoodi, Qconcursos e Estratégia: o contraexemplo brasileiro (dashboard de LMS, urgência, selos, fotos de aprovados, comparação com outros). Nada disso entra."
+   ],
+   "risks": "1) Custo de ilustração: 7 camadas × 5 rampas × 6 biomas × 2 estações é muito. Mitigação: começar com 1 bioma (Cerrado) e 2 estações, as demais rampas por troca de paleta indexada, e os outros biomas em fases. 2) Risco de ficar fofo ou infantil com recorte de papel: manter paleta contida, sem olhos nem personagens, sem arredondamento. 3) O chanfro com clip-path corta o outline de foco: usar anel de foco interno de 3 px em Tinta (ou Luar no escuro) e testar com teclado. 4) Contraste muda por período: o cenário nunca leva texto direto, e a UI usa sempre os tokens Papel e Serra. Testar os 5 períodos nos 2 temas com ferramenta de contraste. 5) Celular de entrada e bateria: meta de 1 WebP por período, Three.js só em aparelho forte e um orçamento de menos de 400 kB de ilustração na primeira carga. 6) O iOS em PWA não tem Vibration API, então o háptico some lá e o encaixe é só visual. 7) A metáfora de crescimento ainda lembra Forest, que o dossiê aponta como mecânica copiada. Está diferenciada (sem perda e com a luz como estado), mas precisa de teste com alunos para ver se se lê como original. 8) Representatividade: um Cerrado como padrão deixa de fora quem é de outros biomas, daí a escolha de bioma nas Boas-vindas. 9) O dossiê não verificou hex nem animação da maioria das referências, então várias lições vêm de descrição e não de medição. 10) A Roda pode virar gimmick: precisa ser rápida de usar e ter alternativa por teclado e toque.",
+   "accessibility": "Todo texto e controle fica em superfície opaca (Papel ou Serra), nunca sobre a ilustração. Contrastes calculados: Tinta sobre Papel cerca de 14:1, Tinta suave 7:1, Ipê escuro 4,9:1, Chuva 4,8:1, Erro 6:1. O Ipê #F2B705 só vale como preenchimento com texto Tinta, nunca como texto sobre claro. Estado nunca só por cor: acerto e erro no Quiz têm texto (\\\"Certo\\\", \\\"Não foi\\\") e hachura, disciplinas têm glifo e rótulo, e os modos de autonomia têm rótulo escrito. Alvos de toque de no mínimo 48 px. Foco visível com anel interno de 3 px. Reduzir movimento: sem parallax, inércia, neblina animada, nem loop, trocas por fade de 150 ms e contagem de destravar em texto. A Roda é role=slider com aria-valuemin 5, aria-valuemax 120 e aria-valuetext \\\"25 minutos\\\", controlada por setas. O destravar tem alternativa (toque e confirmação) para quem não consegue segurar 3 s. O canvas é aria-hidden, e a cena tem uma descrição em texto (\\\"Fim de tarde no cerrado, ipê florido\\\") para leitores de tela. Texto escala até 200% sem quebrar o layout. Sons e hápticos são opcionais e nada depende só deles. Voz sempre tem equivalente em texto. Funciona com o celular no silencioso."
+  }
+ ]
+}
