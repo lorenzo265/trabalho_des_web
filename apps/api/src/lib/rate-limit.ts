@@ -101,6 +101,19 @@ export class SqliteRateLimiter implements Limiter {
   reset(key: string): void {
     run(this.db, 'delete from rate_limit_hits where key = ?', this.k(key));
   }
+
+  /**
+   * Devolve a batida mais recente da chave que ainda está na janela; sem nenhuma, nada muda. Serve para o teto de IA não
+   * cobrar a pergunta que a IA não respondeu. As mais velhas ficam, então a espera continua contando a partir delas.
+   */
+  refund(key: string): void {
+    run(
+      this.db,
+      'delete from rate_limit_hits where id = (select id from rate_limit_hits where key = ? and at > ? order by at desc, id desc limit 1)',
+      this.k(key),
+      this.cutoff(),
+    );
+  }
 }
 
 /** Nenhum limitador usa janela maior que isto (o teto diário de IA é de 24 h); batida mais velha não conta para ninguém. */

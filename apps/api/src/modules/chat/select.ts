@@ -14,21 +14,29 @@ export function pickLlm(config: ApiConfig, warn: (msg: string) => void = console
     return createClaudeLlm({ apiKey: config.anthropicApiKey, model: config.anthropicModel, effort: config.anthropicEffort as ClaudeEffort });
   }
   if (config.openRouterApiKey) {
-    return new OpenRouterLlm({ apiKey: config.openRouterApiKey, model: config.llmModel, baseUrl: config.openRouterBaseUrl });
+    return new OpenRouterLlm({
+      apiKey: config.openRouterApiKey,
+      model: config.llmModel,
+      fallbackModels: config.llmFallbackModels,
+      baseUrl: config.openRouterBaseUrl,
+    });
   }
   return new DemoLlm();
 }
 
 /**
  * Nome do provedor em palavras, para o aluno saber para quem os dados vão (`aiProvider` em `GET /api/config`). Vive aqui, ao lado
- * de `pickLlm`, porque é a mesma decisão: o modelo mostrado é o `LLM_MODEL` que o OpenRouter de fato usa.
+ * de `pickLlm`, porque é a mesma decisão: o modelo mostrado é o `LLM_MODEL` que o OpenRouter de fato usa, e as reservas
+ * (`LLM_FALLBACK_MODELS`) aparecem como contagem.
  */
 export function aiProviderLabel(mode: AiMode, config: ApiConfig): string {
   switch (mode) {
     case 'anthropic':
       return 'Anthropic (Claude)';
-    case 'openrouter':
-      return `OpenRouter: ${config.llmModel}`;
+    case 'openrouter': {
+      const n = config.llmFallbackModels.length;
+      return `OpenRouter: ${config.llmModel}${n ? ` (+${n} ${n === 1 ? 'reserva' : 'reservas'})` : ''}`;
+    }
     case 'demo':
       return 'demonstração';
   }

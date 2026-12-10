@@ -5,7 +5,7 @@ import { createApp } from '../src/app';
 import { DAY, HOUR } from '../src/clock';
 import { configProblems, loadConfig, type ApiConfig } from '../src/config';
 import { SqliteRateLimiter } from '../src/lib/rate-limit';
-import type { LlmClient, TutorRequest } from '../src/modules/chat/llm';
+import { LlmError, type LlmClient, type TutorRequest } from '../src/modules/chat/llm';
 import { makeApp, parseSse, signup, sseParser, UA, device, type TestApp } from './helpers';
 
 class SpyLlm implements LlmClient {
@@ -14,6 +14,16 @@ class SpyLlm implements LlmClient {
   async *stream(req: TutorRequest) {
     this.requests.push(req);
     yield 'ok';
+  }
+}
+
+/** IA real (OpenRouter) que manda `pieces` e depois falha com `error`. */
+class FailingLlm implements LlmClient {
+  readonly mode = 'openrouter' as const;
+  constructor(private readonly pieces: string[], private readonly error: Error) {}
+  async *stream() {
+    for (const p of this.pieces) yield p;
+    throw this.error;
   }
 }
 
@@ -139,6 +149,30 @@ describe('GET /api/chats/quota (quantas perguntas restam hoje)', () => {
     await ask(t, agent, thread.id);
     expect(await quota(agent)).toEqual({ limit: 30, remaining: 29 });
     expect((await agent.post(`/api/chats/${thread.id}/messages`).send({ content: '   ' })).status).toBe(422);
+    expect(await quota(agent)).toEqual({ limit: 30, remaining: 29 });
+  });
+
+  it('pergunta que a IA não respondeu (erro antes de qualquer texto) não gasta', async () => {
+    const t = makeApp({ llm: new FailingLlm([], new LlmError('ai_busy', 'A IA está muito ocupada agora.')) });
+    const { agent, thread } = await chatWith(t);
+    const res = await ask(t, agent, thread.id);
+    expect(events(res).at(-1)).toMatchObject({ event: 'error', data: { code: 'ai_busy' } });
+    expect(await quota(agent)).toEqual({ limit: 30, remaining: 30 });
+  });
+
+  it('falha inesperada no turno (fora do LlmError) também não gasta', async () => {
+    const t = makeApp({ llm: new FailingLlm([], new Error('bug')) });
+    const { agent, thread } = await chatWith(t);
+    const res = await ask(t, agent, thread.id);
+    expect(events(res).at(-1)?.event).toBe('error');
+    expect(await quota(agent)).toEqual({ limit: 30, remaining: 30 });
+  });
+
+  it('se a IA chegou a responder parte do texto antes de falhar, a pergunta conta', async () => {
+    const t = makeApp({ llm: new FailingLlm(['Começo da resposta'], new LlmError('ai_busy', 'A IA está muito ocupada agora.')) });
+    const { agent, thread } = await chatWith(t);
+    const res = await ask(t, agent, thread.id);
+    expect(events(res).some((e) => e.event === 'token')).toBe(true);
     expect(await quota(agent)).toEqual({ limit: 30, remaining: 29 });
   });
 

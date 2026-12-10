@@ -43,8 +43,9 @@ Limites conhecidos:
 | `OPENROUTER_API_KEY` | opcional | tutor de IA real pelo OpenRouter; sem esta e sem `TUTOR_ANTHROPIC_API_KEY` roda em modo demonstração (o padrão) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | opcional (juntos) | login com Google; sem eles o botão fica "em breve" (veja abaixo) |
 | `PUBLIC_URL` | recomendado em PaaS | endereço público (`https://seu.dominio`): retorno do Google e origem aceita nos formulários, mesmo se o proxy trocar o `Host` |
-| `AI_DAILY_LIMIT` | opcional | teto diário de perguntas ao Tutor por aluno (padrão `30`), só com IA real (Claude ou OpenRouter); gravado no banco, não zera com deploy nem ao apagar a conversa. Valor que não seja um inteiro de 1 em diante impede a API de subir. Veja `docs/adr/0003-cadastro-aberto-com-teto-de-ia.md` |
+| `AI_DAILY_LIMIT` | opcional | teto diário de perguntas ao Tutor por aluno (padrão `30`), só com IA real (Claude ou OpenRouter); gravado no banco, não zera com deploy nem ao apagar a conversa. A pergunta que a IA não chegou a responder (erro antes de qualquer texto) não conta. Valor que não seja um inteiro de 1 em diante impede a API de subir. Veja `docs/adr/0003-cadastro-aberto-com-teto-de-ia.md` |
 | `LLM_MODEL` | opcional | modelo do tutor no OpenRouter (padrão `anthropic/claude-haiku-4.5`) |
+| `LLM_FALLBACK_MODELS` | recomendado com modelo grátis | modelos de reserva, separados por vírgula, que o OpenRouter tenta na ordem quando o `LLM_MODEL` está ocupado ou fora do ar. Com `LLM_MODEL` terminado em `:free`, toda reserva também tem de ser `:free`: uma paga impede a API de subir, porque cobraria sempre que o grátis estivesse ocupado. `/api/config` mostra a contagem (`(+2 reservas)`). Veja [O Tutor responde "IA muito ocupada"](#o-tutor-responde-ia-muito-ocupada) |
 | `DB_PATH`, `WEB_DIST`, `PORT`, `TRUST_PROXY`, `COOKIE_SECURE` | já definidos na imagem | `/data/edumind.db`, `/app/apps/web/dist`, `3000`, `true`, `true` |
 | `MATERIALS_DIR` | não (padrão `/data/materials`) | onde ficam os arquivos que os alunos enviam na aba Materiais; fica no mesmo volume do banco |
 | `MATERIALS_QUOTA_MB`, `MATERIALS_UPLOAD_MAX_MB` | não | cota por aluno (padrão `1024`) e maior .zip aceito por envio (padrão `300`). O volume precisa ter espaço para os materiais |
@@ -102,6 +103,8 @@ já vem com HTTPS, então não precisa comprar domínio.
    LEX_SESSION_KEY=<gerada com o comando da seção "Variáveis de ambiente">
    TUTOR_ANTHROPIC_API_KEY=<opcional: tutor de IA real com Claude>
    OPENROUTER_API_KEY=<opcional: tutor de IA real pelo OpenRouter>
+   LLM_MODEL=<com OPENROUTER_API_KEY: o modelo, ex.: google/gemma-4-31b-it:free>
+   LLM_FALLBACK_MODELS=<com modelo grátis: google/gemma-4-26b-a4b-it:free,nvidia/nemotron-3.5-super-vl:free>
    GOOGLE_CLIENT_ID=<opcional: login com Google>
    GOOGLE_CLIENT_SECRET=<opcional: login com Google>
    ```
@@ -122,6 +125,24 @@ já vem com HTTPS, então não precisa comprar domínio.
 
 Cada redeploy com volume tem alguns segundos fora do ar (o Railway não sobrepõe versões quando há volume). Logs: aba
 **Deployments → View logs**.
+
+### O Tutor responde "IA muito ocupada"
+
+A mensagem quer dizer que o OpenRouter devolveu **429**. Há duas origens, e o log de cada falha diz qual foi: procure em
+**Deployments → View logs** a linha que começa com `[tutor] OpenRouter`. Ela traz o status, os modelos tentados, o provedor e a
+mensagem do OpenRouter, nunca a chave.
+
+- **Provedor do modelo grátis sem capacidade** (o caso comum; a linha cita `rate-limited upstream` ou o nome do provedor). Quem
+  serve um modelo `:free` popular recusa pedidos nos horários de pico, mesmo com a cota da conta sobrando. A API já espera o
+  `Retry-After` (até 3 s) e tenta mais uma vez; o que resolve de fato é `LLM_FALLBACK_MODELS`, com outros modelos grátis para o
+  OpenRouter tentar na ordem. Os modelos sugeridos acima não exigem raciocínio, o que importa porque a resposta do Tutor é
+  limitada a 700 tokens e um modelo que raciocina pode gastá-los todos antes de escrever.
+- **Cota grátis da conta esgotada** (a linha mostra `remaining=0`). Conta do OpenRouter que comprou menos de 10 créditos tem
+  50 pedidos por dia a modelos grátis, somando todos os alunos; com 10 créditos comprados uma vez, passa a 1000. A cota zera
+  à 00:00 UTC (21h em Brasília), e o Tutor diz ao aluno a hora em que volta. Baixar `AI_DAILY_LIMIT` evita que poucos alunos
+  esgotem a conta.
+
+Nos dois casos a pergunta que falhou não conta no teto diário do aluno.
 
 ## App instalável (PWA)
 

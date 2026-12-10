@@ -251,6 +251,21 @@ describe('escolha do modelo do Tutor (pickLlm)', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  it('OpenRouter recebe os modelos de reserva da configuração', async () => {
+    const bodies: unknown[] = [];
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return new Response('data: [DONE]\n\n', { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+    });
+    try {
+      const llm = pickLlm(cfg({ OPENROUTER_API_KEY: 'or-1', LLM_MODEL: 'a/x:free', LLM_FALLBACK_MODELS: 'b/y:free' }), () => {});
+      for await (const _ of llm.stream(request())) void _;
+      expect(bodies[0]).toMatchObject({ models: ['a/x:free', 'b/y:free'] });
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
   it('só TUTOR_ANTHROPIC_API_KEY: Claude, sem aviso', () => {
     const warn = vi.fn();
     const llm = pickLlm(cfg({ TUTOR_ANTHROPIC_API_KEY: 'sk-ant-1' }), warn);

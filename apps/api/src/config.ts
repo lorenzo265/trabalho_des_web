@@ -18,6 +18,11 @@ export interface ApiConfig {
   openRouterApiKey?: string;
   llmModel: string;
   /**
+   * Modelos que o OpenRouter tenta, na ordem, quando o `llmModel` está ocupado ou fora (`LLM_FALLBACK_MODELS`, separados por
+   * vírgula; vazio por padrão). Com um `llmModel` grátis (`:free`), todas as reservas também precisam ser grátis.
+   */
+  llmFallbackModels: string[];
+  /**
    * Professor Tutor na API da Anthropic (SDK oficial); tem prioridade sobre o OpenRouter. O nome é `TUTOR_ANTHROPIC_API_KEY`
    * (e não `ANTHROPIC_API_KEY`) de propósito: quem usa ferramentas da Anthropic costuma ter essa variável no terminal, e o
    * `npm run dev` ligaria a IA paga sem querer.
@@ -99,6 +104,10 @@ export function configProblems(c: ApiConfig): string[] {
   if (!CLAUDE_EFFORTS.includes(c.anthropicEffort)) {
     out.push(`TUTOR_ANTHROPIC_EFFORT deve ser um de: ${CLAUDE_EFFORTS.join(', ')} (recebi "${c.anthropicEffort}").`);
   }
+  const paidFallbacks = c.llmModel.endsWith(':free') ? c.llmFallbackModels.filter((m) => !m.endsWith(':free')) : [];
+  if (paidFallbacks.length) {
+    out.push(`LLM_FALLBACK_MODELS só pode ter modelos :free quando LLM_MODEL é grátis (pagos: ${paidFallbacks.join(', ')}); a reserva paga cobraria quando o grátis estivesse ocupado.`);
+  }
   if (!Number.isInteger(c.aiDailyLimit) || c.aiDailyLimit < 1) {
     out.push(`AI_DAILY_LIMIT deve ser um número inteiro de 1 em diante (perguntas por aluno por dia; recebi "${c.aiDailyLimit}").`);
   }
@@ -121,6 +130,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   const dbPath = str('DB_PATH') ?? './data/edumind.db';
   const dbFile = dbPath === ':memory:' || isAbsolute(dbPath) ? dbPath : resolve(REPO_ROOT, dbPath);
   const mb = (k: string, d: number) => Math.round(Number(str(k) ?? d) * 1024 * 1024);
+  const list = (k: string): string[] => (str(k) ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const llmModel = str('LLM_MODEL') ?? 'anthropic/claude-haiku-4.5';
 
   return {
     port: Number(str('API_PORT') ?? str('PORT') ?? 3001),
@@ -137,7 +148,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     adminPassword: str('ADMIN_PASSWORD'),
     adminName: str('ADMIN_NAME') ?? 'Administrador',
     openRouterApiKey: str('OPENROUTER_API_KEY'),
-    llmModel: str('LLM_MODEL') ?? 'anthropic/claude-haiku-4.5',
+    llmModel,
+    llmFallbackModels: [...new Set(list('LLM_FALLBACK_MODELS'))].filter((m) => m !== llmModel),
     openRouterBaseUrl: (str('OPENROUTER_BASE_URL') ?? 'https://openrouter.ai/api/v1').replace(/\/+$/, ''),
     anthropicApiKey: str('TUTOR_ANTHROPIC_API_KEY'),
     anthropicModel: str('TUTOR_ANTHROPIC_MODEL') ?? 'claude-opus-5-5',

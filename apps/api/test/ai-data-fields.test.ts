@@ -1,7 +1,7 @@
 import { AI_DATA_FIELDS, appConfigSchema, type AiDataKey, type StudyAnswersInput } from '@edumind/contracts';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadConfig } from '../src/config';
+import { configProblems, loadConfig } from '../src/config';
 import type { LlmClient, TutorRequest } from '../src/modules/chat/llm';
 import { aiProviderLabel } from '../src/modules/chat/select';
 import { searchMaterials } from '../src/modules/materials/search';
@@ -117,8 +117,8 @@ describe('AI_DATA_FIELDS contra o pedido que o turno monta', () => {
 
 describe('aiProvider em /config', () => {
   const provider = async (env: Record<string, string>, mode: 'demo' | 'openrouter' | 'anthropic') => {
-    const { anthropicApiKey, openRouterApiKey, llmModel } = loadConfig(env);
-    const t = makeApp({ llm: new SpyLlm(mode), config: { anthropicApiKey, openRouterApiKey, llmModel } });
+    const { anthropicApiKey, openRouterApiKey, llmModel, llmFallbackModels } = loadConfig(env);
+    const t = makeApp({ llm: new SpyLlm(mode), config: { anthropicApiKey, openRouterApiKey, llmModel, llmFallbackModels } });
     return appConfigSchema.parse((await request(t.app).get('/api/config')).body);
   };
 
@@ -131,6 +131,12 @@ describe('aiProvider em /config', () => {
     expect(await provider({ OPENROUTER_API_KEY: 'k' }, 'openrouter')).toMatchObject({ aiProvider: 'OpenRouter: anthropic/claude-haiku-4.5' });
   });
 
+  it('OpenRouter com modelos de reserva: diz quantos', async () => {
+    const env = { OPENROUTER_API_KEY: 'k', LLM_MODEL: 'a/x:free', LLM_FALLBACK_MODELS: 'b/y:free, c/z:free' };
+    expect(await provider(env, 'openrouter')).toMatchObject({ aiProvider: 'OpenRouter: a/x:free (+2 reservas)' });
+    expect(aiProviderLabel('openrouter', loadConfig({ ...env, LLM_FALLBACK_MODELS: 'b/y:free' }))).toBe('OpenRouter: a/x:free (+1 reserva)');
+  });
+
   it('sem chave: "demonstração"', async () => {
     expect(await provider({}, 'demo')).toMatchObject({ aiMode: 'demo', aiProvider: 'demonstração' });
   });
@@ -139,5 +145,19 @@ describe('aiProvider em /config', () => {
     expect(aiProviderLabel('anthropic', loadConfig({ TUTOR_ANTHROPIC_API_KEY: 'k', OPENROUTER_API_KEY: 'o' }))).toBe('Anthropic (Claude)');
     expect(aiProviderLabel('openrouter', loadConfig({ OPENROUTER_API_KEY: 'o' }))).toBe('OpenRouter: anthropic/claude-haiku-4.5');
     expect(aiProviderLabel('demo', loadConfig({}))).toBe('demonstração');
+  });
+});
+
+describe('LLM_FALLBACK_MODELS', () => {
+  it('lista separada por vírgula, sem espaços, repetidos nem o próprio LLM_MODEL; vazia por padrão', () => {
+    expect(loadConfig({}).llmFallbackModels).toEqual([]);
+    const c = loadConfig({ LLM_MODEL: 'a/x:free', LLM_FALLBACK_MODELS: ' b/y:free ,, a/x:free, b/y:free,c/z:free ' });
+    expect(c.llmFallbackModels).toEqual(['b/y:free', 'c/z:free']);
+  });
+
+  it('reserva paga depois de um modelo :free impede subir: ela cobraria quando o grátis estivesse ocupado', () => {
+    expect(configProblems(loadConfig({ LLM_MODEL: 'a/x:free', LLM_FALLBACK_MODELS: 'b/y:free,c/z:free' }))).toEqual([]);
+    expect(configProblems(loadConfig({ LLM_MODEL: 'a/x:free', LLM_FALLBACK_MODELS: 'b/y:free,c/pago' })).join()).toMatch(/LLM_FALLBACK_MODELS.*c\/pago/);
+    expect(configProblems(loadConfig({ LLM_MODEL: 'a/pago', LLM_FALLBACK_MODELS: 'b/outro-pago' }))).toEqual([]);
   });
 });

@@ -119,6 +119,29 @@ describe('SqliteRateLimiter com escopo', () => {
     expect(lex.retryAfter('7')).not.toBeNull();
   });
 
+  it('refund devolve só a batida mais recente da chave, no escopo dela e dentro da janela', () => {
+    const clock = new FakeClock(START);
+    const db = openDb(':memory:');
+    const ai = new SqliteRateLimiter(db, 3, HOUR, clock.now, 'ia');
+    const other = new SqliteRateLimiter(db, 3, HOUR, clock.now, 'outro');
+    ai.hit('7');
+    clock.advance(MINUTE);
+    ai.hit('7');
+    ai.hit('8');
+    other.hit('7');
+    ai.refund('7');
+    expect(ai.remaining('7')).toBe(2);
+    expect(ai.remaining('8')).toBe(2);
+    expect(other.remaining('7')).toBe(2);
+    // a que ficou é a mais velha: ela vence primeiro, e a espera conta a partir dela
+    const left = db.prepare("select at from rate_limit_hits where key = 'ia:7'").all() as { at: number }[];
+    expect(left).toEqual([{ at: Date.parse(START) }]);
+    // fora da janela não há o que devolver
+    clock.advance(HOUR);
+    ai.refund('7');
+    expect((db.prepare("select count(*) n from rate_limit_hits where key = 'ia:7'").get() as { n: number }).n).toBe(1);
+  });
+
   it('o mesmo escopo num limitador novo sobre o mesmo banco continua a conta', () => {
     const clock = new FakeClock(START);
     const db = openDb(':memory:');
