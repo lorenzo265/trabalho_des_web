@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EduMind protótipo</title>
+<meta name="claude:search" content="Protótipo navegável de um app de estudos com tutor de IA. Mostra a tela Hoje com um quadro do dia montado por agentes, a conversa com o Tutor, um menu de atalhos, a equipe de agentes com modos de autonomia e uma sessão de foco em tela cheia com uma roda de timer e um quiz no fim. Visual azul-marinho e azul, funciona no celular e no desktop.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* VOICE everyday: calmo, focado, um colega que organiza o dia
+   IDEA a página de agenda do dia em que o Tutor e os agentes prendem os bilhetes
+   PICTURE o Quadro do dia (Hoje) e a Roda da Sessão de foco
+   COLOUR marca atual: navy #12263f dominante, azul #2563eb de apoio, laranja #d97706 para o destaque
+   TYPE Inter (a fonte do app) em quatro tamanhos
+   LAYOUT desktop: trilho de ícones | quadro | coluna do Tutor; celular: quadro, Tutor numa folha inferior, barra Hoje/Menu/Perfil */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f5f9,#0c1422);--surface:light-dark(#fff,#131d2f);--surface2:light-dark(#f7f9fc,#17233a);
+--ink:light-dark(#0f1b2d,#e8eef8);--muted:light-dark(#5b6b82,#9fb0c8);--line:light-dark(#e2e8f0,#243350);
+--navy:light-dark(#12263f,#0b1626);--navy2:light-dark(#1b3a5f,#11233b);--pri:light-dark(#2563eb,#4f8df7);--pri-soft:light-dark(#e8f0fe,#16294a);
+--on-pri:light-dark(#fff,#08111f);--orange:light-dark(#d97706,#f59e0b);--orange-soft:light-dark(#fef3c7,#33280d);
+--ok:light-dark(#047857,#34d399);--ok-soft:light-dark(#e3f6ee,#0f2d25);--ai:light-dark(#e4efff,#172f55);--me:light-dark(#eef1f6,#1c2940);
+--r:16px;--shadow:0 8px 24px rgb(16 36 64/.09)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,-apple-system,'Segoe UI',Roboto,system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--pri) 55%,transparent);outline-offset:2px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app{display:grid;grid-template-columns:76px minmax(0,1fr) 400px;height:100%}
+.rail{background:var(--navy);color:#dbe6f7;display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 0}
+.logo{width:42px;height:42px;border-radius:12px;background:var(--pri);color:#fff;display:grid;place-items:center;font-weight:800;margin-bottom:14px}
+.rail a{width:60px;padding:10px 0;border-radius:12px;color:inherit;text-decoration:none;display:grid;justify-items:center;gap:3px;font-size:12px;font-weight:600}
+.rail a[aria-current]{background:rgb(255 255 255/.12);color:#fff}
+.rail a:hover{background:rgb(255 255 255/.07)}
+main{overflow-y:auto;height:100%}
+.view{display:none;max-width:860px;margin:0 auto;padding:28px max(4vw,16px) 120px}
+.view.on{display:block}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font-size:20px;line-height:1.2;margin:0}
+.sub{color:var(--muted);margin:6px 0 0}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:600}
+.btn{text-decoration:none}
+.btn.pri{background:var(--pri);color:var(--on-pri);border-color:transparent}
+.btn.ghost{background:transparent}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.streak{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 14px 6px 10px;font-size:14px;font-weight:600}
+.dots{display:flex;gap:4px}.dots i{width:9px;height:9px;border-radius:50%;background:var(--line)}.dots i.f{background:var(--orange)}.dots i.r{background:transparent;border:2px solid var(--line)}
+/* quadro */
+.board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.blk{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;display:flex;flex-direction:column;gap:8px;position:relative}
+.blk.wide{grid-column:1/-1}
+.blk .k{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);font-weight:600}
+.blk .t{font-size:17px;font-weight:700;line-height:1.3}
+.blk .d{color:var(--muted);font-size:15px}
+.blk .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.blk .mini{display:flex;gap:4px;position:absolute;top:10px;right:10px}
+.mini button{width:34px;height:34px;border-radius:10px;border:0;background:transparent;color:var(--muted);display:grid;place-items:center}
+.mini button:hover{background:var(--surface2);color:var(--ink)}
+.blk.hero{background:var(--navy);color:#fff;border:0;padding:24px;overflow:hidden}
+.blk.hero .k{color:#9fc1ff}.blk.hero .d{color:#c9d6ea}.blk.hero .t{font-size:clamp(22px,3vw,30px);letter-spacing:-.01em;max-width:30ch}
+.blk.hero .mini button{color:#9fb0c8}.blk.hero .mini button:hover{background:rgb(255 255 255/.1);color:#fff}
+.blk.hero>*{position:relative;z-index:1}
+.blk.hero .t,.blk.hero .d{max-width:calc(100% - 170px)}
+.blk.hero::after{content:"";position:absolute;right:-70px;top:50%;width:220px;height:220px;margin-top:-110px;border-radius:50%;border:26px solid rgb(37 99 235/.35)}
+.blk.hero .mini{position:absolute}
+.blk.hero .btn{position:relative;z-index:1}
+.blk.away{background:var(--pri-soft);border-color:transparent}
+.agent{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--surface2);color:var(--ink)}
+.hero .agent{background:rgb(255 255 255/.12);color:#fff}
+.agent b{width:8px;height:8px;border-radius:50%}
+.due{color:var(--orange);font-weight:700}
+.skel{height:120px;border-radius:var(--r);background:linear-gradient(90deg,var(--surface) 0,var(--surface2) 50%,var(--surface) 100%);background-size:200% 100%;animation:sh 1.1s infinite linear}
+@keyframes sh{to{background-position:-200% 0}}
+/* tutor */
+.tutor{background:var(--surface);border-left:1px solid var(--line);display:flex;flex-direction:column;height:100%}
+.th{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.th select{border:1px solid var(--line);background:var(--surface2);border-radius:10px;padding:6px 8px;font-size:14px;max-width:190px}
+.msgs{flex:1;overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.m{max-width:88%;padding:10px 14px;border-radius:16px;font-size:15px}
+.m.ai{background:var(--ai);border-bottom-left-radius:6px}
+.m.me{background:var(--me);align-self:flex-end;border-bottom-right-radius:6px}
+.m .agent{margin-bottom:6px}
+.note{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.prop{border:1px solid var(--orange);background:var(--orange-soft);border-radius:14px;padding:12px 14px;font-size:15px}
+.prop .acts{display:flex;gap:8px;margin-top:10px}
+.typing{display:flex;gap:4px;padding:14px}.typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:bl 1s infinite}.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes bl{50%{opacity:.25}}
+.chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 18px 10px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 12px;font-size:14px}
+.chip.sel{background:var(--pri);color:var(--on-pri);border-color:transparent}
+.ask{display:flex;gap:8px;padding:12px 18px 18px;border-top:1px solid var(--line)}
+.ask input{flex:1;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);padding:0 14px;font-size:16px}
+.ask button{width:46px;height:46px;border-radius:12px;border:0;background:var(--pri);color:var(--on-pri);display:grid;place-items:center}
+.handle{display:none}
+/* menu, equipe, perfil */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:10px;min-height:150px}
+.tile:hover{border-color:var(--pri)}
+.tile .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--pri-soft);color:var(--pri)}
+.tile .v{font-size:15px;color:var(--muted);margin-top:auto}
+.tile .v strong{color:var(--ink)}
+.team{display:grid;gap:14px}
+.ag{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center}
+.ag .av{grid-row:span 2;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:#fff;font-weight:800}
+.ag .seg{grid-column:1/-1;margin-top:12px}
+.seg{display:inline-flex;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:3px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;border-radius:9px;padding:8px 12px;font-size:14px;font-weight:600;color:var(--muted);min-height:38px}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.12)}
+.log{list-style:none;padding:0;margin:14px 0 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.log li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 16px;border-top:1px solid var(--line)}
+.log li:first-child{border-top:0}
+.log time{font-size:13px;color:var(--muted);white-space:nowrap}
+.log .done{text-decoration:line-through;color:var(--muted)}
+.rows{background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.rows>div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
+.rows>div:first-child{border-top:0}
+.meter{height:10px;border-radius:99px;background:var(--surface2);overflow:hidden;width:160px}.meter i{display:block;height:100%;background:var(--pri);border-radius:99px}
+.sec{margin:28px 0 12px}
+/* foco e boas-vindas: tela cheia */
+#bg3d{position:fixed;inset:0;width:100%;height:100%;z-index:40;display:none;background:radial-gradient(circle at 50% 40%,#1b3a5f,#0b1626 70%)}
+.full{position:fixed;inset:0;z-index:50;display:none;color:#fff;overflow-y:auto}
+.full.on{display:block}
+.fwrap[hidden]{display:none}
+.fwrap .agent{align-self:center}
+.fwrap{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:32px 16px;text-align:center}
+.fwrap p{color:#c9d6ea;margin:0;max-width:40ch}
+.roda{width:min(78vw,340px);aspect-ratio:1;touch-action:none;user-select:none}
+.roda text{fill:#fff}
+.fbar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.full .btn{background:rgb(255 255 255/.1);border-color:rgb(255 255 255/.2);color:#fff}
+.full .btn.pri{background:#4f8df7;color:#08111f;border:0}
+.card{background:rgb(255 255 255/.08);border:1px solid rgb(255 255 255/.16);border-radius:20px;padding:22px;max-width:520px;width:100%;text-align:left}
+.card textarea{width:100%;min-height:86px;border-radius:12px;border:1px solid rgb(255 255 255/.25);background:rgb(0 0 0/.2);padding:12px;font-size:16px;resize:vertical}
+.opt{display:block;width:100%;text-align:left;margin-top:8px;padding:12px 14px;border-radius:12px;border:1px solid rgb(255 255 255/.22);background:rgb(255 255 255/.04);color:#fff;min-height:44px}
+.opt.ok{background:#0f2d25;border-color:#34d399}.opt.no{background:#341a1d;border-color:#f87171}
+.wel .bub{background:rgb(255 255 255/.1);border-radius:18px;padding:14px 16px;max-width:460px;text-align:left}
+.wel .chip{background:rgb(255 255 255/.08);border-color:rgb(255 255 255/.25);color:#fff;min-height:44px}
+.wel .chip.sel{background:#4f8df7;color:#08111f}
+.steps{display:flex;gap:6px}.steps i{width:28px;height:4px;border-radius:4px;background:rgb(255 255 255/.25)}.steps i.f{background:#4f8df7}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 16px;border-radius:12px;display:none;gap:14px;align-items:center;z-index:80;max-width:calc(100vw - 32px);font-size:15px}
+.toast button{background:none;border:0;color:#9fc1ff;font-weight:700}
+.proto{position:fixed;top:10px;right:10px;z-index:90;font-size:13px}
+.proto summary{list-style:none;background:var(--ink);color:var(--bg);border-radius:999px;padding:6px 12px;cursor:pointer;font-weight:600}
+.proto div{position:absolute;right:0;margin-top:6px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:6px;display:grid;min-width:190px;box-shadow:var(--shadow)}
+.proto.l{right:auto;left:88px;top:auto;bottom:12px}.proto.l div{right:auto;left:0;bottom:100%;margin:0 0 6px}
+.proto a{padding:8px 10px;border-radius:8px;color:inherit;text-decoration:none}.proto a:hover{background:var(--surface2)}
+.bnav{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:1100px){
+.proto.l{left:auto;right:10px;top:10px;bottom:auto}.proto.l div{left:auto;right:0;bottom:auto;margin:6px 0 0}
+.app{grid-template-columns:76px minmax(0,1fr)}
+.tutor{position:fixed;right:16px;bottom:16px;width:400px;height:64px;border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);overflow:hidden;z-index:30;transition:height .3s}
+.tutor.open{height:min(640px,calc(100% - 32px))}
+.tutor:not(.open) .msgs,.tutor:not(.open) .chips,.tutor:not(.open) .th{display:none}
+.tutor:not(.open) .ask{border:0;padding:9px}
+.handle{display:block}}
+@media (max-width:720px){
+.tile{min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px}.tile .ic{grid-row:span 2}.tile .v{margin:0}
+.blk.hero::after{display:none}.blk.hero .t,.blk.hero .d{max-width:none}
+.app{grid-template-columns:minmax(0,1fr)}
+.rail{display:none}
+.view{padding:20px 16px 170px}
+.board{grid-template-columns:minmax(0,1fr)}
+.bnav{display:grid;grid-template-columns:repeat(3,1fr);position:fixed;left:0;right:0;bottom:0;z-index:35;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}
+.bnav a{display:grid;justify-items:center;gap:2px;padding:9px 0;color:var(--muted);text-decoration:none;font-size:12px;font-weight:600}
+.bnav a[aria-current]{color:var(--pri)}
+.tutor{left:8px;right:8px;width:auto;bottom:70px}
+.tutor.open{height:calc(100% - 90px)}
+.toast{bottom:150px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<details class="proto l"><summary>Protótipo · telas</summary><div>
+<a href="#boas-vindas">Boas-vindas</a><a href="#hoje">Hoje</a><a href="#menu">Menu</a><a href="#equipe">Equipe</a><a href="#perfil">Perfil</a><a href="#foco">Sessão de foco</a></div></details>
+
+<div class="app">
+<nav class="rail" aria-label="Navegação">
+<div class="logo" aria-hidden="true">E</div>
+<a href="#hoje" data-nav="hoje"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Hoje</a>
+<a href="#menu" data-nav="menu"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Menu</a>
+<a href="#perfil" data-nav="perfil"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Perfil</a>
+</nav>
+
+<main id="main">
+<section class="view" id="v-hoje" aria-labelledby="h-hoje">
+<div class="top">
+<div><h1 id="h-hoje">Bom dia, Ana</h1><p class="sub" id="today"></p></div>
+<div class="streak" title="Sequência: dias seguidos com Sessão de foco"><div class="dots" id="dots"></div><span>6 dias seguidos</span></div>
+</div>
+<div class="top" style="margin-bottom:14px;align-items:center">
+<h2>Quadro do dia</h2>
+<button class="btn sm" id="redo"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Refazer meu dia</button>
+</div>
+<div class="board" id="board"></div>
+<p class="note" style="margin-top:16px">Exemplo com dados fictícios de uma aluna de Ciência da Computação.</p>
+</section>
+
+<section class="view" id="v-menu" aria-labelledby="h-menu">
+<div class="top"><div><h1 id="h-menu">Menu</h1><p class="sub">Tudo do seu curso, com o que importa agora.</p></div></div>
+<div class="grid" id="tiles"></div>
+</section>
+
+<section class="view" id="v-equipe" aria-labelledby="h-equipe">
+<div class="top"><div><h1 id="h-equipe">Equipe</h1><p class="sub">Quem trabalha para você e o que cada um pode fazer sozinho.</p></div>
+<a class="btn sm" href="#menu">Voltar ao Menu</a></div>
+<div class="rows" style="margin-bottom:14px"><div><div><strong>Modo geral</strong><div class="note">Vale para quem não tem um modo próprio.</div></div><div class="seg" data-agent="geral"></div></div></div>
+<div class="team" id="team"></div>
+<h2 class="sec">Registro</h2>
+<p class="note">Tudo o que os agentes fizeram sozinhos. Dá para desfazer por 24 horas.</p>
+<ul class="log" id="log"></ul>
+<p class="note" style="margin-top:14px">Nunca, em nenhum modo: apagar dados, mexer em notas, pesos ou conta, entregar trabalho no LEX ou escrever o trabalho final por você.</p>
+</section>
+
+<section class="view" id="v-perfil" aria-labelledby="h-perfil">
+<div class="top"><div><h1 id="h-perfil">Perfil</h1><p class="sub">Ana Ribeiro · Ciência da Computação, 3º semestre</p></div></div>
+<div class="rows">
+<div><div><strong>Cota de hoje</strong><div class="note">Uso de IA dos seus agentes. Acabou, o quadro volta ao básico.</div></div><div style="display:flex;align-items:center;gap:10px"><div class="meter"><i style="width:60%"></i></div><span>60%</span></div></div>
+<div><div><strong>LEX</strong><div class="note">Sincronizado hoje às 07:12</div></div><button class="btn sm">Sincronizar</button></div>
+<div><div><strong>Google Agenda</strong><div class="note">Conectado · eventos só com a sua permissão</div></div><button class="btn sm">Gerenciar</button></div>
+<div><div><strong>Diagnóstico</strong><div class="note">Noite, blocos de 45 min, seg a sex</div></div><a class="btn sm" href="#boas-vindas">Refazer</a></div>
+<div><div><strong>Instalar o app</strong><div class="note">Ícone na tela inicial, abre sem o navegador</div></div><button class="btn sm">Instalar</button></div>
+<div><strong>Sair</strong><button class="btn sm ghost">Sair</button></div>
+</div>
+</section>
+</main>
+
+<aside class="tutor" id="tutor" aria-label="Tutor">
+<div class="th"><div><strong>Tutor</strong><div class="note" id="tsub">Conversa geral · ontem 21:40</div></div>
+<div style="display:flex;gap:6px;align-items:center"><select aria-label="Conversa" id="conv"><option>Geral</option><option>Cálculo I</option><option>Banco de Dados</option><option>+ Nova conversa</option></select>
+<button class="btn sm ghost handle" id="tclose" aria-label="Fechar o Tutor"><svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button></div></div>
+<div class="msgs" id="msgs" aria-live="polite"></div>
+<div class="chips" id="qchips"></div>
+<form class="ask" id="ask"><label class="sr" for="q">Mensagem para o Tutor</label><input id="q" placeholder="Pergunte ao Tutor…" autocomplete="off"><button aria-label="Enviar"><svg class="i" viewBox="0 0 24 24"><path d="m5 12 14-7-5 15-2-6z"/></svg></button></form>
+</aside>
+</div>
+
+<nav class="bnav" aria-label="Navegação">
+<a href="#hoje" data-nav="hoje"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Hoje</a>
+<a href="#menu" data-nav="menu"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Menu</a>
+<a href="#perfil" data-nav="perfil"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Perfil</a>
+</nav>
+
+<canvas id="bg3d" aria-hidden="true"></canvas>
+
+<section class="full wel" id="v-boas-vindas" aria-label="Boas-vindas"><div class="fwrap" id="wel"></div></section>
+
+<section class="full" id="v-foco" aria-label="Sessão de foco"><div class="fwrap" id="frun">
+<div class="note" style="color:#9fc1ff"><span class="agent" style="background:rgb(255 255 255/.12);color:#fff"><b style="background:#f59e0b"></b>Coach de foco</span></div>
+<h1 id="ftitle">Derivadas: regra da cadeia</h1>
+<p id="fhint">Gire a roda para escolher o tempo. Soltou, começou.</p>
+<svg class="roda" id="roda" viewBox="0 0 300 300" role="slider" tabindex="0" aria-label="Minutos da sessão" aria-valuemin="10" aria-valuemax="90" aria-valuenow="45">
+<circle cx="150" cy="150" r="128" fill="none" stroke="rgb(255 255 255/.12)" stroke-width="22"/>
+<path id="arc" fill="none" stroke="#4f8df7" stroke-width="22" stroke-linecap="round"/>
+<g id="ticks"></g>
+<circle id="knob" r="17" fill="#fff"/>
+<circle id="hold" cx="150" cy="150" r="78" fill="none" stroke="#f59e0b" stroke-width="6" stroke-dasharray="490" stroke-dashoffset="490" transform="rotate(-90 150 150)"/>
+<circle cx="150" cy="150" r="72" fill="rgb(255 255 255/.06)" id="center"/>
+<text id="big" x="150" y="160" text-anchor="middle" font-size="54" font-weight="800">45</text>
+<text id="unit" x="150" y="190" text-anchor="middle" font-size="15" fill-opacity=".7">minutos</text>
+</svg>
+<div class="fbar" id="fbar"><button class="btn pri" id="fstart">Começar</button><a class="btn" href="#hoje">Agora não</a></div>
+<label class="note" style="color:#9fb0c8"><input type="checkbox" id="fast"> Acelerar para demonstração (1 min = 1 s)</label>
+</div><div class="fwrap" id="fend" hidden></div></section>
+
+<div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tundo">Desfazer</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const AG={tutor:{n:'Tutor',c:'#2563eb'},org:{n:'Organizador',c:'#0f766e'},prof:{n:'Professor · Cálculo I',c:'#7c3aed'},coach:{n:'Coach de foco',c:'#d97706'}};
+const tag=a=>`<span class="agent"><b style="background:${AG[a].c}"></b>${esc(AG[a].n)}</span>`;
+const I={x:'<path d="M18 6 6 18M6 6l12 12"/>',ok:'<path d="m5 12 5 5 9-10"/>',play:'<path d="M7 4v16l13-8z"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',book:'<path d="M4 4h10a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',users:'<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"/>',list:'<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',q:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"/>'};
+const ic=(k,s='')=>`<svg class="i" viewBox="0 0 24 24" ${s}>${I[k]}</svg>`;
+
+/* ---------- toast com desfazer ---------- */
+let undoFn=null,tt;
+const toast=(msg,undo)=>{$('#tmsg').textContent=msg;undoFn=undo||null;$('#tundo').style.display=undo?'':'none';$('#toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>$('#toast').style.display='none',5000)};
+$('#tundo').onclick=()=>{undoFn&&undoFn();$('#toast').style.display='none'};
+
+/* ---------- Hoje ---------- */
+const d=new Date();
+$('#today').textContent=d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase());
+$('#dots').innerHTML=['f','f','f','f','r','f','f'].map(c=>`<i class="${c}"></i>`).join('');
+const BLOCKS=[
+{id:'hero',cls:'hero wide',a:'org',k:'Destaque do dia',t:'Prova de Cálculo I no sábado. Hoje: regra da cadeia, 45 minutos.',d:'Você errou 2 de 3 nesse tópico no último quiz. Uma sessão hoje e uma revisão curta amanhã fecham o conteúdo.',act:'<a class="btn pri" href="#foco">'+ic('play')+'Começar Sessão de foco</a>'},
+{id:'away',cls:'away wide',a:'org',k:'Enquanto você estava fora',t:'Chegou o Trabalho 2 de Banco de Dados. Movi 2 tarefas de Física para sexta.',d:'Feito no modo Auto, às 07:14.',act:'<button class="btn sm" data-undo="away">Desfazer</button><a class="btn sm ghost" href="#equipe">Ver no Registro</a>'},
+{id:'next',a:'org',k:ic('list')+'Próxima tarefa',t:'Modelo ER do Trabalho 2, etapa 1',d:'Prazo interno: sábado · prazo real: <span class="due">terça, 23:59</span>',act:'<button class="btn sm">Abrir</button>'},
+{id:'aula',a:'org',k:ic('cal')+'Aula de hoje',t:'Física I · 19:00, sala B204',d:'Material novo no LEX: Lista 7, Dinâmica.',act:'<button class="btn sm">Ver material</button>'},
+{id:'quiz',a:'prof',k:ic('q')+'Quiz',t:'Cálculo I: 3 perguntas de derivadas',d:'Uns 3 minutos. Bom para depois da sessão.',act:'<a class="btn sm" href="#foco" data-quiz>Fazer agora</a>'},
+{id:'recado',a:'tutor',k:'Recado do Tutor',t:'Semana pesada, mas dá.',d:'Se a quinta apertar, me diga "estou sem tempo hoje" que eu reorganizo o resto com você.',act:''}];
+let blocks=BLOCKS.slice(),hidden=[];
+const blockHTML=b=>`<article class="blk ${b.cls||''}" data-id="${b.id}">
+<div class="mini">${b.id==='away'?'':`<button title="Feito" aria-label="Marcar como feito" data-done="${b.id}">${ic('ok')}</button>`}<button title="Hoje não" aria-label="Dispensar hoje" data-skip="${b.id}">${ic('x')}</button></div>
+<div class="k">${b.k}</div>${tag(b.a)}<div class="t">${b.t}</div><div class="d">${b.d}</div>${b.act?`<div class="acts">${b.act}</div>`:''}</article>`;
+const drawBoard=()=>{$('#board').innerHTML=blocks.filter(b=>!hidden.includes(b.id)).map(blockHTML).join('')};
+const pop=()=>RM||gsap.from('#board .blk',{y:18,opacity:0,duration:.45,stagger:.06,ease:'power2.out'});
+drawBoard();
+$('#board').addEventListener('click',e=>{
+ const done=e.target.closest('[data-done]'),skip=e.target.closest('[data-skip]'),un=e.target.closest('[data-undo]');
+ const id=(done||skip)?.dataset.done||(done||skip)?.dataset.skip;
+ if(id){const el=e.target.closest('.blk');const go=()=>{hidden.push(id);drawBoard()};
+  RM?go():gsap.to(el,{scale:.96,opacity:0,duration:.25,onComplete:go});
+  toast(done?'Feito. O Organizador já tirou isso do seu plano.':'Dispensado. O Organizador vai levar isso em conta no próximo quadro.',()=>{hidden=hidden.filter(x=>x!==id);drawBoard()})}
+ if(un){log[0].undone=true;drawLog();hidden.push('away');drawBoard();toast('Desfeito. As 2 tarefas de Física voltaram para quinta.')}
+ if(e.target.closest('[data-quiz]'))quizOnly=true;
+});
+$('#redo').onclick=()=>{
+ $('#board').innerHTML='<div class="skel wide" style="grid-column:1/-1"></div><div class="skel"></div><div class="skel"></div>';
+ addMsg({a:'org',t:'Refazendo seu dia com o que mudou desde cedo…'});
+ setTimeout(()=>{const [h,...r]=BLOCKS;blocks=[h,...r.sort(()=>Math.random()-.5)];hidden=[];drawBoard();pop()},1100)};
+
+/* ---------- Tutor ---------- */
+const msgs=[
+{a:'tutor',t:'Bom dia! Montei seu quadro: o foco de hoje é Cálculo, por causa da prova de sábado.'},
+{me:1,t:'posso estudar só 1h hoje'},
+{a:'org',t:'Entendido: 1 hora hoje. Deixei a Sessão de Cálculo (45 min) e um quiz curto. Física foi para sexta.'},
+{note:'Organizador atualizou o plano (modo Auto) · <a href="#equipe">Registro</a>'},
+{prop:1,a:'org',t:'Quer que eu crie <strong>Prova de Cálculo I</strong> no seu Google Agenda, sábado às 10:00?',sub:'Sair do app é uma ação maior: preciso do seu sim.'}];
+const addMsg=m=>{msgs.push(m);drawMsgs()};
+const drawMsgs=()=>{$('#msgs').innerHTML=msgs.map((m,i)=>m.note?`<div class="note">${ic('ok','style="width:16px;height:16px"')}${m.note}</div>`
+ :m.typing?'<div class="m ai typing"><i></i><i></i><i></i></div>'
+ :m.prop?`<div class="prop">${tag(m.a)}<div style="margin-top:6px">${m.t}</div><div class="note">${esc(m.sub)}</div>${m.res?`<div class="note" style="margin-top:8px">${esc(m.res)}</div>`:`<div class="acts"><button class="btn sm pri" data-yes="${i}">Criar evento</button><button class="btn sm" data-no="${i}">Agora não</button></div>`}</div>`
+ :`<div class="m ${m.me?'me':'ai'}">${m.me?'':tag(m.a)+'<br>'}${m.me?esc(m.t):m.t}</div>`).join('');$('#msgs').scrollTop=1e6};
+drawMsgs();
+$('#msgs').addEventListener('click',e=>{const y=e.target.closest('[data-yes]'),n=e.target.closest('[data-no]');
+ if(y){msgs[y.dataset.yes].res='Confirmado. Evento criado no Google Agenda.';drawMsgs()}
+ if(n){msgs[n.dataset.no].res='Tudo bem, não criei nada.';drawMsgs()}});
+const QUICK=['Me explica regra da cadeia','Estou sem tempo hoje','O que vence esta semana?'];
+const REPLY={
+'regra':{a:'prof',t:'Pense em camadas: derive a de fora mantendo a de dentro, e multiplique pela derivada da de dentro.<br><br>Ex.: (3x+1)⁵ → 5(3x+1)⁴ · 3. Quer que eu monte 3 exercícios desse tipo?'},
+'tempo':{a:'org',t:'Sem problema. Tirei a sessão de hoje e encaixei amanhã às 19:30. A prova continua coberta: 2 sessões até sábado.'},
+'vence':{a:'org',t:'Esta semana: <strong>Lista 6 de Cálculo</strong> (sexta) e a etapa 1 do <strong>Trabalho 2 de BD</strong> (prazo interno sábado). Nada atrasado.'}};
+$('#qchips').innerHTML=QUICK.map(q=>`<button class="chip" type="button">${esc(q)}</button>`).join('');
+$('#qchips').onclick=e=>{const c=e.target.closest('.chip');if(c)send(c.textContent)};
+const send=t=>{if(!t.trim())return;addMsg({me:1,t});msgs.push({typing:1});drawMsgs();
+ const k=Object.keys(REPLY).find(k=>t.toLowerCase().includes(k));
+ setTimeout(()=>{msgs.pop();addMsg(k?REPLY[k]:{a:'tutor',t:'Boa pergunta. No app de verdade eu passaria isso para o agente certo. Aqui no protótipo, experimente um dos atalhos abaixo.'})},900)};
+$('#ask').onsubmit=e=>{e.preventDefault();openTutor(true);send($('#q').value);$('#q').value=''};
+const tutor=$('#tutor');
+const openTutor=o=>{tutor.classList.toggle('open',o)};
+$('#q').addEventListener('focus',()=>openTutor(true));
+$('#tclose').onclick=()=>openTutor(false);
+$('#conv').onchange=e=>{const v=e.target.value;$('#tsub').textContent=v==='+ Nova conversa'?'Nova conversa · começa com o Handoff da anterior':'Conversa '+v.toLowerCase();
+ if(v==='+ Nova conversa'){msgs.length=0;addMsg({note:'Handoff: “estávamos revisando derivadas; ficou o exercício 4 da Lista 6”.'});addMsg({a:'tutor',t:'Continuando de onde paramos: quer fazer o exercício 4 junto?'})}};
+
+/* ---------- Menu ---------- */
+const TILES=[['book','Disciplinas','<strong>4</strong> disciplinas · <strong>3</strong> a fazer'],['cal','Aulas','Próxima: <strong>Física I, 19:00</strong>'],['list','Plano de estudos','<strong>7</strong> tarefas nesta semana'],['cal','Calendário','Prova de Cálculo <strong>sábado</strong>'],['chart','Progresso','<strong>5h 10min</strong> estudadas nesta semana'],['users','Equipe','3 agentes · modo <strong id="tmode">Auto</strong>','#equipe']];
+$('#tiles').innerHTML=TILES.map(([i,n,v,h])=>`<a class="tile" href="${h||'#menu'}"><span class="ic">${ic(i)}</span><h2>${n}</h2><div class="v">${v}</div></a>`).join('');
+
+/* ---------- Equipe ---------- */
+const MODES=['Perguntar','Auto','Só sugerir'];
+const TEAM=[['org','O','Organizador','Plano, metas, prazos e o seu Quadro do dia.','geral'],['prof','P','Professores','Um por disciplina: explica, cria quizzes e lembra das suas dificuldades.','geral'],['coach','C','Coach de foco','Sessões de foco e a sua sequência.','geral']];
+let mode={geral:'Auto'};
+const seg=k=>MODES.concat(k==='geral'?[]:['Igual ao geral']).map(m=>`<button aria-pressed="${(mode[k]||'Igual ao geral')===m}" data-m="${m}">${m}</button>`).join('');
+const drawTeam=()=>{document.querySelector('.seg[data-agent=geral]').innerHTML=seg('geral');
+ $('#team').innerHTML=TEAM.map(([a,l,n,t])=>`<div class="ag"><span class="av" style="background:${AG[a].c}">${l}</span><strong>${n}</strong><span class="note">${t}</span><div class="seg" data-agent="${a}">${seg(a)}</div></div>`).join('');
+ const t=document.getElementById('tmode');if(t)t.textContent=mode.geral};
+document.addEventListener('click',e=>{const b=e.target.closest('.seg button');if(!b)return;const k=b.parentElement.dataset.agent;
+ if(b.dataset.m==='Igual ao geral')delete mode[k];else mode[k]=b.dataset.m;drawTeam();
+ toast(b.dataset.m==='Auto'?'Auto: age sozinho e só pergunta antes de ações maiores.':b.dataset.m==='Perguntar'?'Perguntar: toda mudança vira uma proposta para você aprovar.':b.dataset.m==='Só sugerir'?'Só sugerir: não altera nada, só monta o quadro e dá recados.':'Usa o modo geral.')});
+const log=[{a:'org',t:'Moveu 2 tarefas de Física para sexta (chegou o Trabalho 2 de BD)',w:'hoje 07:14'},{a:'prof',t:'Criou o Quiz de derivadas a partir da Lista 6',w:'hoje 07:15'},{a:'org',t:'Criou a meta "Revisar limites laterais"',w:'ontem 21:52'},{a:'coach',t:'Registrou 45 min de Cálculo I (Sessão de foco)',w:'ontem 21:30'}];
+const drawLog=()=>{$('#log').innerHTML=log.map((l,i)=>`<li>${tag(l.a)}<span class="${l.undone?'done':''}">${esc(l.t)}<br><time>${esc(l.w)}</time></span>${l.undone?'<span class="note">Desfeito</span>':`<button class="btn sm" data-lu="${i}">Desfazer</button>`}</li>`).join('')};
+$('#log').onclick=e=>{const b=e.target.closest('[data-lu]');if(!b)return;log[b.dataset.lu].undone=true;drawLog();if(b.dataset.lu==='0'){hidden.push('away');drawBoard()}toast('Desfeito.')};
+drawTeam();drawLog();
+
+/* ---------- fundo 3D ---------- */
+const cv=$('#bg3d');let three=null,raf=0;
+const init3d=()=>{if(three||!window.THREE)return;try{
+ const r=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});r.setPixelRatio(Math.min(devicePixelRatio,2));
+ const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,1,.1,100);cam.position.z=7;
+ const g=new THREE.IcosahedronGeometry(2.3,5),pts=new THREE.Points(g,new THREE.PointsMaterial({color:0x4f8df7,size:.035,transparent:true,opacity:.85}));
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(3.1,.012,8,160),new THREE.MeshBasicMaterial({color:0xf59e0b,transparent:true,opacity:.18}));ring.rotation.x=1.2;
+ sc.add(pts,ring);three={r,sc,cam,pts,ring}}catch(e){three=null}};
+const size3d=()=>{if(!three)return;const w=innerWidth,h=innerHeight;three.r.setSize(w,h,false);three.cam.aspect=w/h;three.cam.updateProjectionMatrix()};
+const loop=t=>{const{r,sc,cam,pts,ring}=three;const s=1+Math.sin(t/1000*Math.PI/2.5)*.06;pts.scale.set(s,s,s);pts.rotation.y=t/9000;ring.rotation.z=t/7000;r.render(sc,cam);raf=requestAnimationFrame(loop)};
+const show3d=on=>{cv.style.display=on?'block':'none';cancelAnimationFrame(raf);if(!on)return;init3d();if(!three)return;size3d();RM?(loop(0),cancelAnimationFrame(raf)):raf=requestAnimationFrame(loop)};
+addEventListener('resize',size3d);
+
+/* ---------- Boas-vindas ---------- */
+const W=[
+{t:'Oi, Ana! Eu sou o seu Tutor. Vou cuidar do seu dia junto com uma pequena equipe. Começamos trazendo suas matérias do LEX?',o:['Conectar o LEX','Prefiro cadastrar conversando'],key:'lex'},
+{t:'Pronto: 4 disciplinas, 12 aulas e 3 trabalhos importados. Agora, quando você costuma estudar?',o:['Manhã','Tarde','Noite'],key:'quando'},
+{t:'E quanto tempo você aguenta focado de uma vez?',o:['25 min','45 min','60 min'],key:'bloco'},
+{t:'Montei sua primeira semana. Última coisa: quer que eu e a equipe cuidemos das coisas sozinhos, ou prefere aprovar tudo?',o:['Auto (recomendado)','Perguntar sempre','Só sugerir'],key:'modo'}];
+let ws=0,wa={};
+const drawWel=()=>{const s=W[ws];$('#wel').innerHTML=`<div class="steps">${W.map((_,i)=>`<i class="${i<=ws?'f':''}"></i>`).join('')}</div>
+<span class="agent" style="background:rgb(255 255 255/.12);color:#fff"><b style="background:#4f8df7"></b>Tutor</span>
+<div class="bub">${esc(s.t)}</div><div class="fbar">${s.o.map(o=>`<button class="chip" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>
+<button class="btn ghost sm" id="wskip">${ws===W.length-1?'Pular e entrar':'Pular este passo'}</button>`;
+ RM||gsap.from('#wel>*',{y:16,opacity:0,stagger:.08,duration:.4})};
+$('#wel').onclick=e=>{const o=e.target.closest('[data-o]');if(!o&&!e.target.closest('#wskip'))return;
+ if(o){wa[W[ws].key]=o.dataset.o;o.classList.add('sel')}
+ const next=()=>{if(ws<W.length-1){ws++;drawWel()}else{if(wa.modo){mode.geral=wa.modo.split(' ')[0]==='Perguntar'?'Perguntar':wa.modo.startsWith('Só')?'Só sugerir':'Auto';drawTeam()}location.hash='hoje';toast('Tudo pronto. Seu Quadro do dia está montado.')}};
+ setTimeout(next,o?350:0)};
+
+/* ---------- Sessão de foco: a Roda ---------- */
+const C=150,R=128,A0=-150,SPAN=300;
+const pol=(deg,r=R)=>{const a=(deg-90)*Math.PI/180;return[C+r*Math.cos(a),C+r*Math.sin(a)]};
+const arcPath=(a1,a2)=>{if(a2-a1<.5)return'';const[x1,y1]=pol(a1),[x2,y2]=pol(a2);return`M${x1} ${y1}A${R} ${R} 0 ${a2-a1>180?1:0} 1 ${x2} ${y2}`};
+const m2a=m=>A0+(m-10)/80*SPAN;
+$('#ticks').innerHTML=Array.from({length:17},(_,i)=>{const m=10+i*5,[x1,y1]=pol(m2a(m),100),[x2,y2]=pol(m2a(m),m%15?106:110);return`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgb(255 255 255/${m%15?.3:.7})" stroke-width="2"/>`}).join('');
+const F={min:45,state:'idle',left:0,total:0,exits:0,last:0,tm:0};
+const drawRoda=(min=F.min)=>{const a=m2a(Math.max(10,Math.min(90,min)));$('#arc').setAttribute('d',arcPath(A0,a));const[x,y]=pol(a);$('#knob').setAttribute('cx',x);$('#knob').setAttribute('cy',y)};
+const setMin=m=>{F.min=Math.max(10,Math.min(90,Math.round(m/5)*5));$('#big').textContent=F.min;$('#roda').setAttribute('aria-valuenow',F.min);drawRoda()};
+const roda=$('#roda');let drag=null;
+const angleOf=e=>{const b=roda.getBoundingClientRect();let a=Math.atan2(e.clientY-b.top-b.height/2,e.clientX-b.left-b.width/2)*180/Math.PI+90;if(a>180)a-=360;return a};
+roda.addEventListener('pointerdown',e=>{if(e.target.id==='center'||e.target.id==='big'||e.target.id==='unit'){if(F.state==='run')holdStart();return}
+ if(F.state!=='idle')return;drag={moved:false};roda.setPointerCapture(e.pointerId)});
+roda.addEventListener('pointermove',e=>{if(!drag)return;const a=Math.max(A0,Math.min(A0+SPAN,angleOf(e)));drag.moved=true;setMin(10+(a-A0)/SPAN*80)});
+roda.addEventListener('pointerup',()=>{holdEnd();if(drag&&drag.moved)start();drag=null});
+roda.addEventListener('pointercancel',()=>{holdEnd();drag=null});
+roda.addEventListener('keydown',e=>{if(F.state!=='idle')return;if(['ArrowUp','ArrowRight'].includes(e.key))setMin(F.min+5);if(['ArrowDown','ArrowLeft'].includes(e.key))setMin(F.min-5);if(e.key==='Enter')start()});
+$('#fstart').onclick=()=>start();
+const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+const start=()=>{F.state='run';F.total=F.left=F.min*60;F.exits=0;F.last=performance.now();
+ $('#fhint').textContent='Segure o centro da roda por 3 segundos para destravar e sair.';$('#fbar').style.display='none';$('#unit').textContent='restantes';
+ document.documentElement.requestFullscreen?.().catch(()=>{});
+ RM||gsap.from('#roda',{scale:.94,duration:.5,ease:'back.out(2)'});tick()};
+const tick=()=>{if(F.state!=='run')return;const now=performance.now(),dt=(now-F.last)/1000*($('#fast').checked?60:1);F.last=now;F.left=Math.max(0,F.left-dt);
+ $('#big').textContent=fmt(F.left);drawRoda(10+(F.left/60-0)*(F.min-10)/F.min);
+ if(F.left<=0)return finish(false);F.tm=requestAnimationFrame(tick)};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&F.state==='run')F.exits++});
+let holdTw=null;
+const holdStart=()=>{if(RM){holdTw=setTimeout(()=>finish(true),3000);return}holdTw=gsap.to('#hold',{attr:{'stroke-dashoffset':0},duration:3,ease:'none',onComplete:()=>finish(true)})};
+const holdEnd=()=>{if(!holdTw)return;if(RM)clearTimeout(holdTw);else{holdTw.kill();gsap.to('#hold',{attr:{'stroke-dashoffset':490},duration:.3})}holdTw=null};
+let quizOnly=false;
+const QZ=[{q:'Qual a derivada de (3x + 1)⁵?',o:['5(3x + 1)⁴','15(3x + 1)⁴','5(3x)⁴ · 1'],c:1},{q:'d/dx de sen(x²) é…',o:['cos(x²)','2x · cos(x²)','2x · sen(x²)'],c:1},{q:'Na regra da cadeia, (f∘g)′(x) =',o:['f′(x) · g′(x)','f′(g(x)) · g′(x)','f(g′(x))'],c:1}];
+const end=h=>{$('#frun').hidden=true;$('#fend').hidden=false;$('#fend').innerHTML=h;RM||gsap.from('#fend>*',{y:18,opacity:0,stagger:.08})};
+const finish=early=>{F.state='end';cancelAnimationFrame(F.tm);if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
+ const mins=Math.max(1,Math.round((F.total-F.left)/60));
+ end(`<span class="agent" style="background:rgb(255 255 255/.12);color:#fff"><b style="background:#f59e0b"></b>Coach de foco</span>
+<h1>${early?'Sessão encerrada antes':'Sessão completa'}: ${mins} min</h1>
+<p>${F.exits?`Você saiu do app ${F.exits} ${F.exits>1?'vezes':'vez'}. Ontem foram 3.`:'Você não saiu do app nenhuma vez. Sequência: 7 dias.'} Registrei ${mins} min de Cálculo I.</p>
+<div class="card"><label for="learn"><strong>O que você aprendeu?</strong></label><p class="note" style="color:#9fb0c8;margin:4px 0 10px">Uma frase basta. O Professor usa isso para decidir o que revisar.</p>
+<textarea id="learn" placeholder="Ex.: que preciso multiplicar pela derivada de dentro"></textarea>
+<div class="fbar" style="justify-content:flex-start;margin-top:12px"><button class="btn pri" id="toquiz">Fazer o quiz (3 perguntas)</button><a class="btn" href="#hoje">Voltar para Hoje</a></div></div>`);
+ $('#toquiz').onclick=()=>quiz(0,0)};
+const quiz=(i,score)=>{if(i===QZ.length){end(`<span class="agent" style="background:rgb(255 255 255/.12);color:#fff"><b style="background:#7c3aed"></b>Professor · Cálculo I</span><h1>${score} de ${QZ.length}</h1><p>${score===QZ.length?'Regra da cadeia dominada. Tirei a revisão de amanhã do plano.':'Quase. Guardei os erros: amanhã entra uma revisão de 15 min de regra da cadeia.'}</p><a class="btn pri" href="#hoje">Voltar para Hoje</a>`);return}
+ const z=QZ[i];end(`<span class="agent" style="background:rgb(255 255 255/.12);color:#fff"><b style="background:#7c3aed"></b>Professor · Cálculo I</span><div class="steps">${QZ.map((_,k)=>`<i class="${k<=i?'f':''}"></i>`).join('')}</div><div class="card"><strong>${esc(z.q)}</strong>${z.o.map((o,k)=>`<button class="opt" data-k="${k}">${esc(o)}</button>`).join('')}</div>`);
+ $('#fend').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;$('#fend').onclick=null;const ok=+b.dataset.k===z.c;b.classList.add(ok?'ok':'no');if(!ok)$(`.opt[data-k="${z.c}"]`).classList.add('ok');setTimeout(()=>quiz(i+1,score+ok),800)}};
+const resetFoco=()=>{if(F.state==='run')return;F.state='idle';$('#fend').hidden=true;$('#fend').onclick=null;$('#frun').hidden=false;
+ $('#fbar').style.display='';$('#unit').textContent='minutos';$('#fhint').textContent='Gire a roda para escolher o tempo. Soltou, começou.';$('#hold').setAttribute('stroke-dashoffset',490);
+ setMin(45);if(quizOnly){quizOnly=false;quiz(0,0)}};
+
+/* ---------- rotas ---------- */
+const ROUTES=['hoje','menu','equipe','perfil','foco','boas-vindas'];
+const route=()=>{const r=ROUTES.includes(location.hash.slice(1))?location.hash.slice(1):'hoje';
+ document.querySelectorAll('.view,.full').forEach(v=>v.classList.toggle('on',v.id==='v-'+r));
+ const nav=r==='equipe'?'menu':r;document.querySelectorAll('[data-nav]').forEach(a=>a.toggleAttribute('aria-current',a.dataset.nav===nav));
+ show3d(r==='foco'||r==='boas-vindas');
+ if(r==='foco')resetFoco();
+ if(r==='boas-vindas'){ws=0;wa={};drawWel()}
+ if(r==='hoje')pop();
+ if(r!=='foco'&&F.state==='run'){cancelAnimationFrame(F.tm);F.state='idle'}
+ document.querySelector('.proto').open=false;$('#main').scrollTop=0};
+addEventListener('hashchange',route);route();
+}
+</script>
+</body>
+</html>
