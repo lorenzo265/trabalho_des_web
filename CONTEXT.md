@@ -52,6 +52,18 @@ _Evite:_ comando, mutação, atualização direta.
 O que o Tutor sugere mudar (ações de estudo ou um Ajuste do plano). Ele propõe, o aluno confirma, e só então se aplica. Estados: `pending` (espera o aluno), `applied`, `rejected`, `expired` (passou de 24 h, `PROPOSAL_TTL_HOURS`) e `failed` (a confirmação não pôde ser aplicada e nada foi gravado). A confirmação confere tudo de novo. A IA nunca apaga nem mexe em notas, pesos, sessões de estudo, conta, LEX ou textos do aluno.
 _Evite:_ sugestão, comando da IA, ação automática.
 
+**Conversa** (`chat_threads`)
+Uma conversa com o Tutor, geral ou de uma disciplina. O aluno escolhe a conversa; a tela Hoje abre a última usada.
+_Evite:_ chat, thread (na tela).
+
+**Handoff**
+Resumo curto que o Tutor escreve ao sair de uma Conversa ou abrir uma nova, para a próxima começar de onde a outra parou. É temporário: vale alguns dias e some.
+_Evite:_ resumo da conversa, memória.
+
+**Contexto do assunto**
+Memória permanente do Tutor sobre o aluno numa disciplina (dificuldades, preferências). Toda Conversa daquela disciplina lê. O Tutor a atualiza sem pedir confirmação, porque é texto da IA e não dado do aluno, e avisa numa linha no chat; o aluno vê e pode apagar na tela da disciplina.
+_Evite:_ memória, perfil, notas do Tutor.
+
 ## Navegação
 
 **Menu** (antigo Dashboard / Início)
@@ -69,7 +81,7 @@ O resumo do dia do aluno, montado pelo Tutor a partir da Situação e do Plano: 
 _Evite:_ dashboard, painel, artefato, feed.
 
 **Bloco** (do Quadro do dia)
-Peça de um tipo fixo, de um catálogo do app (destaque do dia, próxima tarefa, prazo, prova, aula, recado do Tutor, quiz, Sessão de foco sugerida). O Tutor escolhe e preenche blocos; não cria tipos novos nem escreve layout.
+Peça de um tipo fixo, de um catálogo do app (destaque do dia, próxima tarefa, prazo, prova, aula, recado do Tutor, atalho para um Quiz, Sessão de foco sugerida). O Tutor escolhe e preenche blocos; não cria tipos novos nem escreve layout.
 _Evite:_ card, widget, componente.
 
 ## Rotina de estudo
@@ -79,8 +91,20 @@ O primeiro uso depois do cadastro, conduzido pelo Tutor em conversa: conectar o 
 _Evite:_ tour, onboarding (na tela), cadastro.
 
 **Sessão de foco**
-Ritual de estudo cronometrado: o Tutor abre a sessão, o aluno estuda, e no fim o Tutor pergunta o que ele aprendeu. Ao terminar, grava uma sessão de estudo com os minutos cumpridos (inclusive se interrompida). Não confundir com a sessão de estudo, que é só o registro de minutos por disciplina.
+Ritual de estudo cronometrado em tela cheia, sem nada do app que distraia: o Tutor abre a sessão, o aluno estuda, e no fim o Tutor pergunta o que ele aprendeu (a resposta fica com a sessão; atualizar um tópico a partir dela é Proposta). O app conta as saídas do aluno durante a sessão e devolve isso no fim; não bloqueia outros apps do aparelho. Ao terminar, grava uma sessão de estudo com os minutos cumpridos (inclusive se interrompida). Não confundir com a sessão de estudo, que é só o registro de minutos por disciplina.
 _Evite:_ pomodoro, timer.
+
+**Roda**
+O controle da Sessão de foco: girar define os minutos (começa no tamanho de bloco do Diagnóstico, passos de 5, de 10 a 90), soltar inicia, e ela volta conforme o tempo passa.
+_Evite:_ timer, dial, relógio.
+
+**Destravar**
+O gesto para sair de uma Sessão de foco antes do fim (segurar o centro da Roda por 3 s). Sair assim grava os minutos cumpridos.
+_Evite:_ cancelar, desbloquear.
+
+**Quiz**
+Perguntas de múltipla escolha geradas pelo Tutor a partir dos tópicos e materiais de uma disciplina. Aparece no fim de uma Sessão de foco, na tela da disciplina e como atalho no Quadro do dia. Guarda os acertos por tópico.
+_Evite:_ teste, prova, avaliação, flashcard (que é outra coisa, ainda não existe).
 
 **Sequência**
 Dias seguidos com pelo menos uma Sessão de foco concluída. Dias sem estudo previsto no Diagnóstico não quebram a sequência.
