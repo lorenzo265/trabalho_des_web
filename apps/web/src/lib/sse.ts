@@ -1,4 +1,4 @@
-import { chatEventSchema, type ChatEvent, type ChatProposal, type Domain, type Message } from '@edumind/contracts';
+import { chatEventSchema, type ChatEvent, type ChatProposal, type Domain, type Message, type MessageIntent } from '@edumind/contracts';
 import { ApiError, errorFromResponse } from './api';
 import { todayLocal } from './dates';
 
@@ -43,6 +43,8 @@ export async function streamChat(
   content: string,
   handlers: ChatStreamHandlers,
   signal?: AbortSignal,
+  /** Só na conversa de um trabalho (modo trabalho): tentativa, pedido de mais ajuda ou conversa comum. */
+  intent?: MessageIntent,
 ): Promise<void> {
   let res: Response;
   try {
@@ -50,7 +52,7 @@ export async function streamChat(
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-      body: JSON.stringify({ content, today: todayLocal() }),
+      body: JSON.stringify({ content, today: todayLocal(), ...(intent ? { intent } : {}) }),
       signal,
     });
   } catch (e) {

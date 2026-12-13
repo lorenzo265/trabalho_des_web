@@ -23,6 +23,7 @@ export const AI_DATA_FIELDS = [
   { key: 'assignments', text: 'seus trabalhos com prazos e notas' },
   { key: 'grades', text: 'a média atual e quanto falta para a meta' },
   { key: 'plan', text: 'o resultado do seu diagnóstico de estudo e o plano de estudos de hoje' },
+  { key: 'brief', text: 'o enunciado do trabalho, se você o colou na trilha, e o degrau da Escada de dicas' },
   { key: 'materials', text: 'trechos dos materiais da disciplina que se parecem com a sua pergunta' },
   { key: 'history', text: 'as últimas mensagens da conversa' },
   {

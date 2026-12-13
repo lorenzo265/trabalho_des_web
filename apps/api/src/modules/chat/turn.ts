@@ -1,15 +1,16 @@
-import type { ChatEvent, StudyLevel } from '@edumind/contracts';
+import type { ChatEvent, MessageIntent, StudyLevel } from '@edumind/contracts';
 import type { Clock } from '../../clock';
 import { all, insert, one, run, type Db } from '../../db/db';
 import type { MessageRow, ThreadRow } from '../../db/rows';
 import { toMessage } from '../../lib/mappers';
 import { studyPlanContext } from '../plan/repo';
 import { DomainError } from '../../lib/errors';
-import { acceptsProposals, LlmError, type LlmClient, type ProposalRequest, type TutorRequest } from './llm';
+import { acceptsProposals, LlmError, type LlmClient, type ProposalRequest, type TutorRequest, type WorkContext } from './llm';
 import { materialsForPrompt } from './materials-context';
 import { createProposal, proposalRefs } from '../proposals';
 import { loadStudentSituation, studentToday } from '../situation';
 import { studyDataFrom } from './study-context';
+import { prepareWorkTurn, WORK_MAX_CHARS, WORK_TRUNCATED } from '../track/work';
 
 /**
  * Um turno do Professor Tutor: o aluno pergunta, o Tutor responde.
@@ -31,8 +32,12 @@ export interface TutorTurnInput {
   /** Só id, nome e nível são lidos; do nome vai só o primeiro (o e-mail nunca entra no pedido). */
   student: { id: number; name: string; level: StudyLevel };
   /** Conversa já conferida como do aluno (a rota responde 404 antes). */
-  thread: Pick<ThreadRow, 'id' | 'subject_id' | 'subject_name' | 'title'>;
+  thread: Pick<ThreadRow, 'id' | 'subject_id' | 'subject_name' | 'title'> & { assignment_id?: number | null };
   question: string;
+  /** Só no modo trabalho (conversa de um trabalho): tentativa, pedido de mais ajuda ou conversa comum. */
+  intent?: MessageIntent;
+  /** O turno respondeu sem chamar a IA (recusa, tentativa pedida, encaminhamento, Sem IA): a rota devolve a pergunta ao teto do dia. */
+  onFreeTurn?: () => void;
   /** Data local do aluno (AAAA-MM-DD); sem ela, a data de America/Sao_Paulo pelo relógio. */
   today?: string;
   signal?: AbortSignal;
@@ -66,15 +71,37 @@ export async function* runTutorTurn(deps: TutorTurnDeps, input: TutorTurnInput):
   }
   yield { event: 'user', data: toMessage(userMessage) };
 
+  // Modo trabalho: antes de qualquer IA, a política, a recusa e a Escada de dicas (módulo track/work.ts, regras puras e testadas).
+  let work: WorkContext | undefined;
+  if (thread.assignment_id) {
+    const prepared = prepareWorkTurn(db, { userId: input.student.id, assignmentId: thread.assignment_id, question: input.question, intent: input.intent, now: clock().toISOString() });
+    if (prepared.kind === 'free') {
+      input.onFreeTurn?.();
+      yield { event: 'token', data: { t: prepared.text } };
+      yield { event: 'done', data: toMessage(addMessage('assistant', prepared.text)) };
+      return;
+    }
+    work = prepared.work;
+  }
+
   let text = '';
   let failure: LlmError | null = null;
   let proposalRequest: ProposalRequest | null = null;
   try {
-    const request = buildRequest(db, input, clock, llm);
+    const request = buildRequest(db, input, clock, llm, work);
     for await (const piece of llm.stream(request, signal)) {
       if (typeof piece !== 'string') {
-        proposalRequest ??= piece.proposal; // no máximo uma proposta por turno
+        if (!work) proposalRequest ??= piece.proposal; // no máximo uma proposta por turno; o modo trabalho não tem proposta
         continue;
+      }
+      // Camada estrutural do modo trabalho: resposta curta. Passou do limite, corta e para de ler a IA.
+      if (work && text.length + piece.length > WORK_MAX_CHARS) {
+        const room = piece.slice(0, Math.max(0, WORK_MAX_CHARS - text.length));
+        const part = room.includes(' ') || !text ? room.replace(/\s+\S*$/, '') : '';
+        const tail = `${part}${WORK_TRUNCATED}`;
+        text += tail;
+        yield { event: 'token', data: { t: tail } };
+        break;
       }
       text += piece;
       yield { event: 'token', data: { t: piece } };
@@ -132,7 +159,7 @@ function makeProposal(deps: TutorTurnDeps, input: TutorTurnInput, req: ProposalR
  * só nos modos que aceitam propostas, os ids para propor mudanças. O que entra aqui é o que `AI_DATA_FIELDS`
  * (packages/contracts) lista ao aluno: quem acrescentar uma seção acrescenta o item lá (apps/api/test/ai-data-fields.test.ts).
  */
-function buildRequest(db: Db, input: TutorTurnInput, clock: Clock, llm: LlmClient): TutorRequest {
+function buildRequest(db: Db, input: TutorTurnInput, clock: Clock, llm: LlmClient, work?: WorkContext): TutorRequest {
   const { student, thread } = input;
   // Uma leitura da Situação do aluno por turno: o contexto do Tutor e o plano de hoje usam a mesma.
   const situation = loadStudentSituation(db, student.id, studentToday(input.today, clock()));
@@ -151,6 +178,7 @@ function buildRequest(db: Db, input: TutorTurnInput, clock: Clock, llm: LlmClien
     study,
     materials,
     history,
-    ...(acceptsProposals(llm.mode) ? { refs: proposalRefs(db, student.id, situation, thread.subject_id) } : {}),
+    // O modo trabalho não propõe nada: sem ids de proposta no pedido (e, no Claude, sem ferramentas).
+    ...(work ? { work } : acceptsProposals(llm.mode) ? { refs: proposalRefs(db, student.id, situation, thread.subject_id) } : {}),
   };
 }

@@ -101,3 +101,32 @@ _Evite:_ Aulas (como nome da página).
 **Proposta** (`apps/api/src/modules/proposals`)
 O que o Tutor sugere mudar (ações de estudo ou um Ajuste do plano). Ele propõe, o aluno confirma, e só então se aplica. Estados: `pending` (espera o aluno), `applied`, `rejected`, `expired` (passou de 24 h, `PROPOSAL_TTL_HOURS`) e `failed` (a confirmação não pôde ser aplicada e nada foi gravado). A confirmação confere tudo de novo. A IA nunca apaga nem mexe em notas, pesos, sessões de estudo, conta, LEX ou textos do aluno.
 _Evite:_ sugestão, comando da IA, ação automática.
+
+**Trilha do trabalho** (`apps/api/src/modules/track`, tabela `work_tracks`, ADR 0005)
+O caminho de um trabalho do enunciado até a entrega, em sete etapas que o aluno resolve (feita ou pulada). Guarda o enunciado que o aluno colou, a Política de IA e o estado da Escada de dicas. O app nunca produz o texto que o aluno entrega.
+_Evite:_ fluxo, wizard, roteiro do trabalho.
+
+**Etapa** (`work_track_stages`, `TRACK_STAGES`)
+Cada uma das sete partes da Trilha. Sem linha no banco = pendente. Etapa pulada fica registrada como pulada.
+_Evite:_ passo (reservado para o degrau "Passo parcial" da Escada de dicas).
+
+**Escada de dicas** (`hints.ts`, `HINT_LEVELS`)
+Os cinco níveis de ajuda do Tutor no modo trabalho: Pergunta, Pista conceitual, Passo parcial, Exemplo análogo, Encaminhamento. Só sobe depois de uma tentativa nova do aluno; nenhum degrau dá a resposta final; o Encaminhamento não chama a IA.
+_Evite:_ nível de dificuldade, dica (no singular, para o degrau todo).
+
+**Tentativa** (`MessageIntent` = `tentativa`)
+O aluno mostra o que produziu ou tentou. Conta para subir a Escada de dicas e entra no Registro do processo.
+_Evite:_ resposta, envio.
+
+**Política de IA** (`work_tracks.policy`: `sem_ia`, `entender`, `orientar`)
+O que o Tutor pode fazer numa atividade. Por enquanto o aluno escolhe; a meta é o professor definir.
+_Evite:_ permissão, modo.
+
+**Modo trabalho** (conversa com `chat_threads.assignment_id`)
+O Tutor numa conversa de um trabalho: regras próprias (`WORK_RULES`), sem ferramentas, resposta curta e recusa fixa de pedidos de "faz por mim" (`guard.ts`).
+_Evite:_ modo prova, modo estrito.
+
+**Registro do processo** (`work_track_events`)
+O que a trilha lembra do caminho do aluno: contagem de tentativas, dicas por degrau, pedidos recusados e encaminhamentos, mais as etapas. Do aluno; nunca guarda texto dele.
+_Evite:_ histórico, log, relatório.
+

@@ -102,6 +102,8 @@ export function chatRoutes(ctx: Ctx): Router {
     // A IA respondeu algo (texto ou proposta)? Se o turno terminou em erro sem resposta, a pergunta volta ao teto do dia.
     let answered = false;
     let failed = false;
+    // O modo trabalho responde sem IA em alguns casos (recusa, tentativa pedida, encaminhamento, Sem IA): isso não gasta a cota.
+    let free = false;
     try {
       openSse(res);
       res.on('close', () => {
@@ -109,7 +111,7 @@ export function chatRoutes(ctx: Ctx): Router {
       });
       const turn = runTutorTurn(
         { db, llm, clock: ctx.clock },
-        { student: user, thread, question: input.content, today: input.today, signal: abort.signal },
+        { student: user, thread, question: input.content, intent: input.intent, onFreeTurn: () => { free = true; }, today: input.today, signal: abort.signal },
       );
       for await (const event of turn) {
         if (event.event === 'token' || event.event === 'proposal') answered = true;
@@ -121,7 +123,7 @@ export function chatRoutes(ctx: Ctx): Router {
       console.error('[api] falha no turno do tutor:', e);
       sendSse(res, { event: 'error', data: { code: 'ai_unavailable', message: 'O Professor Tutor não conseguiu responder agora. Tente novamente em instantes.' } });
     } finally {
-      if (aiCapped && failed && !answered) ctx.aiDaily.refund(aiKey(user.id));
+      if (aiCapped && (free || (failed && !answered))) ctx.aiDaily.refund(aiKey(user.id));
       ctx.activeStreams.delete(user.id);
       if (!res.writableEnded) res.end();
     }

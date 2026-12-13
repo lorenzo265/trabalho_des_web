@@ -103,6 +103,7 @@ export interface ThreadRow {
   subject_id: number | null;
   subject_name: string | null;
   subject_color: string | null;
+  assignment_id: number | null;
   title: string | null;
   created_at: string;
   updated_at: string;
@@ -202,4 +203,31 @@ export interface MaterialRow {
   error: string | null;
   created_at: string;
   indexed_at: string | null;
+}
+
+export interface WorkTrackRow {
+  id: number;
+  user_id: number;
+  assignment_id: number;
+  brief: string | null;
+  policy: 'sem_ia' | 'entender' | 'orientar';
+  hint_level: number;
+  attempts_since_hint: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WorkTrackStageRow {
+  track_id: number;
+  stage: number;
+  status: 'feita' | 'pulada';
+  at: string;
+}
+
+export interface WorkTrackEventRow {
+  id: number;
+  track_id: number;
+  kind: 'tentativa' | 'dica' | 'pedido_recusado' | 'encaminhamento';
+  level: number | null;
+  at: string;
 }

@@ -7,6 +7,8 @@ export const threadSchema = z.object({
   subjectId: z.number().int().nullable(),
   subjectName: z.string().nullable(),
   subjectColor: z.string().nullable(),
+  /** Trabalho a que a conversa pertence (modo trabalho do Tutor, Trilha do trabalho); `null` nas conversas comuns. */
+  assignmentId: z.number().int().nullable().default(null),
   title: z.string().nullable(),
   createdAt: isoDateTime,
   updatedAt: isoDateTime,
@@ -30,8 +32,16 @@ export const messageSchema = z.object({
 });
 export type Message = z.infer<typeof messageSchema>;
 
+/**
+ * O que a mensagem é, no modo trabalho (conversa de um trabalho): `conversar` (padrão), `tentativa` (o aluno mostra o que
+ * produziu; conta para subir a Escada de dicas) ou `mais_ajuda` (pede o degrau seguinte). Fora do modo trabalho é ignorado.
+ */
+export const messageIntentSchema = z.enum(['conversar', 'tentativa', 'mais_ajuda']);
+export type MessageIntent = z.infer<typeof messageIntentSchema>;
+
 export const messageInputSchema = z.object({
   content: z.string().trim().min(1, 'Escreva uma mensagem.').max(LIMITS.chatMessageMax),
+  intent: messageIntentSchema.optional(),
   /** Data local do aluno (AAAA-MM-DD), para o Tutor saber o que é "hoje"; sem ela o servidor usa America/Sao_Paulo. */
   today: dateOnly.optional(),
 });

@@ -3,6 +3,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { configProblems, loadConfig } from '../src/config';
 import type { LlmClient, TutorRequest } from '../src/modules/chat/llm';
+import { renderTutorPrompt } from '../src/modules/chat/prompt';
 import { aiProviderLabel } from '../src/modules/chat/select';
 import { searchMaterials } from '../src/modules/materials/search';
 import { makeApp, parseSse, signup, sseParser, type TestApp } from './helpers';
@@ -67,6 +68,7 @@ const COVERAGE: Record<string, AiDataKey | null> = {
   'refs.topics': 'proposals',
   'refs.goals': 'proposals',
   'refs.assignments': 'proposals',
+  work: 'brief', // só no modo trabalho (conversa de um trabalho): o enunciado colado e o degrau da Escada de dicas
 };
 
 /** Os caminhos que o pedido realmente tem: `student`, `study.topics`, `refs.goals`… (um nível dentro de `study` e `refs`). */
@@ -90,13 +92,32 @@ describe('AI_DATA_FIELDS contra o pedido que o turno monta', () => {
     const req = llm.requests[0]!;
 
     const paths = requestPaths(req);
-    // o aluno de teste tem tudo: nenhuma seção esperada pode faltar (senão o teste não prova nada)
-    expect(paths.sort()).toEqual(Object.keys(COVERAGE).sort());
+    // o aluno de teste tem tudo (menos o modo trabalho, testado abaixo): nenhuma seção esperada pode faltar (senão o teste não prova nada)
+    expect(paths.sort()).toEqual(Object.keys(COVERAGE).filter((k) => k !== 'work').sort());
     for (const p of paths) expect(Object.keys(COVERAGE), `a seção "${p}" do pedido não está na tabela COVERAGE deste teste`).toContain(p);
 
     const covered = new Set(Object.values(COVERAGE).filter((k): k is AiDataKey => k !== null));
     for (const f of AI_DATA_FIELDS) expect(covered, `o item "${f.key}" de AI_DATA_FIELDS não corresponde a nenhuma seção do pedido`).toContain(f.key);
     for (const k of covered) expect(AI_DATA_FIELDS.map((f) => f.key), `a seção coberta por "${k}" não tem item em AI_DATA_FIELDS`).toContain(k);
+  });
+
+  it('no modo trabalho o pedido leva o trabalho e o enunciado, e não leva a situação de estudos nem os ids de proposta', async () => {
+    const t = makeApp({ llm: new SpyLlm('anthropic') });
+    const { agent } = await richStudent(t);
+    const items = (await agent.get('/api/assignments')).body.items as { id: number; title: string }[];
+    const assignmentId = items.find((a) => a.title === 'Projeto G2')!.id;
+    await agent.put(`/api/assignments/${assignmentId}/track`).send({ brief: 'Entregue o DER.' });
+    const workThread = (await agent.post(`/api/assignments/${assignmentId}/thread`)).body;
+    expect((await ask(agent, workThread.id)).at(-1)?.event).toBe('done');
+    const req = (t.llm as SpyLlm).requests[0]!;
+    const paths = requestPaths(req);
+    for (const p of paths) expect(Object.keys(COVERAGE), `a seção "${p}" do pedido não está na tabela COVERAGE deste teste`).toContain(p);
+    expect(paths).toContain('work');
+    expect(paths.some((p) => p.startsWith('refs'))).toBe(false);
+    // `study` fica no pedido (o tipo o exige), mas o prompt do modo trabalho não o envia à IA
+    const sent = renderTutorPrompt(req);
+    expect(sent.situation).not.toContain('<dados_do_aluno>');
+    expect(sent.proposalRefs).toBeNull();
   });
 
   it('o conteúdo que o aviso promete mesmo vai: diagnóstico, descrição de meta e sala da aula', async () => {

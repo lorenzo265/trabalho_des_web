@@ -93,6 +93,7 @@ export const toThread = (r: ThreadRow): Thread => ({
   subjectId: r.subject_id,
   subjectName: r.subject_name,
   subjectColor: r.subject_color,
+  assignmentId: r.assignment_id,
   title: r.title,
   createdAt: r.created_at,
   updatedAt: r.updated_at,

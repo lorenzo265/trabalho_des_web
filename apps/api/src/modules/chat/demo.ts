@@ -1,4 +1,4 @@
-import type { LlmClient, LlmItem, ProposalRequest, TutorRequest } from './llm';
+import type { LlmClient, LlmItem, ProposalRequest, TutorRequest, WorkLevel } from './llm';
 import { sourceLabel } from './materials-context';
 import { addDays, dayMonth, isRealDate, weekdayName, weekdayOf } from '../../lib/dates';
 import { levelLabel } from './prompt';
@@ -163,6 +163,23 @@ export function demoProposal(req: TutorRequest): ProposalRequest | null {
   return topicDoneProposal(req, text) ?? deliveredProposal(req, text) ?? examProposal(req, text);
 }
 
+const DEMO_BANNER = '> 🧪 **Modo demonstração** — esta resposta é simulada, não vem de uma IA.';
+
+/** Resposta de demonstração do modo trabalho: uma por degrau da Escada de dicas, sempre sem entregar nada do trabalho. */
+export function demoWorkAnswer(req: TutorRequest): string {
+  const w = req.work!;
+  const task = `"${excerpt(w.title, 80)}"`;
+  const base = w.brief ? '' : '\n\nDica: cole o enunciado na tela da trilha para eu comentar com base nele.';
+  const byLevel: Record<WorkLevel, string[]> = {
+    0: [`Antes de qualquer coisa: com as suas palavras, o que o trabalho ${task} pede que você entregue? Qual parte você não sabe por onde começar?`],
+    1: [`**Pista:** procure, nos materiais da disciplina, o conceito que o trabalho ${task} usa. Anote com as suas palavras o que ele diz e onde ele aparece no enunciado.`, '', ...demoMaterialsLines(req)],
+    2: [`**Primeiro passo:** liste os itens que o enunciado pede e escolha o mais simples para começar. Faça só esse e me mostre como ficou, que eu comento.`],
+    3: [`**Exemplo parecido (não é o seu):** imagine um trabalho de outro tema com a mesma estrutura. Primeiro identifique o que se pede; depois escolha o método; por fim confira com os critérios. Agora aplique esse caminho ao seu trabalho ${task}.`],
+  };
+  const attempt = w.attempt && w.policy !== 'entender' ? ['Recebi a sua tentativa. Compare-a, critério por critério, com o enunciado e me diga o que você acha que ainda falta.', ''] : [];
+  return [DEMO_BANNER, '', `Olá, ${req.student.firstName}! (degrau ${w.level} da Escada de dicas)`, '', ...attempt, ...byLevel[w.level]].join('\n') + base;
+}
+
 const DEMO_PROPOSAL_ANSWER = (req: TutorRequest): string =>
   `> 🧪 **Modo demonstração** — esta resposta é simulada, não vem de uma IA.\n\nCerto, ${req.student.firstName}! Entendi a mudança que você quer.`;
 
@@ -172,9 +189,9 @@ export class DemoLlm implements LlmClient {
   constructor(private readonly opts: { delayMs?: number } = {}) {}
 
   async *stream(req: TutorRequest, signal?: AbortSignal): AsyncGenerator<LlmItem> {
-    const proposal = demoProposal(req);
+    const proposal = req.work ? null : demoProposal(req);
     // Palavras com o espaço/quebra de linha que vem depois, para preservar o Markdown.
-    for (const piece of (proposal ? DEMO_PROPOSAL_ANSWER(req) : demoAnswer(req)).match(/\S+\s*/g) ?? []) {
+    for (const piece of (req.work ? demoWorkAnswer(req) : proposal ? DEMO_PROPOSAL_ANSWER(req) : demoAnswer(req)).match(/\S+\s*/g) ?? []) {
       if (signal?.aborted) return;
       yield piece;
       await sleep(this.opts.delayMs ?? 25, signal);
