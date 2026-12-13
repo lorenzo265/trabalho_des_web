@@ -1,0 +1,23 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-12-11T14:00:00Z"},
+  "title": "EduMind mood board",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1280, "h": 1120, "title": "Brief"},
+    "Research.dc.html": {"x": 1360, "y": 0, "w": 1360, "h": 1640, "title": "What other study apps do well"},
+    "Caderno.dc.html": {"x": 0, "y": 2000, "w": 1280, "h": 1040, "title": "Direction A: Caderno"},
+    "Companheiro.dc.html": {"x": 1360, "y": 2000, "w": 1280, "h": 1040, "title": "Direction B: Companheiro"},
+    "Painel.dc.html": {"x": 2720, "y": 2000, "w": 1280, "h": 1040, "title": "Direction C: Painel"},
+    "Campus.dc.html": {"x": 4080, "y": 2000, "w": 1280, "h": 1040, "title": "Direction D: Campus"},
+    "Ideas.dc.html": {"x": 0, "y": 3420, "w": 1360, "h": 2400, "title": "Ideas to mix and match"}
+  },
+  "order": ["Main.dc.html", "Research.dc.html", "Caderno.dc.html", "Companheiro.dc.html", "Painel.dc.html", "Campus.dc.html", "Ideas.dc.html"],
+  "notes": {
+    "t1": {"x": 0, "y": -300, "text": "Brief and references", "kind": "title1", "maxW": 2720},
+    "t2": {"x": 0, "y": 1700, "text": "Four directions", "kind": "title1", "maxW": 5360},
+    "t3": {"x": 0, "y": 3120, "text": "Parts to mix and match", "kind": "title1", "maxW": 1360}
+  },
+  "designSystems": []
+}

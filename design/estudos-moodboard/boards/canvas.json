@@ -1,0 +1,198 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-11T14:00:00Z"
+  },
+  "title": "EduMind mood board",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 1120,
+      "title": "Brief"
+    },
+    "Research.dc.html": {
+      "x": 1360,
+      "y": 0,
+      "w": 1360,
+      "h": 1640,
+      "title": "What other study apps do well"
+    },
+    "Caderno.dc.html": {
+      "x": 0,
+      "y": 8060,
+      "w": 1280,
+      "h": 1040,
+      "title": "Direction A: Caderno"
+    },
+    "Companheiro.dc.html": {
+      "x": 1360,
+      "y": 8060,
+      "w": 1280,
+      "h": 1040,
+      "title": "Direction B: Companheiro"
+    },
+    "Painel.dc.html": {
+      "x": 2720,
+      "y": 8060,
+      "w": 1280,
+      "h": 1040,
+      "title": "Direction C: Painel"
+    },
+    "Campus.dc.html": {
+      "x": 4080,
+      "y": 8060,
+      "w": 1280,
+      "h": 1040,
+      "title": "Direction D: Campus"
+    },
+    "Ideas.dc.html": {
+      "x": 0,
+      "y": 9460,
+      "w": 1360,
+      "h": 2400,
+      "title": "Ideas to mix and match"
+    },
+    "Impressionismo.dc.html": {
+      "x": 0,
+      "y": 2000,
+      "w": 1360,
+      "h": 2340,
+      "title": "Moodboard: Impressionismo"
+    },
+    "Serie.dc.html": {
+      "x": 1440,
+      "y": 2000,
+      "w": 1792,
+      "h": 1360,
+      "title": "Moodboard: Hoje em quatro luzes"
+    },
+    "Cores.dc.html": {
+      "x": 0,
+      "y": 4700,
+      "w": 1360,
+      "h": 2380,
+      "title": "Moodboard: Cores"
+    },
+    "Fontes.dc.html": {
+      "x": 1440,
+      "y": 4700,
+      "w": 1360,
+      "h": 3000,
+      "title": "Moodboard: Fontes"
+    },
+    "Movimento.dc.html": {
+      "x": 2880,
+      "y": 4700,
+      "w": 1360,
+      "h": 2100,
+      "title": "Moodboard: Movimento",
+      "is_interactive": true
+    },
+    "Atelie.dc.html": {
+      "x": 3312,
+      "y": 2000,
+      "w": 1360,
+      "h": 2540,
+      "title": "Moodboard: Ateliê, pintura por código"
+    },
+    "Tecnicas.dc.html": {
+      "x": 4752,
+      "y": 2000,
+      "w": 1360,
+      "h": 3150,
+      "title": "Moodboard: Técnicas"
+    },
+    "Mascote.dc.html": {
+      "x": 6192,
+      "y": 2000,
+      "w": 1360,
+      "h": 3900,
+      "title": "Mascote: candidatos"
+    },
+    "MascoteMundos.dc.html": {
+      "x": 7632,
+      "y": 2000,
+      "w": 1360,
+      "h": 2600,
+      "title": "Mascote: dois mundos"
+    },
+    "MascoteFicha.dc.html": {
+      "x": 9072,
+      "y": 2000,
+      "w": 1360,
+      "h": 3200,
+      "title": "Mascote: a capivara"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Research.dc.html",
+    "Impressionismo.dc.html",
+    "Serie.dc.html",
+    "Atelie.dc.html",
+    "Tecnicas.dc.html",
+    "Mascote.dc.html",
+    "MascoteMundos.dc.html",
+    "MascoteFicha.dc.html",
+    "Cores.dc.html",
+    "Fontes.dc.html",
+    "Movimento.dc.html",
+    "Caderno.dc.html",
+    "Companheiro.dc.html",
+    "Painel.dc.html",
+    "Campus.dc.html",
+    "Ideas.dc.html"
+  ],
+  "notes": {
+    "t1": {
+      "x": 0,
+      "y": -300,
+      "text": "Brief and references",
+      "kind": "title1",
+      "maxW": 2720
+    },
+    "t2": {
+      "x": 0,
+      "y": 7760,
+      "text": "Four directions",
+      "kind": "title1",
+      "maxW": 5360
+    },
+    "t3": {
+      "x": 0,
+      "y": 9160,
+      "text": "Parts to mix and match",
+      "kind": "title1",
+      "maxW": 1360
+    },
+    "t4": {
+      "x": 0,
+      "y": 1700,
+      "text": "Moodboard: luz e estilo",
+      "kind": "title1",
+      "maxW": 6112
+    },
+    "t5": {
+      "x": 0,
+      "y": 4400,
+      "text": "Moodboard: cor, fonte e movimento",
+      "kind": "title1",
+      "maxW": 4240
+    },
+    "t6": {
+      "x": 6192,
+      "y": 1700,
+      "text": "Mascote",
+      "kind": "title1",
+      "maxW": 4240
+    }
+  },
+  "designSystems": []
+}

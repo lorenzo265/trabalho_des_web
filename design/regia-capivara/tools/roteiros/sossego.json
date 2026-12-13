@@ -1,0 +1,200 @@
+{
+ "nome": "sossego",
+ "descricao": "40 eventos proativos (prioridade 3 ou menor) em 60 s; espera no máximo 12 reações, 3 balões e 8 s entre inícios",
+ "duracao_ms": 62000,
+ "passos": [
+  {
+   "t": 0,
+   "send": "grade.posted"
+  },
+  {
+   "t": 1500,
+   "send": "changes.new",
+   "payload": {
+    "n": 2
+   }
+  },
+  {
+   "t": 3000,
+   "send": "deadline.soon",
+   "payload": {
+    "valor": 2
+   }
+  },
+  {
+   "t": 4500,
+   "send": "sync.error"
+  },
+  {
+   "t": 6000,
+   "send": "deadline.today"
+  },
+  {
+   "t": 7500,
+   "send": "pwa.updateReady"
+  },
+  {
+   "t": 9000,
+   "send": "changes.dueEarlier"
+  },
+  {
+   "t": 10500,
+   "send": "deadline.overdue"
+  },
+  {
+   "t": 12000,
+   "send": "grade.goalReached"
+  },
+  {
+   "t": 13500,
+   "send": "tutor.quotaExhausted"
+  },
+  {
+   "t": 15000,
+   "send": "streak.days",
+   "payload": {
+    "n": 7
+   }
+  },
+  {
+   "t": 16500,
+   "send": "user.idle"
+  },
+  {
+   "t": 18000,
+   "send": "grade.posted"
+  },
+  {
+   "t": 19500,
+   "send": "changes.new",
+   "payload": {
+    "n": 2
+   }
+  },
+  {
+   "t": 21000,
+   "send": "deadline.soon",
+   "payload": {
+    "valor": 2
+   }
+  },
+  {
+   "t": 22500,
+   "send": "sync.error"
+  },
+  {
+   "t": 24000,
+   "send": "deadline.today"
+  },
+  {
+   "t": 25500,
+   "send": "pwa.updateReady"
+  },
+  {
+   "t": 27000,
+   "send": "changes.dueEarlier"
+  },
+  {
+   "t": 28500,
+   "send": "deadline.overdue"
+  },
+  {
+   "t": 30000,
+   "send": "grade.goalReached"
+  },
+  {
+   "t": 31500,
+   "send": "tutor.quotaExhausted"
+  },
+  {
+   "t": 33000,
+   "send": "streak.days",
+   "payload": {
+    "n": 7
+   }
+  },
+  {
+   "t": 34500,
+   "send": "user.idle"
+  },
+  {
+   "t": 36000,
+   "send": "grade.posted"
+  },
+  {
+   "t": 37500,
+   "send": "changes.new",
+   "payload": {
+    "n": 2
+   }
+  },
+  {
+   "t": 39000,
+   "send": "deadline.soon",
+   "payload": {
+    "valor": 2
+   }
+  },
+  {
+   "t": 40500,
+   "send": "sync.error"
+  },
+  {
+   "t": 42000,
+   "send": "deadline.today"
+  },
+  {
+   "t": 43500,
+   "send": "pwa.updateReady"
+  },
+  {
+   "t": 45000,
+   "send": "changes.dueEarlier"
+  },
+  {
+   "t": 46500,
+   "send": "deadline.overdue"
+  },
+  {
+   "t": 48000,
+   "send": "grade.goalReached"
+  },
+  {
+   "t": 49500,
+   "send": "tutor.quotaExhausted"
+  },
+  {
+   "t": 51000,
+   "send": "streak.days",
+   "payload": {
+    "n": 7
+   }
+  },
+  {
+   "t": 52500,
+   "send": "user.idle"
+  },
+  {
+   "t": 54000,
+   "send": "grade.posted"
+  },
+  {
+   "t": 55500,
+   "send": "changes.new",
+   "payload": {
+    "n": 2
+   }
+  },
+  {
+   "t": 57000,
+   "send": "deadline.soon",
+   "payload": {
+    "valor": 2
+   }
+  },
+  {
+   "t": 58500,
+   "send": "sync.error"
+  }
+ ]
+}

@@ -1,0 +1,37 @@
+{
+ "nome": "prioridade",
+ "descricao": "goal.done durante greet entra no ponto de corte; deadline.soon durante celebrate espera na fila; study.enter durante um clipe começa no ponto de corte e nunca é perdido",
+ "duracao_ms": 24000,
+ "passos": [
+  {
+   "t": 0,
+   "send": "app.open"
+  },
+  {
+   "t": 500,
+   "send": "goal.done"
+  },
+  {
+   "t": 9000,
+   "send": "goals.allDone"
+  },
+  {
+   "t": 9100,
+   "send": "deadline.soon",
+   "payload": {
+    "valor": 1
+   }
+  },
+  {
+   "t": 20000,
+   "send": "changes.new",
+   "payload": {
+    "n": 1
+   }
+  },
+  {
+   "t": 20400,
+   "send": "study.enter"
+  }
+ ]
+}
