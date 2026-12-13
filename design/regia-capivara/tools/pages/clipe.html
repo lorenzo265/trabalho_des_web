@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Clipe da Régia</title>
+<link rel="stylesheet" href="../../src/capy.css">
+<style>
+ body{margin:0;background:#fff}
+ body:not(.retrato) #palco .capy-stage{width:520px;height:420px;border-radius:0}
+ body:not(.retrato) #palco .capy-char{left:0;top:0;width:520px;height:420px;transform-origin:260px 376px}
+ #palco .capy-flatbg{background:var(--capy-fundo)}
+ #palco .capy-bubble{display:none}
+</style></head>
+<body><div id="palco"></div>
+<script src="../../src/data.js"></script><script src="../../src/rig.js"></script><script src="../../src/machine.js"></script>
+<script src="../../src/director.js"></script><script src="../../src/bubble.js"></script><script src="../../src/render-svg.js"></script>
+<script src="../../src/render-paint.js"></script><script src="../../src/fundos.js"></script><script src="../../src/scene-gl.js"></script><script src="../../src/capy.js"></script>
+<script>
+ const q=new URLSearchParams(location.search); if(q.get('palco')==='retrato') document.body.classList.add('retrato');
+ const o={semente:1,relogio:'manual',mundo:q.get('mundo')==='pintado'?'pintado':'plano',reduzido:q.get('reduzido')==='1',tema:q.get('tema')||'claro',cena:q.get('cena')||'estudo'};
+ capy.mount(document.getElementById('palco'),o);
+ capy.director.microOn=false; capy.director.autoIdle=false;
+</script></body></html>

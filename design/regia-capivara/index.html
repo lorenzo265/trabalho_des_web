@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Régia: protótipo da capivara do EduMind</title>
+<link rel="stylesheet" href="src/capy.css">
+<style>
+  body { margin: 0; background: #eef0f6; color: #232a4f; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 16px 24px 4px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  header p { margin: 0; color: #3d4570; max-width: 72ch; }
+  main { display: flex; gap: 24px; padding: 16px 24px 32px; align-items: flex-start; flex-wrap: wrap; }
+  .palco { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .capy-panel { flex: 1; min-width: 320px; max-width: 900px; display: flex; flex-direction: column; gap: 14px; }
+  .capy-panel section { background: #fff; border-radius: 14px; padding: 12px 14px 14px; }
+  .capy-panel h2 { font-size: 16px; margin: 0 0 8px; }
+  .capy-panel h3 { font-size: 13px; margin: 10px 0 6px; color: #3d4570; font-weight: 600; }
+  .p-grp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .p-dom { min-width: 84px; font-size: 13px; color: #3d4570; font-weight: 600; }
+  .capy-panel button { min-height: 44px; min-width: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid #b9bfdc; background: #f7f8fc;
+    color: #232a4f; font: 14px/1.2 system-ui, sans-serif; cursor: pointer; }
+  .capy-panel button:hover { background: #eceef8; }
+  .capy-panel button:focus-visible, .capy-panel input:focus-visible { outline: 3px solid #3a4796; outline-offset: 1px; }
+  .p-chk, .p-num { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px 0 4px; border: 1px solid #dde0ef; border-radius: 10px; font-size: 14px; }
+  .p-chk input { width: 28px; height: 28px; margin: 8px; accent-color: #3a4796; }
+  .p-num input { width: 72px; min-height: 44px; box-sizing: border-box; font: 14px system-ui; border: 1px solid #b9bfdc; border-radius: 8px; padding: 0 8px; color: #232a4f; }
+  .p-state { margin: 0 0 8px; padding: 8px 10px; background: #f4f5fa; border-radius: 8px; font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
+  .p-log { margin: 0; padding-left: 22px; max-height: 260px; overflow: auto; font: 12px/1.5 ui-monospace, monospace; color: #232a4f; }
+  .nota { font-size: 13px; color: #3d4570; max-width: 390px; margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Régia, a capivara do EduMind</h1>
+  <p>Protótipo da máquina de estados e dos clipes. Cada botão dispara um evento do mapa evento-reação. Parâmetros: <code>?semente=1&amp;relogio=manual&amp;mundo=pintado&amp;reduzido=1&amp;tema=escuro</code>.</p>
+</header>
+<main>
+  <div class="palco">
+    <div id="palco"></div>
+    <p class="nota">Toque nela para ver a reação ao toque. Esc fecha o balão.</p>
+  </div>
+  <div id="painel"></div>
+</main>
+<script src="src/data.js"></script>
+<script src="src/rig.js"></script>
+<script src="src/machine.js"></script>
+<script src="src/director.js"></script>
+<script src="src/bubble.js"></script>
+<script src="src/render-svg.js"></script>
+<script src="src/render-paint.js"></script>
+<script src="src/fundos.js"></script>
+<script src="src/scene-gl.js"></script>
+<script src="src/capy.js"></script>
+<script src="src/panel.js"></script>
+<script>
+  (function () {
+    const q = new URLSearchParams(location.search);
+    const opts = {
+      semente: Number(q.get('semente') || 1),
+      relogio: q.get('relogio') === 'manual' ? 'manual' : 'real',
+      mundo: q.get('mundo') === 'pintado' ? 'pintado' : 'plano',
+      tema: q.get('tema') === 'escuro' ? 'escuro' : 'claro',
+      tamanho: Number(q.get('tamanho') || 260),
+      cena: q.get('cena') || 'estudo',
+    };
+    if (q.has('reduzido')) opts.reduzido = q.get('reduzido') === '1';
+    capy.mount(document.getElementById('palco'), opts);
+    const fatia = q.get('fatia') === '1';
+    new CapyPanel(document.getElementById('painel'), capy, fatia ? { somente: ['timer.start', 'timer.stop', 'goal.done'] } : {});
+  })();
+</script>
+</body>
+</html>

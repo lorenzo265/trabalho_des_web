@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Folhas da Régia</title>
+<style>
+ body{margin:0;background:#fff;font-family:system-ui,sans-serif;color:#232a4f}
+ .cell{display:inline-block;vertical-align:top;margin:0;position:relative}
+ .cell svg{display:block;width:100%;height:100%}
+ .lbl{position:absolute;left:8px;bottom:6px;font-size:13px;color:#4b5379}
+ #root{display:grid;gap:14px;padding:16px;align-items:start}
+ .item{display:flex;flex-direction:column;gap:6px}
+ .cap{font-size:15px;line-height:20px;color:#232a4f}
+ .cap small{display:block;color:#4b5379;font-size:13px}
+ h1{font-size:20px;margin:0;grid-column:1/-1;color:#232a4f}
+ .px{image-rendering:pixelated}
+</style></head>
+<body><div id="root"></div>
+<script src="../../src/data.js"></script>
+<script src="../../src/rig.js"></script>
+<script src="../../src/machine.js"></script>
+<script src="../../src/render-svg.js"></script>
+<script>
+// API das folhas: draw(list) com {clip,t,expr,w,h,bg,lod,viewBox,label,sem,escala,silhueta,inputs}
+const R=CapyRig, Mx=CapyMachine;
+function poseFor(o){
+  const m=new Mx(); if(o.inputs) for(const k in o.inputs) m.set(k,o.inputs[k]);
+  m.seek(o.clip||'idle-breathe', o.t||0);
+  if(o.expr){ m.faceOverride={id:o.expr, until:1e12, clip:''}; m.face={cur:Mx.faceParams(o.expr),from:null,start:m.now,id:o.expr}; }
+  const f=m.frame();
+  if(o.expr && o.headExpr) f.pose.head.rot+=R.EXPR[o.expr].head;
+  for(const p of (o.sem||[])) f.pose[p].a=0;
+  if(o.pose) for(const k in o.pose) Object.assign(f.pose[k],o.pose[k]);
+  return f;
+}
+function draw(list,cols,title){
+  const root=document.getElementById('root'); root.innerHTML='';
+  root.style.gridTemplateColumns=cols?`repeat(${cols},max-content)`:'repeat(auto-fill,max-content)';
+  root.style.display=cols?'grid':'flex';
+  if(title){ const h=document.createElement('h1'); h.textContent=title; root.appendChild(h); }
+  for(const o of list){
+    const it=document.createElement('div'); it.className='item'; root.appendChild(it);
+    if(o.img){ const im=document.createElement('img'); im.src=o.img; im.style.width=(o.w)+'px'; im.style.height=(o.h)+'px'; if(o.px) im.className='px'; im.style.background=o.bg||'#fbfaf6'; it.appendChild(im); if(o.cap){const c=document.createElement('div');c.className='cap';c.innerHTML=o.cap;it.appendChild(c);} continue; }
+    const d=document.createElement('div'); d.className='cell'; d.style.width=(o.w||260)+'px'; d.style.height=(o.h||210)+'px'; d.style.background=o.bg||'#fbfaf6';
+    if(o.radius) d.style.borderRadius=o.radius;
+    d.style.overflow='hidden';
+    it.appendChild(d);
+    if(o.cap){const c=document.createElement('div');c.className='cap';c.innerHTML=o.cap;it.appendChild(c);}
+    const s=new CapySvg(d,{lod:o.lod||'full',viewBox:o.viewBox,idPrefix:false,label:o.label||'Régia'});
+    const f=poseFor(o); s.render(f);
+    if(o.escala){ s.svg.style.transform=`scale(${o.escala})`; s.svg.style.transformOrigin='50% 90%'; }
+    if(o.silhueta) pretear(s.svg);
+    if(false){ s.svg.querySelectorAll('path').forEach(p=>{ if(p.getAttribute('fill')&&p.getAttribute('fill')!=='none'){p.setAttribute('fill','#000');} if(p.getAttribute('stroke')){p.setAttribute('stroke','#000');} p.removeAttribute('opacity');}); s.svg.querySelectorAll('[data-part="shadow"],[data-part^="prop-"]').forEach(g=>g.style.display='none'); s.svg.querySelectorAll('[data-part="eye"] path,[data-part="eyelid-top"] path,[data-part="eye-happy"] path,[data-part="cheek"] path,[data-part="mouth"] path,[data-part="nose"] path,[data-part="brow"] path').forEach(p=>p.setAttribute('fill', p.getAttribute('fill')==='none'?'none':'#000')); }
+    if(o.label && o.mostrarLabel){ const l=document.createElement('div'); l.className='lbl'; l.textContent=o.label; d.appendChild(l); }
+    if(o.extra) d.insertAdjacentHTML('afterbegin', o.extra);
+  }
+  return true;
+}
+window.draw=draw;
+function pretear(svg){
+  svg.querySelectorAll('path').forEach(p=>{ if(p.getAttribute('fill')&&p.getAttribute('fill')!=='none') p.setAttribute('fill','#000'); if(p.getAttribute('stroke')) p.setAttribute('stroke','#000'); p.removeAttribute('opacity'); });
+  svg.querySelectorAll('[data-part="shadow"],[data-part^="prop-"]').forEach(g=>g.style.display='none');
+}
+async function rasterize(o){ // desenha uma capivara e devolve um PNG (data URL) no tamanho pedido, sem anti-serrilhado extra
+  const holder=document.createElement('div'); holder.style.cssText=`position:absolute;left:-9999px;width:${o.w}px;height:${o.h}px`; document.body.appendChild(holder);
+  const s=new CapySvg(holder,{lod:o.lod||'full',viewBox:o.viewBox,idPrefix:false}); s.render(poseFor(o));
+  if(o.silhueta) pretear(s.svg);
+  const xml=new XMLSerializer().serializeToString(s.svg).replace('<svg ','<svg width="'+o.w+'" height="'+o.h+'" ');
+  const img=new Image(); img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml); await img.decode();
+  const cv=document.createElement('canvas'); cv.width=o.w; cv.height=o.h; const cx=cv.getContext('2d'); if(o.bg){cx.fillStyle=o.bg;cx.fillRect(0,0,o.w,o.h);} cx.drawImage(img,0,0,o.w,o.h);
+  holder.remove(); return cv.toDataURL('image/png');
+}
+window.rasterize=rasterize;
+</script></body></html>
