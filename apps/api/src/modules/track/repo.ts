@@ -59,6 +59,7 @@ export function loadTrack(db: Db, userId: number, assignmentId: number): Track {
       hints,
       refused: events.filter((e) => e.kind === 'pedido_recusado').length,
     },
+    threadId: one<{ id: number }>(db, 'select id from chat_threads where user_id = ? and assignment_id = ? order by id limit 1', userId, assignmentId)?.id ?? null,
     updatedAt: row?.updated_at ?? null,
   };
 }

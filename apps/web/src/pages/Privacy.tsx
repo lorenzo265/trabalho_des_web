@@ -38,6 +38,11 @@ export function PrivacyPage() {
               conectar o LEX, a sessão de login dele fica guardada cifrada.
             </li>
             <li>
+              <strong>Suas trilhas de trabalho:</strong> o enunciado que você colou, as etapas que você marcou como feitas ou puladas, a política de IA que
+              você escolheu e o registro do processo (só contagens: tentativas, dicas por degrau, pedidos recusados). O registro não guarda o texto que você
+              escreveu; esse texto fica só na conversa com o Tutor. Nada disso é compartilhado com professores nem com a faculdade.
+            </li>
+            <li>
               <strong>Materiais:</strong> os arquivos que você envia e o texto tirado deles para a busca do Tutor.
             </li>
             <li>
@@ -69,7 +74,7 @@ export function PrivacyPage() {
                 <td>180 dias</td>
               </tr>
               <tr>
-                <td>Trabalhos que saíram do LEX, sem nota e sem anotação sua</td>
+                <td>Trabalhos que saíram do LEX, sem nota e sem anotação sua (peso, entrega fora do LEX ou trilha do trabalho)</td>
                 <td>30 dias</td>
               </tr>
               <tr>
@@ -81,7 +86,7 @@ export function PrivacyPage() {
                 <td>só as 2 mais recentes</td>
               </tr>
               <tr>
-                <td>Conversas, materiais, tópicos, metas e demais dados dos seus estudos</td>
+                <td>Conversas, materiais, trilhas dos trabalhos, tópicos, metas e demais dados dos seus estudos</td>
                 <td>até você apagar ou apagar a conta</td>
               </tr>
             </tbody>

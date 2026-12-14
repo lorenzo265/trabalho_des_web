@@ -72,7 +72,7 @@ export const QUERY_READS = {
   lessons: ['lessons', 'subjects'],
   assignments: ['assignments', 'subjects'],
   tracks: ['tracks'], // uma linha por trabalho que já tem trilha (etapa atual)
-  track: ['tracks', 'assignments'], // a trilha de um trabalho: enunciado, política, etapas e registro
+  track: ['tracks', 'assignments', 'chat'], // a trilha de um trabalho: enunciado, política, etapas, registro e a conversa dele
   grades: ['assignments', 'subjects'], // média-alvo + notas e pesos
   changes: ['changes', 'subjects'],
   threads: ['chat', 'subjects'],

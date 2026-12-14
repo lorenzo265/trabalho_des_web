@@ -38,6 +38,7 @@
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.2rem; letter-spacing: -.01em; }
 .brand-tile { width: 36px; height: 36px; border-radius: 11px; background: #dbeafe; color: var(--navy-800); display: grid; place-items: center; flex: none; }
 
+.avatar-sm { width: 26px; height: 26px; font-size: .7rem; }
 .avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); font-weight: 800; display: grid; place-items: center; flex: none; font-size: .9rem; }
 
 @media (min-width: 900px) {

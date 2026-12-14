@@ -92,6 +92,8 @@ export const trackSchema = z.object({
   attemptsSinceHint: z.number().int(),
   stages: z.array(trackStageSchema).length(TRACK_STAGE_COUNT),
   record: trackRecordSchema,
+  /** A conversa do Tutor deste trabalho (modo trabalho); `null` enquanto o aluno não a abriu. */
+  threadId: z.number().int().nullable(),
   updatedAt: isoDateTime.nullable(),
 });
 export type Track = z.infer<typeof trackSchema>;

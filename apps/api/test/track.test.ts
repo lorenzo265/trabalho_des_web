@@ -18,7 +18,7 @@ describe('Trilha do trabalho (rotas)', () => {
     const res = await agent.get(`/api/assignments/${assignmentId}/track`);
     expect(res.status).toBe(200);
     const track = trackSchema.parse(res.body);
-    expect(track).toMatchObject({ assignmentId, brief: null, policy: 'orientar', hintLevel: 0, attemptsSinceHint: 0, updatedAt: null });
+    expect(track).toMatchObject({ assignmentId, brief: null, policy: 'orientar', hintLevel: 0, attemptsSinceHint: 0, threadId: null, updatedAt: null });
     expect(track.stages).toHaveLength(TRACK_STAGE_COUNT);
     expect(track.stages.every((s) => s.status === 'pendente')).toBe(true);
     expect(track.record).toEqual({ attempts: 0, hints: [0, 0, 0, 0, 0], refused: 0 });
@@ -98,6 +98,7 @@ describe('Trilha do trabalho (rotas)', () => {
     const again = (await agent.post(`/api/assignments/${assignmentId}/thread`)).body;
     expect(again.id).toBe(first.id);
     expect(first).toMatchObject({ assignmentId, subjectName: 'Desenvolvimento Móvel', title: 'Trabalho: Projeto G2' });
+    expect((await agent.get(`/api/assignments/${assignmentId}/track`)).body.threadId).toBe(first.id);
   });
 
   it('apagar o trabalho apaga a trilha; a conversa continua, sem o vínculo', async () => {

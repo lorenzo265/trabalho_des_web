@@ -1,34 +1,14 @@
-import {
-  Bot,
-  BookOpen,
-  CalendarRange,
-  ChartColumn,
-  ClipboardList,
-  Download,
-  GraduationCap,
-  House,
-  ListTodo,
-  LogOut,
-  Shield,
-  UserRound,
-} from 'lucide-react';
+import { Download, GraduationCap, LogOut, Shield, UserRound } from 'lucide-react';
 import { Suspense, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth, useUser } from '../../app/auth';
 import { useChanges, useConfig, useRefreshOnSyncFinish } from '../../lib/queries';
 import { initials } from '../../lib/color';
 import { promptInstall, usePwa } from '../../lib/pwa';
 import { storage } from '../../lib/storage';
 import { Spinner } from '../ui/bits';
+import { MAIN_NAV, MORE_NAV } from './nav';
 import { Tour } from './Tour';
-
-const MAIN_NAV = [
-  { to: '/', label: 'Início', icon: House, end: true },
-  { to: '/disciplinas', label: 'Disciplinas', icon: BookOpen },
-  { to: '/trabalhos', label: 'Trabalhos', icon: ClipboardList },
-  { to: '/progresso', label: 'Progresso', icon: ChartColumn },
-  { to: '/perfil', label: 'Perfil', icon: UserRound },
-];
 
 export function tourKey(userId: number) {
   return `edumind_tour_seen_${userId}`;
@@ -62,9 +42,7 @@ export function AppShell() {
   useRefreshOnSyncFinish();
   const { logout } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
   const [tourOpen, setTourOpen] = useState(() => storage.get(tourKey(user.id)) === null);
-  const onTutor = location.pathname.startsWith('/tutor');
   const pwa = usePwa();
 
   const closeTour = () => {
@@ -76,23 +54,20 @@ export function AppShell() {
     <div className="shell">
       <aside className="sidebar" aria-label="Navegação principal">
         <Brand />
-        {MAIN_NAV.slice(0, 4).map(({ to, label, icon: Icon, end }) => (
+        {MAIN_NAV.map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end} className="nav-link">
             <Icon size={20} /> {label}
             <NavBadge to={to} />
           </NavLink>
         ))}
-        <NavLink to="/plano" className="nav-link">
-          <ListTodo size={20} /> Plano de estudos
-        </NavLink>
-        <NavLink to="/calendario" className="nav-link">
-          <CalendarRange size={20} /> Calendário
-        </NavLink>
-        <NavLink to="/tutor" className="nav-link">
-          <Bot size={20} /> Tutor IA
-        </NavLink>
+        <div className="nav-sep">Mais</div>
+        {MORE_NAV.map(({ to, label, icon: Icon }) => (
+          <NavLink key={to} to={to} className="nav-link">
+            <Icon size={20} /> {label}
+          </NavLink>
+        ))}
         <NavLink to="/perfil" className="nav-link">
-          <UserRound size={20} /> Perfil
+          <UserRound size={20} /> Perfil e LEX
         </NavLink>
         {user.role === 'admin' && (
           <>
@@ -136,12 +111,6 @@ export function AppShell() {
         </Suspense>
       </div>
 
-      {!onTutor && (
-        <NavLink to="/tutor" className="fab" aria-label="Abrir o Tutor IA">
-          <Bot size={22} /> Tutor IA
-        </NavLink>
-      )}
-
       <nav className="bottomnav" aria-label="Navegação principal">
         {MAIN_NAV.map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end} className={({ isActive }) => (isActive ? 'active' : '')}>
@@ -152,6 +121,14 @@ export function AppShell() {
             {label}
           </NavLink>
         ))}
+        <NavLink to="/perfil" className={({ isActive }) => (isActive ? 'active' : '')} aria-label="Perfil, LEX e seus dados">
+          <span className="nav-icon">
+            <span className="avatar avatar-sm" aria-hidden>
+              {initials(user.name)}
+            </span>
+          </span>
+          Perfil
+        </NavLink>
       </nav>
 
       {tourOpen && <Tour onClose={closeTour} />}

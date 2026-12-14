@@ -78,13 +78,21 @@ describe('trabalhos que saíram do LEX (30 dias, só sem nota e sem anotação)'
     add('com-nota-zero', { grade: 0 });
     add('com-peso', { weight_informed: 1 });
     add('entregue-fora', { delivered_outside_at: ago(35) });
+    add('com-trilha');
     add('recente', { left_lex_at: ago(29) });
     add('no-lex', { left_lex_at: null });
 
+    // A trilha só nasce na primeira escrita do aluno (enunciado, etapa, conversa em modo trabalho): ter linha é ter anotação.
+    const trilha = t.db.prepare("select id from assignments where external_id = 'com-trilha'").get() as { id: number };
+    t.db
+      .prepare('insert into work_tracks (user_id, assignment_id, brief, created_at, updated_at) values (?, ?, ?, ?, ?)')
+      .run(userId, trilha.id, 'enunciado colado', ago(36), ago(36));
+
     expect(retain().assignments).toBe(1);
     expect((t.db.prepare('select external_id from assignments order by id').all() as any[]).map((r) => r.external_id)).toEqual([
-      'com-nota', 'com-nota-zero', 'com-peso', 'entregue-fora', 'recente', 'no-lex',
+      'com-nota', 'com-nota-zero', 'com-peso', 'entregue-fora', 'com-trilha', 'recente', 'no-lex',
     ]);
+    expect(t.db.prepare('select count(*) as n from work_tracks').get()).toEqual({ n: 1 });
   });
 });
 

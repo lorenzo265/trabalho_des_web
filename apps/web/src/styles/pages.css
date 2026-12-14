@@ -276,3 +276,42 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .proposal-result-failed { background: var(--danger-soft); color: var(--danger); }
 .proposal-result:focus-visible { outline: none; box-shadow: var(--focus); }
 @media (max-width: 600px) { .proposal { width: 100%; } .proposal-actions .btn, .proposal-links .btn { min-height: 44px; } }
+
+/* ---------- Hoje: frase do dia e entregas (ADR 0005) ---------- */
+.day-summary { margin: -4px 0 0; padding: 10px 14px; border-radius: var(--radius); background: var(--primary-soft); color: var(--text); font-weight: 600; line-height: 1.4; }
+.group-title { margin: 0 0 6px; font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); font-weight: 800; }
+.group-title.danger { color: var(--danger); }
+.deliveries { display: grid; gap: 4px; grid-template-columns: minmax(0, 1fr); }
+.delivery { display: flex; align-items: center; gap: 12px; padding: 10px 4px; }
+.delivery + .delivery { border-top: 1px solid var(--border); }
+.delivery-body { flex: 1; min-width: 0; }
+.delivery .btn { flex: none; }
+
+/* ---------- Trilha do trabalho ---------- */
+.work-grid { align-items: start; }
+@media (min-width: 900px) { .work-side { position: sticky; top: 16px; } }
+.stages { display: grid; gap: 10px; counter-reset: stage; }
+.stage { display: flex; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.stage.current { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
+.stage-feita { background: var(--success-soft); }
+.stage-pulada { opacity: .8; border-style: dashed; }
+.stage-n { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: .8125rem; background: var(--primary-soft); color: var(--primary); }
+.stage-feita .stage-n { background: var(--success); color: #fff; }
+.stage-body { flex: 1; min-width: 0; }
+.stage-title { margin: 0; font-size: 1rem; }
+.policy { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; background: var(--surface); margin: 0; min-width: 0; }
+.policy legend { padding: 0 6px; }
+.policy-options { display: grid; gap: 8px; margin-bottom: 8px; }
+.policy-option { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
+.policy-option.on { border-color: var(--primary); background: var(--primary-soft); }
+.policy-option input { margin-top: 4px; }
+
+/* ---------- Tutor em modo trabalho: Escada de dicas e botões ---------- */
+.work-chat { height: auto; min-height: 420px; max-height: calc(100dvh - 120px); }
+.ladder { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.ladder-dots { display: flex; gap: 4px; flex: none; }
+.ladder-dots i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--primary); }
+.ladder-dots i.on { background: var(--primary); }
+.work-composer { flex-direction: column; align-items: stretch; }
+.work-composer .composer-input { border-radius: 14px; max-height: 160px; }
+.work-actions { display: flex; flex-wrap: wrap; gap: 8px; }
