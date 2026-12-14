@@ -100,11 +100,11 @@ await step('service worker assume a página e guarda os arquivos do app', async 
 await step('com conexão, os dados da conta ficam guardados', async () => {
   await login(DEMO);
   await page.getByRole('heading', { name: /Olá, Gustavo!/ }).waitFor();
-  await page.getByRole('region', { name: 'Prazos próximos' }).waitFor();
-  await page.getByRole('link', { name: 'Disciplinas' }).last().click();
+  await page.getByRole('region', { name: 'Entregas' }).waitFor();
+  await page.getByRole('link', { name: 'Matérias', exact: true }).last().click();
   await page.getByText('Banco de Dados').first().waitFor();
-  await page.getByRole('link', { name: 'Início' }).last().click();
-  await page.getByRole('region', { name: 'Prazos próximos' }).waitFor();
+  await page.getByRole('link', { name: 'Hoje', exact: true }).last().click();
+  await page.getByRole('region', { name: 'Entregas' }).waitFor();
   await page.waitForLoadState('networkidle');
   const data = await cached(DATA_CACHE);
   assert(data?.includes('/api/me') && data.includes('/api/subjects'), `dados guardados: ${JSON.stringify(data)}`);
@@ -115,12 +115,12 @@ await step('sem conexão, o app abre com os dados guardados e avisa', async () =
   await page.reload();
   await page.getByRole('heading', { name: /Olá, Gustavo!/ }).waitFor();
   await page.getByRole('status').filter({ hasText: 'Sem conexão' }).waitFor();
-  await page.getByRole('link', { name: 'Disciplinas' }).last().click();
+  await page.getByRole('link', { name: 'Matérias', exact: true }).last().click();
   await page.getByText('Banco de Dados').first().waitFor();
 });
 
 await step('sem conexão, a tela do Tutor abre (arquivo guardado) e um endereço direto também', async () => {
-  await page.getByRole('link', { name: 'Abrir o Tutor IA' }).click();
+  await page.getByRole('link', { name: 'Tutor', exact: true }).last().click();
   await page.getByText('Chat de Aprendizado').first().waitFor();
   await page.goto(`${BASE}/calendario`);
   await page.getByRole('tab', { name: 'Semana' }).waitFor();

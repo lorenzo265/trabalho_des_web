@@ -11,7 +11,7 @@ export const HELP: Record<string, HelpContent> = {
     title: 'Como usar o Plano de estudos',
     tips: [
       'O plano é montado a cada dia com os seus dados: notas e quanto falta para a média, prazos dos trabalhos, tópicos em aberto, aulas e o tempo que você estudou.',
-      'Toque num dia para ver as tarefas. "Levar para as metas do dia" copia as tarefas para as Metas do Início, onde você marca o que fez.',
+      'Toque num dia para ver as tarefas. "Levar para as metas do dia" copia as tarefas para as Metas de hoje, em Hoje, onde você marca o que fez.',
       'Trabalhos viram etapas com um prazo interno antes da entrega. Revisões curtas aparecem 1, 3, 7 e 14 dias depois de você concluir um tópico.',
       '"Fazer com o Tutor IA" abre o tutor com o pedido já escrito: ele faz perguntas e dá pistas, sem fazer o trabalho por você.',
       'Em "Ajustar a semana", conte o que mudou: uma prova marcada, menos (ou mais) tempo para estudar, um trabalho que você já terminou ou uma matéria em que quer focar. O plano se refaz na hora e o ajuste some sozinho quando o período acaba.',
@@ -54,7 +54,7 @@ export const HELP: Record<string, HelpContent> = {
     tips: [
       'Toque em "+ Adicionar nova matéria" para cadastrar nome, professor, local e cor.',
       'Abra uma disciplina para ver tópicos, aulas e trabalhos.',
-      'Disciplinas com o selo "Sincronizada" vieram da faculdade; você pode ajustar a cor, o apelido e os tópicos. Nome e professor são do LEX.',
+      'Matérias com o selo "Sincronizada" vieram da faculdade; você pode ajustar a cor, o apelido e os tópicos. Nome e professor são do LEX.',
       'Para tirar uma disciplina do LEX da sua tela, abra-a e toque em "Ocultar". Ela some das listas e do plano, e volta por "Ocultas" no fim desta tela.',
       'Em "Períodos anteriores" ficam as disciplinas que o LEX parou de trazer: o histórico delas continua com você.',
     ],

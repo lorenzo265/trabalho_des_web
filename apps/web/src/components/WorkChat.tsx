@@ -116,7 +116,7 @@ export function WorkChat({ assignmentId, track }: { assignmentId: number; track:
   const empty = shown.length === 0 && !streaming;
 
   return (
-    <section className="card chat work-chat" aria-label="Conversa com o Tutor sobre este trabalho">
+    <section id="tutor-do-trabalho" className="card chat work-chat" aria-label="Conversa com o Tutor sobre este trabalho">
       <div className="chat-context">
         <Bot size={18} aria-hidden />
         <span className="truncate small">Tutor em modo trabalho · {TRACK_POLICY_INFO[track.policy].label}</span>

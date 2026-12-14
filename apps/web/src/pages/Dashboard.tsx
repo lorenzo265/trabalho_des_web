@@ -1,5 +1,5 @@
 import { describeDeadline, openDeadlines, type Assignment, type Goal, type Subject, type TrackSummary } from '@edumind/contracts';
-import { BookOpen, CalendarClock, GraduationCap, Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
+import { BookOpen, CalendarClock, ClipboardList, GraduationCap, Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useUser } from '../app/auth';
@@ -11,10 +11,11 @@ import { Page } from '../components/layout/Page';
 import { Empty, ProgressBar, SkeletonList } from '../components/ui/bits';
 import { useToast } from '../components/ui/Toast';
 import { onColor } from '../lib/color';
-import { capitalize, formatDateLong, formatDayMonth, relativeTime, todayLocal } from '../lib/dates';
+import { capitalize, formatDateLong, formatDayMonth, formatMinutes, relativeTime, todayLocal } from '../lib/dates';
 import { HELP } from '../lib/help';
 import { useOptimisticValue } from '../lib/optimistic';
-import { useAssignments, useGoalMutations, useGoals, usePlanAdjustments, useSubjects, useSyncStatus, useTracks } from '../lib/queries';
+import { KIND_LABEL } from '../lib/plan';
+import { useAssignments, useGoalMutations, useGoals, usePlanAdjustments, useStudyPlan, useSubjects, useSyncStatus, useTracks } from '../lib/queries';
 import { subjectProgress } from '../lib/subject';
 import { daySummary, examWhen, groupDeliveries, trackChip, upcomingExams, type Exam } from '../lib/today';
 
@@ -176,6 +177,56 @@ function GoalRow({ goal: g }: { goal: Goal }) {
   );
 }
 
+/** As primeiras tarefas do plano de hoje, para quem montou um plano (o plano completo fica em /plano). Sem plano, não aparece. */
+function TodayPlanCard({ today }: { today: string }) {
+  const plan = useStudyPlan(today);
+  if (plan.isError || (plan.data && plan.data.priorities.length === 0)) return null;
+  const day = plan.data?.days.find((d) => d.date === today) ?? plan.data?.days[0];
+  const items = day?.items ?? [];
+  return (
+    <section className="card" aria-labelledby="h-plan-today">
+      <div className="card-title">
+        <h2 id="h-plan-today">Plano de hoje</h2>
+        {day && items.length > 0 && <span className="muted small">{formatMinutes(day.minutes)}</span>}
+        <Link to="/plano" className="small">
+          Ver plano
+        </Link>
+      </div>
+      {!plan.data ? (
+        <SkeletonList n={2} h={44} />
+      ) : (
+        <>
+          {items.length === 0 ? (
+            <p className="muted" style={{ padding: '4px 0' }}>
+              {day?.available === false ? 'Hoje é dia livre no seu plano.' : 'Nada marcado para hoje no plano.'}
+            </p>
+          ) : (
+            <ul className="stack-sm">
+              {items.slice(0, 3).map((i) => (
+                <li key={i.id} className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+                  <SubjectDot color={i.subjectColor} />
+                  <div className="truncate" style={{ flex: 1, minWidth: 0 }}>
+                    <div className="truncate">{i.title}</div>
+                    <div className="small muted">
+                      {KIND_LABEL[i.kind]} · {i.subjectName} · {formatMinutes(i.minutes)}
+                    </div>
+                  </div>
+                </li>
+              ))}
+              {items.length > 3 && <li className="small muted">e mais {items.length - 3} no plano</li>}
+            </ul>
+          )}
+          {!plan.data.personalized && (
+            <Link to="/plano/diagnostico" className="btn btn-outline btn-sm" style={{ marginTop: 12 }}>
+              <ClipboardList size={16} /> Personalizar com o diagnóstico
+            </Link>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 /** "Dados do LEX: lidos há 2 h · Atualizar": o aluno vê de quando é o que está na tela. */
 function LexFreshness() {
   const sync = useSyncStatus();
@@ -232,6 +283,15 @@ export function DashboardPage() {
             {assignments.isLoading ? <SkeletonList n={3} h={72} /> : <Deliveries assignments={all} tracks={tracks.data ?? []} today={today} />}
           </section>
 
+          <TodayPlanCard today={today} />
+
+          {todayGoals.length === 0 && (subjects.data ?? []).length > 0 && (
+            <div>
+              <button className="btn btn-ghost btn-sm" onClick={() => setGoalOpen(true)}>
+                <Plus size={16} /> Meta para hoje
+              </button>
+            </div>
+          )}
           {todayGoals.length > 0 && (
             <section aria-labelledby="h-goals" className="card">
               <div className="card-title">

@@ -196,7 +196,7 @@ export function TutorPage() {
             finished = true;
             setStreaming((s) => s && { ...s, doneId: m.id });
           },
-          // o turno mexeu em dados do aluno (ex.: meta criada pela IA): Início, Progresso e Plano recarregam
+          // o turno mexeu em dados do aluno (ex.: meta criada pela IA): Hoje, Desempenho e Plano recarregam
           onChanged: (domains) => void changed(domains),
           // A IA propôs uma mudança: o cartão aparece já, pendente; a lista do servidor completa as linhas do que muda.
           onProposal: (p) => {

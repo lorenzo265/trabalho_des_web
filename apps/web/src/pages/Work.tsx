@@ -73,6 +73,12 @@ function PolicyPicker({ assignmentId, track }: { assignmentId: number; track: Tr
   );
 }
 
+/** No celular o Tutor fica abaixo das etapas: leva o aluno até a conversa e põe o cursor na caixa de mensagem. */
+function goToChat() {
+  document.getElementById('tutor-do-trabalho')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  document.getElementById('work-msg')?.focus({ preventScroll: true });
+}
+
 function StageCard({ assignmentId, track, stage, current }: { assignmentId: number; track: Track; stage: TrackStage; current: boolean }) {
   const info = TRACK_STAGES[stage.n - 1]!;
   const { setStage } = useTrackMutations(assignmentId);
@@ -90,7 +96,14 @@ function StageCard({ assignmentId, track, stage, current }: { assignmentId: numb
         </div>
         <p className="muted small">{info.what}</p>
         {stage.n === 1 && <BriefEditor assignmentId={assignmentId} track={track} />}
-        {info.where === 'tutor' && stage.status === 'pendente' && <p className="small">Esta etapa acontece na conversa com o Tutor, ao lado.</p>}
+        {info.where === 'tutor' && stage.status === 'pendente' && (
+          <>
+            <p className="small">Esta etapa acontece na conversa com o Tutor.</p>
+            <button type="button" className="btn btn-outline btn-sm only-narrow" style={{ marginTop: 6 }} onClick={goToChat}>
+              Ir para a conversa
+            </button>
+          </>
+        )}
         <div className="row-wrap" style={{ marginTop: 8 }}>
           {stage.status === 'pendente' ? (
             <>

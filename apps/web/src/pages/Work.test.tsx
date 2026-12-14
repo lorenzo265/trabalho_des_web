@@ -110,6 +110,18 @@ describe('WorkPage (a trilha do trabalho)', () => {
     expect(box.getByText(/Este registro é seu\. Ninguém na faculdade o vê/)).toBeInTheDocument();
   });
 
+  it('as etapas que acontecem na conversa levam o aluno até a caixa do Tutor ("Ir para a conversa")', async () => {
+    stubApi(routes());
+    open();
+    const second = within(await screen.findByRole('heading', { name: 'Descobrir o que falta saber' }).then((h) => h.closest('li')!));
+    expect(second.getByText(/acontece na conversa com o Tutor/)).toBeInTheDocument();
+    await userEvent.click(second.getByRole('button', { name: 'Ir para a conversa' }));
+    expect(screen.getByPlaceholderText(/Pergunte, ou cole o que você já fez/)).toHaveFocus();
+    // as etapas que o aluno faz por conta própria não têm o atalho
+    const first = within(screen.getByRole('heading', { name: 'Entender o enunciado' }).closest('li')!);
+    expect(first.queryByRole('button', { name: 'Ir para a conversa' })).toBeNull();
+  });
+
   it('trabalho que não existe: orienta a voltar para a lista', async () => {
     stubApi(routes({ 'GET /api/assignments': { items: [] } }));
     open();
@@ -123,7 +135,7 @@ describe('WorkPage (a trilha do trabalho)', () => {
   });
 });
 
-describe('WorkChat (o Tutor em modo trabalho, ao lado da trilha)', () => {
+describe('WorkChat (o Tutor em modo trabalho, junto da trilha)', () => {
   const turn = (answer: string) => (): Response =>
     sseResponse([
       { event: 'user', data: fakeMessage({ id: 10, threadId: 7, role: 'user', content: 'x', createdAt: ISO }) },

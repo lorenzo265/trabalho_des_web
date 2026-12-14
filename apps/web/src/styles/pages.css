@@ -315,3 +315,5 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .work-composer { flex-direction: column; align-items: stretch; }
 .work-composer .composer-input { border-radius: 14px; max-height: 160px; }
 .work-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+@media (min-width: 900px) { .only-narrow { display: none; } }

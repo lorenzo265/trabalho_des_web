@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
-import { fakeAdjustment, fakeAssignment, fakeGoal, fakeSubject, fakeSyncRun, fakeUser, renderWithProviders, stubApi } from '../test/utils';
+import { fakeAdjustment, fakeAssignment, fakeGoal, fakePlan, fakeSubject, fakeSyncRun, fakeUser, renderWithProviders, stubApi } from '../test/utils';
 import { DashboardPage } from './Dashboard';
 
 vi.mock('../app/auth', () => ({ useUser: () => fakeUser() }));
@@ -172,11 +172,31 @@ describe('Hoje (DashboardPage)', () => {
     expect(await goalsBox.findByText('1 de 1')).toBeInTheDocument();
   });
 
-  it('sem metas hoje, a seção nem aparece (o Hoje é das entregas)', async () => {
-    stubApi(routes());
+  it('sem metas hoje, a seção nem aparece (o Hoje é das entregas), mas dá para criar a primeira meta', async () => {
+    const api = stubApi(routes({ 'POST /api/goals': () => fakeGoal({ id: 9, description: 'Estudar requisitos' }) }));
     renderWithProviders(<DashboardPage />);
     await screen.findByRole('region', { name: 'Entregas' });
     expect(screen.queryByRole('region', { name: 'Metas de hoje' })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: /Meta para hoje/ }));
+    await userEvent.type(await screen.findByLabelText('O que você vai fazer?'), 'Estudar requisitos');
+    await userEvent.click(screen.getByRole('button', { name: /^Adicionar$/ }));
+    await waitFor(() => expect(api.called('POST /api/goals')).toHaveLength(1));
+    expect(api.called('POST /api/goals')[0]!.body).toMatchObject({ description: 'Estudar requisitos' });
+  });
+
+  it('quem montou um plano vê as tarefas de hoje dele; sem plano, o cartão não aparece', async () => {
+    stubApi(routes({ 'GET /api/study-plan': fakePlan() }));
+    renderWithProviders(<DashboardPage />);
+    const card = within(await screen.findByRole('region', { name: 'Plano de hoje' }));
+    expect(await card.findByText('Estudar: Normalização')).toBeInTheDocument();
+    expect(card.getByRole('link', { name: 'Ver plano' })).toHaveAttribute('href', '/plano');
+  });
+
+  it('sem plano (nenhuma prioridade), o Hoje não mostra o cartão do plano', async () => {
+    stubApi(routes({ 'GET /api/study-plan': fakePlan({ priorities: [] }) }));
+    renderWithProviders(<DashboardPage />);
+    await screen.findByRole('region', { name: 'Entregas' });
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Plano de hoje' })).not.toBeInTheDocument());
   });
 
   it('conta nova: diz que não há entrega aberta e convida a adicionar matéria', async () => {

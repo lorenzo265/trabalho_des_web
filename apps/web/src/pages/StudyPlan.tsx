@@ -495,7 +495,7 @@ export function StudyPlanPage() {
                 title="Sem disciplinas para planejar"
                 action={
                   <Link className="btn btn-primary btn-sm" to="/disciplinas">
-                    Ir para Disciplinas
+                    Ir para Matérias
                   </Link>
                 }
               >

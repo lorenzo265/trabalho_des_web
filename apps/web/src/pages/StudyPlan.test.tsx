@@ -95,7 +95,7 @@ describe('StudyPlanPage', () => {
     stubApi({ 'GET /api/study-plan': fakePlan({ priorities: [] }, []), 'GET /api/study-profile': NO_PROFILE });
     open();
     expect(await screen.findByText('Sem disciplinas para planejar')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ir para Disciplinas' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ir para Matérias' })).toBeInTheDocument();
   });
 
   it('erro ao carregar mostra o aviso com "Tentar de novo"', async () => {
