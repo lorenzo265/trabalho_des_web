@@ -14,6 +14,7 @@ import { ProgressPage } from '../pages/Progress';
 import { RegisterPage } from '../pages/Register';
 import { SubjectDetailPage } from '../pages/SubjectDetail';
 import { SubjectsPage } from '../pages/Subjects';
+import { WorkPage } from '../pages/Work';
 import { PublicOnly, RequireAdmin, RequireAuth } from './guards';
 
 // Tutor (react-markdown), Plano de estudos e Admin só são baixados quando a rota é aberta.
@@ -52,6 +53,7 @@ export function App() {
             <Route path="disciplinas" element={<SubjectsPage />} />
             <Route path="disciplinas/:id" element={<SubjectDetailPage />} />
             <Route path="trabalhos" element={<LessonsPage />} />
+            <Route path="trabalhos/:id" element={<WorkPage />} />
             <Route path="aulas" element={<ToTrabalhos />} />
             <Route path="importar-lex" element={<ImportLexPage />} />
             <Route path="calendario" element={<CalendarPage />} />

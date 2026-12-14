@@ -1,8 +1,10 @@
 import { assignmentState, isInLex, isToDo, type Assignment, type Lesson } from '@edumind/contracts';
 import { CalendarClock, MapPin } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { ASSIGNMENT_STATE_LABEL } from '../lib/assignmentStatus';
 import { assignmentDue, diffDays, formatDayMonth, todayLocal, weekdayShort } from '../lib/dates';
-import { useSetDeliveredOutside } from '../lib/queries';
+import { useSetDeliveredOutside, useTracks } from '../lib/queries';
+import { trackChip, type TrackChip } from '../lib/today';
 import { useToast } from './ui/Toast';
 
 export function SubjectDot({ color }: { color: string }) {
@@ -46,8 +48,11 @@ export function AssignmentRow({
   assignment: a,
   onDeliveredOutside,
   pending = false,
+  trail,
 }: {
   assignment: Assignment;
+  /** A trilha do trabalho (etapa em que o aluno está e o link para abri-la); só nos trabalhos a fazer. */
+  trail?: { chip: TrackChip; href: string };
   /** Quando passado, mostra "Entreguei fora do LEX" (trabalho a fazer) ou "Desfazer" (já anotado). */
   onDeliveredOutside?: (delivered: boolean) => void;
   pending?: boolean;
@@ -67,6 +72,14 @@ export function AssignmentRow({
           </span>
           {a.grade !== null && <span className="badge badge-info">Nota {a.grade.toLocaleString('pt-BR')}</span>}
         </div>
+        {trail && (
+          <div className="row-wrap small" style={{ marginTop: 6 }}>
+            <span className={`badge ${trail.chip.tone === 'done' ? 'badge-success' : trail.chip.tone === 'going' ? 'badge-info' : ''}`}>{trail.chip.label}</span>
+            <Link to={trail.href} aria-label={`${trail.chip.action} a trilha de ${a.title}`}>
+              {trail.chip.action}
+            </Link>
+          </div>
+        )}
         {onDeliveredOutside && (isToDo(a) || (isInLex(a) && a.deliveredOutsideAt !== null && a.status === 'pendente')) && (
           <button
             type="button"
@@ -89,10 +102,13 @@ export function AssignmentRow({
 /** `AssignmentRow` ligado ao servidor: o botão "Entreguei fora do LEX" grava a anotação e avisa se falhar. */
 export function AssignmentItem({ assignment }: { assignment: Assignment }) {
   const set = useSetDeliveredOutside();
+  const tracks = useTracks();
   const toast = useToast();
+  const chip = trackChip(tracks.data?.find((t) => t.assignmentId === assignment.id));
   return (
     <AssignmentRow
       assignment={assignment}
+      trail={isToDo(assignment) ? { chip, href: `/trabalhos/${assignment.id}` } : undefined}
       pending={set.isPending}
       onDeliveredOutside={(delivered) =>
         set.mutate(

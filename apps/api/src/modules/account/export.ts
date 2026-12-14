@@ -24,6 +24,11 @@ export function exportAccount(db: Db, userId: number, now: string): Row {
     userId,
   );
 
+  // Trilhas dos trabalhos: o enunciado que o aluno colou, as etapas e o Registro do processo (contagens e instantes).
+  const tracks = own('work_tracks');
+  const stages = all<Row & { track_id: number }>(db, 'select s.* from work_track_stages s join work_tracks t on t.id = s.track_id where t.user_id = ? order by s.track_id, s.stage', userId);
+  const events = all<Row & { track_id: number }>(db, 'select e.* from work_track_events e join work_tracks t on t.id = e.track_id where t.user_id = ? order by e.id', userId);
+
   const { password_hash, google_sub, ...account } = user;
   return {
     version: EXPORT_VERSION,
@@ -35,6 +40,7 @@ export function exportAccount(db: Db, userId: number, now: string): Row {
     studySessions: own('study_sessions'),
     assignments: own('assignments'),
     lessons: own('lessons'),
+    workTracks: tracks.map((t) => ({ ...t, stages: stages.filter((x) => x.track_id === t.id), events: events.filter((x) => x.track_id === t.id) })),
     chatThreads: threads.map((t) => ({ ...t, messages: messages.filter((m) => m.thread_id === t.id) })),
     materials: own('materials'),
     studyProfile: one<Row>(db, 'select * from study_profiles where user_id = ?', userId) ?? null,

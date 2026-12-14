@@ -1,4 +1,4 @@
-import type { ProposalKind, StudyLevel } from '@edumind/contracts';
+import type { ProposalKind, StudyLevel, TrackPolicy } from '@edumind/contracts';
 import type { MaterialHit } from '../materials/search';
 import type { StudyData } from './study-context';
 
@@ -12,6 +12,26 @@ export interface LlmTurn {
  * (Demo lê os fatos; OpenRouter e Claude montam o texto com `renderTutorPrompt`).
  * Não há campo para e-mail nem sobrenome: o que não está aqui não sai do servidor.
  */
+/**
+ * Modo trabalho do Tutor (ADR 0005): a conversa é de um trabalho que vale nota. O pedido leva só o que a ajuda precisa (o
+ * trabalho, o enunciado que o aluno colou, a política e o degrau da Escada de dicas); não leva o resto da situação de estudos
+ * nem as ids de proposta, e o modelo não recebe ferramenta nenhuma.
+ */
+/** Os degraus da Escada de dicas em que a IA responde (o 4, Encaminhamento, não a chama). */
+export type WorkLevel = 0 | 1 | 2 | 3;
+
+export interface WorkContext {
+  title: string;
+  dueDate: string;
+  policy: TrackPolicy;
+  /** Degrau da Escada de dicas que o Tutor pode dar agora (0 a 3: o degrau 4 não chama a IA). */
+  level: WorkLevel;
+  /** O aluno mandou uma tentativa nesta mensagem (comentar o que ele fez, segundo os critérios). */
+  attempt: boolean;
+  /** Enunciado colado pelo aluno, ou `null`. */
+  brief: string | null;
+}
+
 export interface TutorRequest {
   student: { firstName: string; level: StudyLevel };
   subjectName: string | null;
@@ -23,6 +43,8 @@ export interface TutorRequest {
   history: LlmTurn[];
   /** Ids para propor mudanças; ausente = o modelo não tem do que falar (e o OpenRouter, só de texto, ignora). */
   refs?: ProposalRefs;
+  /** Presente = modo trabalho (regras próprias, sem ferramentas, sem `refs`). */
+  work?: WorkContext;
 }
 
 /**

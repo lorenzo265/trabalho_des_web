@@ -1,4 +1,5 @@
 import { Globe, History, LogOut, Monitor, Shield, Smartphone, Sparkles } from 'lucide-react';
+import { MORE_NAV } from '../components/layout/nav';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth, useUser } from '../app/auth';
@@ -117,6 +118,22 @@ export function ProfilePage() {
         <button className="btn btn-outline btn-sm" onClick={() => setEditing(true)}>
           Editar
         </button>
+      </section>
+
+      {/* No celular a barra de baixo só tem as quatro telas do dia a dia: o resto abre por aqui. */}
+      <section className="card" aria-labelledby="h-more">
+        <div className="card-title">
+          <h2 id="h-more">Mais telas</h2>
+        </div>
+        <ul className="stack-sm">
+          {MORE_NAV.map(({ to, label, icon: Icon }) => (
+            <li key={to}>
+              <Link to={to} className="row" style={{ gap: 10 }}>
+                <Icon size={18} aria-hidden /> {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {user.role === 'admin' && (

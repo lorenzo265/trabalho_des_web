@@ -117,11 +117,11 @@ console.log('\n[1] Acesso do usuário (celular 390×844)');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
   });
   await step('dashboard vazio de usuário novo (Tela 2)', async () => {
-    await page.getByText('Nenhuma disciplina ainda').waitFor();
+    await page.getByText('Nenhuma matéria ainda').waitFor();
     await shot(page, '05-dashboard-vazio');
   });
   await step('cria disciplina com professor, local e cor (Tela 3)', async () => {
-    await page.getByRole('link', { name: 'Disciplinas' }).last().click();
+    await page.getByRole('link', { name: 'Matérias', exact: true }).last().click();
     await page.getByRole('button', { name: 'Adicionar matéria' }).or(page.getByRole('button', { name: 'Adicionar nova matéria' }).last()).first().click();
     await page.getByLabel('Nome da disciplina').fill('Desenvolvimento Móvel');
     await page.getByLabel('Professor / instrutor').fill('Prof. João');
@@ -149,15 +149,15 @@ console.log('\n[1] Acesso do usuário (celular 390×844)');
     await shot(page, '08-disciplina-detalhe');
   });
   await step('meta do dia: criar e marcar', async () => {
-    await page.getByRole('link', { name: 'Início' }).last().click();
-    await page.getByRole('button', { name: 'Nova meta' }).click();
+    await page.getByRole('link', { name: 'Hoje', exact: true }).last().click();
+    await page.getByRole('button', { name: /Nova meta|Meta para hoje/ }).click();
     await page.getByLabel('O que você vai fazer?').fill('Estudar requisitos do Projeto G2');
     await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
     await page.getByLabel('Concluir meta: Estudar requisitos do Projeto G2').check();
     await page.getByText('1 de 1').waitFor();
   });
   await step('cronômetro registra sessão e aparece no progresso (Tela 5)', async () => {
-    await page.getByRole('link', { name: 'Progresso' }).last().click();
+    await page.goto(`${BASE}/progresso`); // Desempenho fica em "Mais": no celular, só pelo Perfil ou pelo endereço
     await page.getByRole('button', { name: 'Iniciar' }).click();
     await page.getByRole('timer').waitFor();
     await page.waitForTimeout(1200);
@@ -200,11 +200,11 @@ console.log('\n[2] Mesma conta em outro dispositivo + telas da conta demo (deskt
     await login(page, DEMO);
     await skipTour(page);
     await page.getByRole('heading', { name: /Olá, Gustavo!/ }).waitFor();
-    await page.getByText('Matérias ativas').waitFor();
+    await page.getByRole('heading', { name: 'Entregas' }).waitFor();
     await shot(page, '11-dashboard');
   });
   await step('disciplinas da conta demo e detalhe', async () => {
-    await page.getByRole('link', { name: 'Disciplinas' }).first().click();
+    await page.getByRole('link', { name: 'Matérias', exact: true }).first().click();
     await page.getByText('Prof. João').first().waitFor();
     await shot(page, '12-disciplinas-desktop');
   });
@@ -305,7 +305,7 @@ console.log('\n[2] Mesma conta em outro dispositivo + telas da conta demo (deskt
     await page.locator('.sidebar .nav-badge').waitFor({ state: 'detached' });
   });
   await step('painel: lembretes de prazo podem ser dispensados e a escolha persiste', async () => {
-    await page.getByRole('link', { name: 'Início' }).first().click();
+    await page.getByRole('link', { name: 'Hoje', exact: true }).first().click();
     const lembretes = page.getByRole('list', { name: 'Lembretes de prazo' });
     await lembretes.waitFor();
     const nomes = () => page.locator('ul[aria-label="Lembretes de prazo"] li').allInnerTexts().then((a) => a.map((t) => t.replace(/\s+/g, ' ').slice(0, 50)));
@@ -322,8 +322,9 @@ console.log('\n[2] Mesma conta em outro dispositivo + telas da conta demo (deskt
     await shot(page, '20-lembretes');
     await page.reload();
     await page.getByRole('heading', { name: /Olá, Gustavo!/ }).waitFor();
-    // O título aparece antes dos trabalhos carregarem; "Prazos próximos" vem dos mesmos dados dos lembretes.
-    await page.getByRole('region', { name: 'Prazos próximos' }).waitFor();
+    // O título aparece antes dos trabalhos carregarem; as "Entregas" vêm dos mesmos dados dos lembretes.
+    await page.getByRole('region', { name: 'Entregas' }).waitFor();
+    await page.waitForLoadState('networkidle');
     const depois = await page.locator('ul[aria-label="Lembretes de prazo"] li').count();
     if (depois !== antes - 1) {
       const guardado = await page.evaluate(() => localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('edumind_reminders_dismissed')) ?? ''));
@@ -346,7 +347,7 @@ console.log('\n[2] Mesma conta em outro dispositivo + telas da conta demo (deskt
     }
   });
   await step('notas: meta e peso recalculam a projeção e persistem', async () => {
-    await page.getByRole('link', { name: 'Disciplinas' }).first().click();
+    await page.getByRole('link', { name: 'Matérias', exact: true }).first().click();
     await page.getByRole('link', { name: /Desenvolvimento de Dispositivos Móveis/ }).first().click();
     await page.getByRole('tab', { name: /Trabalhos/ }).click();
     await page.locator('#h-proj').waitFor();
@@ -369,7 +370,7 @@ console.log('\n[2] Mesma conta em outro dispositivo + telas da conta demo (deskt
     await page.locator('ul[aria-label="Trabalhos e pesos"] input').last().press('Enter');
   });
   await step('tutor: resposta chega em streaming (Tela 4)', async () => {
-    await page.getByRole('link', { name: 'Tutor IA' }).first().click();
+    await page.getByRole('link', { name: 'Tutor', exact: true }).first().click();
     await page.getByLabel('Sua dúvida').fill('Pode me explicar o que é um Requisito Funcional?');
     await page.getByRole('button', { name: 'Enviar pergunta' }).click();
     const bubble = page.locator('.bubble.assistant').last();
@@ -458,15 +459,37 @@ console.log('\n[2] Mesma conta em outro dispositivo + telas da conta demo (deskt
     await card.waitFor({ timeout: 20_000 });
     await card.getByRole('button', { name: 'Confirmar' }).click();
     await card.getByText('Feito').waitFor();
-    await card.getByRole('link', { name: 'Ver em Disciplinas' }).click();
+    await card.getByRole('link', { name: 'Ver em Matérias' }).click();
     await page.getByRole('link', { name: /Banco de Dados/ }).first().click();
     const box = page.getByLabel('Concluir tópico: Normalização');
     await box.waitFor();
     if (!(await box.isChecked())) throw new Error('o tópico confirmado pelo Tutor não aparece como concluído na disciplina');
   });
-  await step('início mostra o plano de hoje', async () => {
-    await page.getByRole('link', { name: 'Início' }).first().click();
+  await step('hoje mostra o plano de hoje', async () => {
+    await page.getByRole('link', { name: 'Hoje', exact: true }).first().click();
     await page.getByRole('heading', { name: 'Plano de hoje' }).waitFor();
+  });
+  await step('trilha do trabalho: enunciado, etapa, Tutor em modo trabalho e recusa de "faz por mim"', async () => {
+    await page.getByRole('link', { name: 'Hoje', exact: true }).first().click();
+    await page.getByRole('link', { name: /^(Começar|Continuar) a trilha de/ }).first().click();
+    await page.getByRole('heading', { name: 'Trilha do trabalho' }).waitFor();
+    await page.getByLabel('Enunciado').fill('Montar o modelo de dados e o fluxograma do app. Critérios: clareza, normalização, fluxo completo.');
+    await page.getByRole('button', { name: 'Salvar enunciado' }).click();
+    await page.getByText('Enunciado salvo.').waitFor();
+    const primeira = page.getByRole('heading', { name: 'Entender o enunciado' }).locator('xpath=ancestor::li[1]');
+    await primeira.getByRole('button', { name: /Marcar como feita/ }).click();
+    await primeira.getByRole('button', { name: /Reabrir/ }).waitFor();
+    // a conversa abre no primeiro envio; uma dúvida de matéria é respondida
+    await page.getByPlaceholder(/Pergunte, ou cole o que você já fez/).fill('O que é normalização de dados?');
+    await page.getByRole('button', { name: 'Perguntar', exact: true }).click();
+    await page.locator('.work-chat .bubble.assistant').last().waitFor({ timeout: 20_000 });
+    await shot(page, '28-trilha');
+    // pedido de entrega pronta: o servidor recusa sem chamar a IA, e o Registro do processo conta a recusa
+    await page.getByPlaceholder(/Pergunte, ou cole o que você já fez/).fill('Faz o trabalho por mim, quero o modelo pronto');
+    await page.getByRole('button', { name: 'Perguntar', exact: true }).click();
+    await page.getByText(/^1 pedido recusado/).waitFor({ timeout: 10_000 });
+    const texto = (await page.locator('.work-chat .bubble.assistant').last().innerText()).toLowerCase();
+    if (!/não|nao/.test(texto)) throw new Error(`a recusa não apareceu na conversa: ${texto.slice(0, 120)}`);
   });
   await step('usuário comum não acessa a área do admin', async () => {
     await page.goto(`${BASE}/admin`);

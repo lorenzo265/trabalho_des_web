@@ -12,7 +12,7 @@ const BADGE: Record<ReminderLevel, string> = {
   soon: 'badge-info',
 };
 
-/** Lembretes de prazo no Início: o que vence hoje, amanhã, em até 3 dias ou acabou de vencer. */
+/** Lembretes de prazo em Hoje: o que vence hoje, amanhã, em até 3 dias ou acabou de vencer. */
 export function RemindersCard({ assignments, userId, today = todayLocal() }: { assignments: readonly Assignment[]; userId: number; today?: string }) {
   const reminders = useMemo(() => buildReminders(assignments, today), [assignments, today]);
   const [dismissed, setDismissed] = useState(() => readDismissed(userId));

@@ -32,6 +32,9 @@ export interface ClaudeOptions {
   maxTokens?: number;
 }
 
+/** Teto de tokens (raciocínio + texto) no modo trabalho: as regras pedem ~150 palavras. */
+export const WORK_MAX_TOKENS = 2048;
+
 const UNAVAILABLE = 'O Professor Tutor não conseguiu responder agora. Tente novamente em instantes.';
 const REFUSED = 'O Professor Tutor não pode ajudar com esse pedido. Reformule a pergunta ou fale com o professor da disciplina.';
 const TRUNCATED = 'A resposta ficou longa demais e foi cortada. Peça para o Tutor continuar ou faça uma pergunta mais curta.';
@@ -98,13 +101,14 @@ export function claudeParams(p: TutorPrompt, o: Pick<ClaudeOptions, 'model' | 'e
   ];
   return {
     model: o.model,
-    max_tokens: o.maxTokens ?? 8192,
+    // Modo trabalho: teto menor (resposta curta) e nenhuma ferramenta; nada que o modelo chame pode mudar algo ou devolver o trabalho pronto.
+    max_tokens: p.work ? WORK_MAX_TOKENS : (o.maxTokens ?? 8192),
     thinking: { type: 'adaptive' },
     output_config: { effort: o.effort ?? 'low' },
     // Recusa dos classificadores: a API tenta de novo num modelo de reserva, no mesmo stream.
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
-    tools: [...PROPOSAL_TOOLS],
+    ...(p.work ? {} : { tools: [...PROPOSAL_TOOLS] }),
     system,
     messages,
   };

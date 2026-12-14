@@ -30,6 +30,8 @@ import {
   threadSchema,
   threadWithMessagesSchema,
   topicSchema,
+  trackSchema,
+  trackSummarySchema,
   weekStatsSchema,
   type AdminUserPatch,
   type Domain,
@@ -45,6 +47,8 @@ import {
   type ThreadInput,
   type TopicInput,
   type TopicPatch,
+  type TrackInput,
+  type TrackStageStatus,
 } from '@edumind/contracts';
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
@@ -67,6 +71,8 @@ export const QUERY_READS = {
   'study-sessions': ['study_sessions', 'subjects'], // join: nome e cor da disciplina
   lessons: ['lessons', 'subjects'],
   assignments: ['assignments', 'subjects'],
+  tracks: ['tracks'], // uma linha por trabalho que já tem trilha (etapa atual)
+  track: ['tracks', 'assignments', 'chat'], // a trilha de um trabalho: enunciado, política, etapas, registro e a conversa dele
   grades: ['assignments', 'subjects'], // média-alvo + notas e pesos
   changes: ['changes', 'subjects'],
   threads: ['chat', 'subjects'],
@@ -104,7 +110,7 @@ export function useInvalidateDomains(): (domains: readonly Domain[]) => Promise<
 }
 
 /** Apagar uma disciplina apaga em cascata (schema.sql: on delete cascade) tudo o que pertence a ela. */
-const SUBJECT_CASCADE: Domain[] = ['subjects', 'topics', 'goals', 'study_sessions', 'assignments', 'lessons', 'changes', 'chat', 'materials'];
+const SUBJECT_CASCADE: Domain[] = ['subjects', 'topics', 'goals', 'study_sessions', 'assignments', 'lessons', 'changes', 'chat', 'materials', 'tracks'];
 
 /* ---------- Config ---------- */
 export const useConfig = () =>
@@ -397,6 +403,31 @@ export function useSetDeliveredOutside() {
       api.patch(`/assignments/${id}`, { deliveredOutside: delivered }, assignmentSchema),
     onSuccess: () => void changed(['assignments']),
   });
+}
+
+/* ---------- Trilha do trabalho (ADR 0005) ---------- */
+export const useTracks = () =>
+  useQuery({ queryKey: ['tracks'], queryFn: async () => (await api.get('/tracks', listOf(trackSummarySchema))).items });
+
+export const useTrack = (assignmentId: number) =>
+  useQuery({ queryKey: ['track', assignmentId], queryFn: () => api.get(`/assignments/${assignmentId}/track`, trackSchema) });
+
+/** Enunciado, política e etapas de um trabalho. Cada escrita recarrega a trilha e o resumo por trabalho (Hoje e Trabalhos). */
+export function useTrackMutations(assignmentId: number) {
+  const changed = useInvalidateDomains();
+  const refresh = () => void changed(['tracks']);
+  return {
+    save: useMutation({ mutationFn: (input: TrackInput) => api.put(`/assignments/${assignmentId}/track`, input, trackSchema), onSuccess: refresh }),
+    setStage: useMutation({
+      mutationFn: ({ n, status }: { n: number; status: TrackStageStatus }) => api.put(`/assignments/${assignmentId}/track/stages/${n}`, { status }, trackSchema),
+      onSuccess: refresh,
+    }),
+    /** A conversa do Tutor deste trabalho (uma por trabalho; criada no primeiro pedido). */
+    openThread: useMutation({
+      mutationFn: () => api.post(`/assignments/${assignmentId}/thread`, undefined, threadSchema),
+      onSuccess: () => void changed(['chat']),
+    }),
+  };
 }
 
 /* ---------- Novidades do sync ---------- */

@@ -115,8 +115,18 @@ export const fakeAccess = (over: Record<string, unknown> = {}) => ({
 });
 
 export const fakeThread = (over: Record<string, unknown> = {}) => ({
-  id: 3, subjectId: 1, subjectName: 'Banco de Dados', subjectColor: '#2563EB', title: 'O que é normalização?', createdAt: ISO, updatedAt: ISO, ...over,
+  id: 3, subjectId: 1, subjectName: 'Banco de Dados', subjectColor: '#2563EB', assignmentId: null, title: 'O que é normalização?', createdAt: ISO, updatedAt: ISO, ...over,
 });
+
+/** A trilha de um trabalho (`GET /api/assignments/:id/track`): sete etapas pendentes, política Orientar, sem registro. `done` marca as primeiras N como feitas. */
+export const fakeTrack = (over: Record<string, unknown> & { done?: number } = {}) => {
+  const { done = 0, ...rest } = over;
+  return {
+    assignmentId: 1, brief: null, policy: 'orientar', hintLevel: 0, attemptsSinceHint: 0,
+    stages: Array.from({ length: 7 }, (_, i) => ({ n: i + 1, status: i < (done as number) ? 'feita' : 'pendente', at: i < (done as number) ? ISO : null })),
+    record: { attempts: 0, hints: [0, 0, 0, 0, 0], refused: 0 }, threadId: null, updatedAt: null, ...rest,
+  };
+};
 
 export const fakeMessage = (over: Record<string, unknown> = {}) => ({
   id: 1, threadId: 3, role: 'user', content: 'Olá', createdAt: ISO, ...over,

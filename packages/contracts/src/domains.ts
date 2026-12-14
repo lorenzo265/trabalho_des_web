@@ -14,6 +14,7 @@ import { z } from 'zod';
  *  changes          novidades do sync                            profile          conta do aluno (meta semanal, nível)
  *  study_profile    diagnóstico de estudo                        plan_adjustments ajustes do plano (prova, tempo, foco)
  *  chat             conversas e mensagens do Tutor               materials        materiais enviados para o Tutor
+ *  tracks           trilhas dos trabalhos (etapas, enunciado, política de IA e registro do processo)
  */
 export const DOMAINS = [
   'subjects',
@@ -28,6 +29,7 @@ export const DOMAINS = [
   'plan_adjustments',
   'chat',
   'materials',
+  'tracks',
 ] as const;
 
 export const domainSchema = z.enum(DOMAINS);

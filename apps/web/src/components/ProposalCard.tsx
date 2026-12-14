@@ -17,8 +17,8 @@ export function expiryLabel(iso: string): string {
 export function placesToSee(changed: readonly Domain[], subjectId: number | null): { to: string; label: string }[] {
   const out: { to: string; label: string }[] = [];
   if (changed.includes('plan_adjustments')) out.push({ to: '/plano', label: 'Ver no Plano de estudos' });
-  if (changed.includes('topics')) out.push(subjectId ? { to: `/disciplinas/${subjectId}`, label: 'Ver na disciplina' } : { to: '/disciplinas', label: 'Ver em Disciplinas' });
-  if (changed.includes('goals')) out.push({ to: '/', label: 'Ver no Início' });
+  if (changed.includes('topics')) out.push(subjectId ? { to: `/disciplinas/${subjectId}`, label: 'Ver na disciplina' } : { to: '/disciplinas', label: 'Ver em Matérias' });
+  if (changed.includes('goals')) out.push({ to: '/', label: 'Ver em Hoje' });
   return out;
 }
 

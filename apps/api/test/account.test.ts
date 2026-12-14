@@ -30,6 +30,10 @@ function populate(userId: number) {
   t.db.prepare("insert into daily_goals (user_id, subject_id, goal_date, description) values (?, ?, '2026-10-23', 'Ler capítulo 3')").run(userId, subject);
   t.db.prepare("insert into study_sessions (user_id, subject_id, started_at, day, minutes) values (?, ?, ?, '2026-10-23', 30)").run(userId, subject, now);
   t.db.prepare("insert into assignments (user_id, subject_id, external_id, title, due_date, updated_at) values (?, ?, 'a1', ?, '2026-11-01', ?)").run(userId, subject, `Trabalho de ${userId}`, now);
+  const assignment = (t.db.prepare('select id from assignments where user_id = ?').get(userId) as { id: number }).id;
+  const track = Number(t.db.prepare("insert into work_tracks (user_id, assignment_id, brief, created_at, updated_at) values (?, ?, ?, ?, ?)").run(userId, assignment, `Enunciado de ${userId}`, now, now).lastInsertRowid);
+  t.db.prepare("insert into work_track_stages (track_id, stage, status, at) values (?, 1, 'feita', ?)").run(track, now);
+  t.db.prepare("insert into work_track_events (track_id, kind, level, at) values (?, 'dica', 0, ?)").run(track, now);
   const thread = Number(t.db.prepare("insert into chat_threads (user_id, title, created_at, updated_at) values (?, 'Dúvida', ?, ?)").run(userId, now, now).lastInsertRowid);
   t.db.prepare("insert into chat_messages (thread_id, role, content, created_at) values (?, 'user', ?, ?)").run(thread, `Pergunta de ${userId}`, now);
   const material = Number(
@@ -78,12 +82,14 @@ describe('DELETE /me', () => {
 
     expect((await agent.get('/api/me')).status).toBe(401);
     expect((await request(t.app).post('/api/auth/login').send({ email: 'ana@x.com', password: body.password })).status).toBe(401);
-    for (const table of ['subjects', 'daily_goals', 'study_sessions', 'assignments', 'chat_threads', 'materials', 'plan_adjustments', 'study_profiles', 'lex_sessions', 'sessions']) {
+    for (const table of ['subjects', 'daily_goals', 'study_sessions', 'assignments', 'chat_threads', 'work_tracks', 'materials', 'plan_adjustments', 'study_profiles', 'lex_sessions', 'sessions']) {
       expect(count(`select count(*) c from ${table} where user_id = ?`, user.id), table).toBe(0);
     }
     expect(count('select count(*) c from topics where subject_id = ?', mine.subject)).toBe(0);
     expect(count('select count(*) c from chat_messages where content = ?', `Pergunta de ${user.id}`)).toBe(0);
     expect(count('select count(*) c from material_chunks where user_id = ?', user.id)).toBe(0);
+    expect(count('select count(*) c from work_track_stages')).toBe(1); // só as da trilha do outro aluno ficam
+    expect(count('select count(*) c from work_track_events')).toBe(1);
     expect(existsSync(join(dir, String(user.id)))).toBe(false);
     expect(existsSync(mine.file)).toBe(false);
 
@@ -197,6 +203,10 @@ describe('GET /me/export', () => {
     expect(data.studySessions).toHaveLength(1);
     expect(data.assignments.map((x: any) => x.title)).toEqual([`Trabalho de ${user.id}`]);
     expect(data.chatThreads[0].messages.map((m: any) => m.content)).toEqual([`Pergunta de ${user.id}`]);
+    expect(data.workTracks).toHaveLength(1);
+    expect(data.workTracks[0]).toMatchObject({ brief: `Enunciado de ${user.id}`, policy: 'orientar' });
+    expect(data.workTracks[0].stages).toMatchObject([{ stage: 1, status: 'feita' }]);
+    expect(data.workTracks[0].events).toMatchObject([{ kind: 'dica', level: 0 }]);
     expect(data.materials.map((m: any) => m.file_name)).toEqual(['aula.txt']);
     expect(data.planAdjustments).toHaveLength(1);
     expect(data.studyProfile).toMatchObject({ answers: '{}' });
@@ -212,6 +222,7 @@ describe('GET /me/export', () => {
     expect(res.text).not.toMatch(/Bruno|bruno@x\.com/);
     expect(res.text).not.toContain(`Pergunta de ${other.user.id}`);
     expect(res.text).not.toContain(`Trabalho de ${other.user.id}`);
+    expect(res.text).not.toContain(`Enunciado de ${other.user.id}`);
     expect(res.text).not.toContain(`Disciplina ${other.user.id}`);
   });
 });

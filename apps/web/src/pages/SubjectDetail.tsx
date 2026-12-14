@@ -173,7 +173,7 @@ export function SubjectDetailPage() {
       { id: s.id, patch: { hidden } },
       {
         onSuccess: () => {
-          toast.show(hidden ? 'Disciplina oculta. Ela fica em "Ocultas", na tela Disciplinas.' : 'A disciplina voltou para as suas listas.');
+          toast.show(hidden ? 'Disciplina oculta. Ela fica em "Ocultas", na tela Matérias.' : 'A disciplina voltou para as suas listas.');
           if (hidden) navigate('/disciplinas', { replace: true });
         },
         onError: (e) => toast.error(e),

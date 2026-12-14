@@ -48,11 +48,13 @@ export function runRetention(db: Db, config: Pick<ApiConfig, 'materialsDir'>, no
     accessLogs: run(db, 'delete from access_logs where login_at < ?', before(RETENTION_DAYS.accessLogs)).changes,
     sessions: run(db, 'delete from sessions where revoked_at is not null and revoked_at < ?', before(RETENTION_DAYS.accessLogs)).changes,
     changeEvents: run(db, 'delete from change_events where created_at < ?', before(RETENTION_DAYS.changeEvents)).changes,
-    // Nota e anotação do aluno (peso informado, entregue fora do LEX) seguram o trabalho; o que ficou só riscado, vai embora.
+    // Nota e anotação do aluno (peso informado, entregue fora do LEX, trilha do trabalho) seguram o trabalho; o que ficou só
+    // riscado, vai embora. A trilha só existe depois da primeira escrita do aluno, então ter linha é ter anotação.
     assignments: run(
       db,
       `delete from assignments
-       where left_lex_at is not null and left_lex_at < ? and grade is null and weight_informed = 0 and delivered_outside_at is null`,
+       where left_lex_at is not null and left_lex_at < ? and grade is null and weight_informed = 0 and delivered_outside_at is null
+         and not exists (select 1 from work_tracks t where t.assignment_id = assignments.id)`,
       before(RETENTION_DAYS.leftLexAssignments),
     ).changes,
     // A proposta pendente só vira "vencida" quando o aluno abre a conversa; a que ninguém reabriu também sai.

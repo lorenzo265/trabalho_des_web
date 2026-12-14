@@ -11,7 +11,7 @@ export const HELP: Record<string, HelpContent> = {
     title: 'Como usar o Plano de estudos',
     tips: [
       'O plano é montado a cada dia com os seus dados: notas e quanto falta para a média, prazos dos trabalhos, tópicos em aberto, aulas e o tempo que você estudou.',
-      'Toque num dia para ver as tarefas. "Levar para as metas do dia" copia as tarefas para as Metas do Início, onde você marca o que fez.',
+      'Toque num dia para ver as tarefas. "Levar para as metas do dia" copia as tarefas para as Metas de hoje, em Hoje, onde você marca o que fez.',
       'Trabalhos viram etapas com um prazo interno antes da entrega. Revisões curtas aparecem 1, 3, 7 e 14 dias depois de você concluir um tópico.',
       '"Fazer com o Tutor IA" abre o tutor com o pedido já escrito: ele faz perguntas e dá pistas, sem fazer o trabalho por você.',
       'Em "Ajustar a semana", conte o que mudou: uma prova marcada, menos (ou mais) tempo para estudar, um trabalho que você já terminou ou uma matéria em que quer focar. O plano se refaz na hora e o ajuste some sozinho quando o período acaba.',
@@ -29,20 +29,32 @@ export const HELP: Record<string, HelpContent> = {
     ],
   },
   dashboard: {
-    title: 'Como usar o Início',
+    title: 'Como usar o Hoje',
     tips: [
-      'Os cartões coloridos mostram o quanto você já concluiu de cada disciplina.',
+      'O Hoje mostra, em ordem de prazo, o que você precisa entregar: atrasadas, de hoje, da semana e as de depois. A frase do topo resume o dia e é calculada pelo app, sem IA.',
+      'Cada entrega diz em que etapa da trilha você está. "Começar" ou "Continuar" abre a trilha do trabalho.',
+      'A faixa "Não deixe passar" mostra as provas que você informou. Para informar uma, use "Ajustar a semana" no Plano de estudos.',
       'Em "Lembretes" aparecem os trabalhos que vencem em até 3 dias (ou venceram há até 7 dias). Toque no X para dispensar. Trabalhos a fazer que venceram há mais tempo ficam só na tela Trabalhos.',
-      'Em "Metas de hoje", marque a caixinha quando terminar cada tarefa.',
-      'Toque em "Tutor IA" para tirar uma dúvida a qualquer momento.',
+      'A caixa do Tutor leva a sua pergunta para a conversa, com o contexto da matéria.',
+    ],
+  },
+  work: {
+    title: 'Como usar a trilha do trabalho',
+    tips: [
+      'A trilha tem sete etapas, do enunciado à entrega. Você pode pular qualquer uma; o registro mostra que foi pulada.',
+      'Cole o enunciado na etapa 1: é com ele que o Tutor entende o que o trabalho pede.',
+      'O Tutor explica a matéria e comenta o que você fez, mas não escreve nem resolve o que você vai entregar. Se você pedir, ele recusa e diz o que pode fazer.',
+      '"Mostrar minha tentativa" envia o que você fez. "Preciso de mais ajuda" sobe um degrau da Escada de dicas, e só sobe depois de uma tentativa nova. No último degrau o Tutor manda você falar com o professor ou o monitor.',
+      'A política da atividade (Sem IA, Entender, Orientar) diz o que o Tutor pode fazer. Se o professor definiu uma regra, siga a dele.',
+      'O Registro do processo é seu: guarda contagens, não o texto que você escreveu.',
     ],
   },
   subjects: {
-    title: 'Como usar Disciplinas',
+    title: 'Como usar Matérias',
     tips: [
       'Toque em "+ Adicionar nova matéria" para cadastrar nome, professor, local e cor.',
       'Abra uma disciplina para ver tópicos, aulas e trabalhos.',
-      'Disciplinas com o selo "Sincronizada" vieram da faculdade; você pode ajustar a cor, o apelido e os tópicos. Nome e professor são do LEX.',
+      'Matérias com o selo "Sincronizada" vieram da faculdade; você pode ajustar a cor, o apelido e os tópicos. Nome e professor são do LEX.',
       'Para tirar uma disciplina do LEX da sua tela, abra-a e toque em "Ocultar". Ela some das listas e do plano, e volta por "Ocultas" no fim desta tela.',
       'Em "Períodos anteriores" ficam as disciplinas que o LEX parou de trazer: o histórico delas continua com você.',
     ],

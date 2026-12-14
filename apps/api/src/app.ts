@@ -32,6 +32,7 @@ import { studyRoutes } from './modules/study/routes';
 import { subjectRoutes } from './modules/subjects/routes';
 import { syncRoutes } from './modules/sync/routes';
 import { topicRoutes } from './modules/topics/routes';
+import { trackRoutes } from './modules/track/routes';
 
 /** Serviços expostos em `app.locals.services` (varredura de sessões e espera de sync, usados em testes). */
 export interface AppServices {
@@ -113,6 +114,7 @@ export function createApp(deps: AppDeps): Express {
     studyRoutes(ctx),
     chatRoutes(ctx),
     lessonRoutes(ctx),
+    trackRoutes(ctx),
     changeRoutes(ctx),
     calendarRoutes(ctx),
     syncRoutes(ctx),
