@@ -89,10 +89,35 @@ describe('Hoje (DashboardPage)', () => {
     expect(box.getByRole('link', { name: 'Informar prova' })).toHaveAttribute('href', '/plano');
   });
 
-  it('sem prova informada, explica que o LEX não traz as datas das provas', async () => {
+  it('sem nenhuma prova, convida a informar a data (o LEX pode não ter trazido)', async () => {
     stubApi(routes({ 'GET /api/study-plan/adjustments': { items: [] } }));
     renderWithProviders(<DashboardPage />);
-    expect(await screen.findByText(/O LEX não diz as datas das provas/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nenhuma prova à vista\. Se o LEX não trouxe uma prova sua/)).toBeInTheDocument();
+  });
+
+  it('a prova que o LEX traz (pelo nome) aparece em "Não deixe passar", com a matéria e o link, e sai das entregas', async () => {
+    stubApi(
+      routes({
+        'GET /api/study-plan/adjustments': { items: [] },
+        'GET /api/assignments': {
+          items: [
+            fakeAssignment({ id: 1, title: 'Prova G1', dueDate: '2026-11-10', kind: 'prova' }),
+            fakeAssignment({ id: 2, title: 'Projeto final', dueDate: '2026-11-12', kind: 'trabalho' }),
+            fakeAssignment({ id: 3, title: 'Diagramas', dueDate: '2026-11-13', kind: null }),
+          ],
+        },
+      }),
+    );
+    renderWithProviders(<DashboardPage />);
+    const strip = within(await screen.findByRole('region', { name: 'Não deixe passar' }));
+    expect(await strip.findByRole('link', { name: 'Prova G1' })).toHaveAttribute('href', '/trabalhos/1');
+    expect(strip.getByText(/Banco de Dados · Ter, 10\/11/)).toBeInTheDocument();
+    const deliveries = within(screen.getByRole('region', { name: 'Entregas' }));
+    expect(deliveries.queryByText('Prova G1')).not.toBeInTheDocument();
+    expect(await deliveries.findByText('Projeto final')).toBeInTheDocument();
+    expect(deliveries.getByText('Trabalho')).toBeInTheDocument(); // o tipo aparece ao lado do prazo
+    expect(deliveries.getByText('Diagramas')).toBeInTheDocument(); // sem tipo: continua na lista, sem selo
+    expect(await screen.findByText(/2 entregas nos próximos 7 dias\. Próxima prova: Prova G1/)).toBeInTheDocument();
   });
 
   it('cada matéria mostra a próxima entrega aberta, e o progresso de tópicos só quando há tópicos', async () => {

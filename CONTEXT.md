@@ -130,3 +130,11 @@ _Evite:_ modo prova, modo estrito.
 O que a trilha lembra do caminho do aluno: contagem de tentativas, dicas por degrau, pedidos recusados e encaminhamentos, mais as etapas. Do aluno; nunca guarda texto dele.
 _Evite:_ histórico, log, relatório.
 
+**Tipo da atividade** (`classifyAssignment`, `assignments.kind_informed`, ADR 0006)
+Prova, trabalho ou exercício. O LEX não diz: o app deduz pelo nome, por regras fixas e sem IA, e o aluno corrige. Sem sinal no nome, ou com sinais de dois tipos, a atividade fica sem tipo.
+_Evite:_ categoria, classe.
+
+**Prova** (tipo da atividade `prova`)
+Atividade avaliada que o aluno não "entrega" ao fazer um trabalho: vai para "Não deixe passar" e não para a lista de Entregas. É diferente da prova informada pelo aluno (Ajuste do plano do tipo prova); se as duas coincidem na matéria e no dia, vale a informada.
+_Evite:_ teste, avaliação (genérico).
+

@@ -90,7 +90,7 @@ describe('GradesPanel', () => {
     let weight = 2;
     const api = stubApi({
       'GET /api/subjects/7/grades': () => projection({ items: [{ id: 2, title: 'Trabalho 2', dueDate: '2026-11-20', status: 'pendente', grade: null, deliveredOutsideAt: null, leftLexAt: null, weight, share: 100 }] }),
-      'PATCH /api/assignments/2': (c) => ((weight = (c.body as { weight: number }).weight), { id: 2, subjectId: 7, subjectName: 'BD', subjectColor: '#2563EB', title: 'Trabalho 2', description: null, dueDate: '2026-11-20', status: 'pendente', grade: null, deliveredOutsideAt: null, leftLexAt: null, weight }),
+      'PATCH /api/assignments/2': (c) => ((weight = (c.body as { weight: number }).weight), { id: 2, subjectId: 7, subjectName: 'BD', subjectColor: '#2563EB', title: 'Trabalho 2', description: null, dueDate: '2026-11-20', status: 'pendente', grade: null, deliveredOutsideAt: null, leftLexAt: null, kind: null, kindInformed: false, weight }),
     });
     renderWithProviders(<GradesPanel subjectId={7} subjectColor="#2563EB" />);
     const field = await screen.findByLabelText('Peso de Trabalho 2');

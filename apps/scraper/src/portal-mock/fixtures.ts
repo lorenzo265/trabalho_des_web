@@ -230,6 +230,12 @@ const SPECS: CourseSpec[] = [
         offset: 3,
         status: 'Pendente',
       },
+      {
+        title: 'Prova G1: camadas, endereçamento e roteamento',
+        description: 'Prova escrita sem consulta.',
+        offset: 9,
+        status: 'Pendente',
+      },
     ],
   },
 ];

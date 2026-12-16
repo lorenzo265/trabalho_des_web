@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { assignmentKindSchema } from './assignmentKind';
 import { dateOnly, isoDateTime, timeOnly } from './common';
 
 /** Aula extraída da plataforma da faculdade (módulo de scrapers). */
@@ -35,6 +36,10 @@ export const assignmentSchema = z.object({
   deliveredOutsideAt: isoDateTime.nullable(),
   /** Quando o trabalho deixou de aparecer no LEX; `null` enquanto aparece. */
   leftLexAt: isoDateTime.nullable(),
+  /** Prova, trabalho ou exercício: o que o aluno informou ou, sem isso, o que o nome indica (`null` = sem tipo). */
+  kind: assignmentKindSchema.nullable(),
+  /** O tipo veio do aluno (a sincronização não o altera). */
+  kindInformed: z.boolean(),
 });
 export type Assignment = z.infer<typeof assignmentSchema>;
 

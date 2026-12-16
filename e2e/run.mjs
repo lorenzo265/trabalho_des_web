@@ -469,6 +469,22 @@ console.log('\n[2] Mesma conta em outro dispositivo + telas da conta demo (deskt
     await page.getByRole('link', { name: 'Hoje', exact: true }).first().click();
     await page.getByRole('heading', { name: 'Plano de hoje' }).waitFor();
   });
+  await step('provas: a atividade do LEX que é prova entra em "Não deixe passar" e abre com o aviso; o aluno corrige o tipo', async () => {
+    await page.getByRole('link', { name: 'Hoje', exact: true }).first().click();
+    // a prova não é entrega: fica fora da lista de entregas e aparece em "Não deixe passar"
+    const entregas = page.getByRole('region', { name: 'Entregas' });
+    await entregas.getByRole('heading', { name: 'Entregas' }).waitFor();
+    await page.waitForLoadState('networkidle');
+    if ((await entregas.getByText(/Prova G1/).count()) > 0) throw new Error('a prova apareceu na lista de entregas');
+    await page.getByRole('region', { name: 'Não deixe passar' }).getByRole('link', { name: /Prova G1/ }).click();
+    await page.getByText('Isto é uma prova.').waitFor();
+    await page.getByRole('link', { name: 'Estudar para a prova com o Tutor' }).waitFor();
+    await shot(page, '29-prova');
+    await page.getByRole('button', { name: 'Não é prova' }).click();
+    await page.getByText('Isto é uma prova.').waitFor({ state: 'detached' });
+    await page.getByLabel('Tipo da atividade').selectOption('');
+    await page.getByText('Isto é uma prova.').waitFor();
+  });
   await step('trilha do trabalho: enunciado, etapa, Tutor em modo trabalho e recusa de "faz por mim"', async () => {
     await page.getByRole('link', { name: 'Hoje', exact: true }).first().click();
     await page.getByRole('link', { name: /^(Começar|Continuar) a trilha de/ }).first().click();
@@ -483,7 +499,7 @@ console.log('\n[2] Mesma conta em outro dispositivo + telas da conta demo (deskt
     await page.getByPlaceholder(/Pergunte, ou cole o que você já fez/).fill('O que é normalização de dados?');
     await page.getByRole('button', { name: 'Perguntar', exact: true }).click();
     await page.locator('.work-chat .bubble.assistant').last().waitFor({ timeout: 20_000 });
-    await shot(page, '28-trilha');
+    await shot(page, '30-trilha');
     // pedido de entrega pronta: o servidor recusa sem chamar a IA, e o Registro do processo conta a recusa
     await page.getByPlaceholder(/Pergunte, ou cole o que você já fez/).fill('Faz o trabalho por mim, quero o modelo pronto');
     await page.getByRole('button', { name: 'Perguntar', exact: true }).click();

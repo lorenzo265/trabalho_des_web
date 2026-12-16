@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { assignmentKindSchema } from './assignmentKind';
 import { dateOnly, isoDateTime } from './common';
 import { assignmentStatusSchema } from './lessons';
 
@@ -61,13 +62,17 @@ export const GRADE_MAX = 10;
 export const WEIGHT_MAX = 100;
 
 /**
- * O que o aluno pode anotar num trabalho: o peso e "entreguei fora do LEX". Título, prazo, situação e nota são do LEX.
- * Pelo menos um dos dois campos.
+ * O que o aluno pode anotar num trabalho: o peso, o tipo (prova, trabalho, exercício) e "entreguei fora do LEX". Título, prazo,
+ * situação e nota são do LEX. Pelo menos um dos três campos.
  */
 export const assignmentPatchSchema = z
   .object({
     weight: z.number().gt(0, 'O peso precisa ser maior que zero.').max(WEIGHT_MAX, `O peso máximo é ${WEIGHT_MAX}.`).optional(),
     deliveredOutside: z.boolean().optional(),
+    /** O tipo da atividade; `null` desfaz a correção e volta a valer o que o nome indica. */
+    kind: assignmentKindSchema.nullable().optional(),
   })
-  .refine((p) => p.weight !== undefined || p.deliveredOutside !== undefined, { message: 'Informe o peso ou se você entregou fora do LEX.' });
+  .refine((p) => p.weight !== undefined || p.deliveredOutside !== undefined || p.kind !== undefined, {
+    message: 'Informe o peso, o tipo ou se você entregou fora do LEX.',
+  });
 export type AssignmentPatch = z.input<typeof assignmentPatchSchema>;

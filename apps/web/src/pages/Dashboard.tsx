@@ -1,4 +1,4 @@
-import { describeDeadline, openDeadlines, type Assignment, type Goal, type Subject, type TrackSummary } from '@edumind/contracts';
+import { ASSIGNMENT_KIND_LABEL, describeDeadline, openDeadlines, type Assignment, type Goal, type Subject, type TrackSummary } from '@edumind/contracts';
 import { BookOpen, CalendarClock, ClipboardList, GraduationCap, Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -17,7 +17,7 @@ import { useOptimisticValue } from '../lib/optimistic';
 import { KIND_LABEL } from '../lib/plan';
 import { useAssignments, useGoalMutations, useGoals, usePlanAdjustments, useStudyPlan, useSubjects, useSyncStatus, useTracks } from '../lib/queries';
 import { subjectProgress } from '../lib/subject';
-import { daySummary, examWhen, groupDeliveries, trackChip, upcomingExams, type Exam } from '../lib/today';
+import { daySummary, examWhen, groupDeliveries, isDelivery, trackChip, upcomingExams, type Exam } from '../lib/today';
 
 /** Uma entrega: o que, de que matéria, quando vence e em que etapa da trilha está. */
 function DeliveryRow({ a, summary, today }: { a: Assignment; summary: TrackSummary | undefined; today: string }) {
@@ -34,6 +34,7 @@ function DeliveryRow({ a, summary, today }: { a: Assignment; summary: TrackSumma
           <span className="row" style={{ gap: 4, color: late ? 'var(--danger)' : undefined }}>
             <CalendarClock size={13} aria-hidden /> {formatDayMonth(a.dueDate)} · {due.label}
           </span>
+          {a.kind && <span className="badge">{ASSIGNMENT_KIND_LABEL[a.kind]}</span>}
           <span className={`badge ${chip.tone === 'done' ? 'badge-success' : chip.tone === 'going' ? 'badge-info' : ''}`}>{chip.label}</span>
         </div>
       </div>
@@ -69,7 +70,7 @@ function Deliveries({ assignments, tracks, today }: { assignments: Assignment[];
   );
 }
 
-/** "Não deixe passar": as provas que o aluno informou (o LEX não as traz como tipo próprio). */
+/** "Não deixe passar": as provas que o LEX traz (pelo nome da atividade) e as que o aluno informou. */
 function ExamStrip({ exams, today }: { exams: Exam[]; today: string }) {
   return (
     <section className="card" aria-labelledby="h-exams">
@@ -80,15 +81,20 @@ function ExamStrip({ exams, today }: { exams: Exam[]; today: string }) {
         </Link>
       </div>
       {exams.length === 0 ? (
-        <p className="muted small">Nenhuma prova informada. O LEX não diz as datas das provas: conte aqui para o app lembrar.</p>
+        <p className="muted small">Nenhuma prova à vista. Se o LEX não trouxe uma prova sua, informe a data aqui para o app lembrar.</p>
       ) : (
         <ul className="stack-sm">
           {exams.slice(0, 3).map((e) => (
-            <li key={e.id} className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+            <li key={e.key} className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
               <GraduationCap size={18} aria-hidden style={{ flex: 'none', marginTop: 2 }} />
               <div>
-                <div style={{ fontWeight: 600 }}>{e.title}</div>
-                <div className="small muted">{capitalize(examWhen(e.date, today))}</div>
+                <div style={{ fontWeight: 600 }}>
+                  {e.assignmentId !== null ? <Link to={`/trabalhos/${e.assignmentId}`}>{e.title}</Link> : e.title}
+                </div>
+                <div className="small muted">
+                  {e.subjectName ? `${e.subjectName} · ` : ''}
+                  {capitalize(examWhen(e.date, today))}
+                </div>
               </div>
             </li>
           ))}
@@ -252,8 +258,8 @@ export function DashboardPage() {
   const [goalOpen, setGoalOpen] = useState(false);
 
   const all = assignments.data ?? [];
-  const exams = useMemo(() => upcomingExams(adjustments.data?.items ?? [], today), [adjustments.data, today]);
-  const open = useMemo(() => openDeadlines(all, today), [all, today]);
+  const exams = useMemo(() => upcomingExams(adjustments.data?.items ?? [], all, today), [adjustments.data, all, today]);
+  const open = useMemo(() => openDeadlines(all, today).filter(isDelivery), [all, today]);
   const nextBySubject = (s: Subject) => open.find((a) => a.subjectId === s.id);
   const todayGoals = goals.data ?? [];
 

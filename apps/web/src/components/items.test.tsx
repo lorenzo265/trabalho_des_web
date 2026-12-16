@@ -1,12 +1,12 @@
 import type { Assignment } from '@edumind/contracts';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { AssignmentRow } from './items';
 
 const a = (over: Partial<Assignment> = {}): Assignment => ({
   id: 1, subjectId: 1, subjectName: 'Banco de Dados', subjectColor: '#2563EB', title: 'Lista de SQL',
-  description: null, dueDate: '2026-11-04', status: 'pendente', grade: null, weight: 1, deliveredOutsideAt: null, leftLexAt: null, ...over,
+  description: null, dueDate: '2026-11-04', status: 'pendente', grade: null, weight: 1, deliveredOutsideAt: null, leftLexAt: null, kind: null, kindInformed: false, ...over,
 });
 
 describe('AssignmentRow: texto do prazo', () => {
@@ -31,6 +31,15 @@ describe('AssignmentRow: texto do prazo', () => {
     const li = row({ deliveredOutsideAt: '2026-11-05T12:00:00.000Z' });
     expect(li).toHaveTextContent('Entregue fora do LEX');
     expect(li).not.toHaveTextContent('Em atraso');
+  });
+
+  it('mostra o tipo da atividade (prova, trabalho, exercício) ao lado do prazo; sem tipo, sem selo', () => {
+    expect(row({ kind: 'prova' })).toHaveTextContent('Prova');
+    cleanup();
+    expect(row({ kind: 'exercicio' })).toHaveTextContent('Exercício');
+    cleanup();
+    const li = row({ kind: null });
+    expect(li).not.toHaveTextContent(/Prova|Trabalho|Exercício/);
   });
 
   it('saiu do LEX: título riscado, selo "Saiu do LEX" e nenhuma cobrança de prazo', () => {

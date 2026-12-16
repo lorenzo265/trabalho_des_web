@@ -74,7 +74,7 @@ export function PrivacyPage() {
                 <td>180 dias</td>
               </tr>
               <tr>
-                <td>Trabalhos que saíram do LEX, sem nota e sem anotação sua (peso, entrega fora do LEX ou trilha do trabalho)</td>
+                <td>Trabalhos que saíram do LEX, sem nota e sem anotação sua (peso, tipo, entrega fora do LEX ou trilha do trabalho)</td>
                 <td>30 dias</td>
               </tr>
               <tr>

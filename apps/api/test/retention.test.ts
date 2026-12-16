@@ -62,16 +62,16 @@ describe('novidades do LEX (180 dias)', () => {
 });
 
 describe('trabalhos que saíram do LEX (30 dias, só sem nota e sem anotação)', () => {
-  it('apaga o que passou do prazo sem nota nem anotação; mantém nota, peso informado, entregue fora, prazo em dia e o que ainda está no LEX', async () => {
+  it('apaga o que passou do prazo sem nota nem anotação; mantém nota, peso informado, entregue fora, tipo informado, trilha, prazo em dia e o que ainda está no LEX', async () => {
     const { userId, subject } = await aluno();
     const add = (ext: string, over: Record<string, unknown> = {}) => {
-      const row = { left_lex_at: ago(31), grade: null, weight_informed: 0, delivered_outside_at: null, ...over };
+      const row = { left_lex_at: ago(31), grade: null, weight_informed: 0, delivered_outside_at: null, kind_informed: null, ...over };
       t.db
         .prepare(
-          `insert into assignments (user_id, subject_id, external_id, title, due_date, updated_at, left_lex_at, grade, weight_informed, delivered_outside_at)
-           values (?, ?, ?, ?, '2026-10-01', ?, ?, ?, ?, ?)`,
+          `insert into assignments (user_id, subject_id, external_id, title, due_date, updated_at, left_lex_at, grade, weight_informed, delivered_outside_at, kind_informed)
+           values (?, ?, ?, ?, '2026-10-01', ?, ?, ?, ?, ?, ?)`,
         )
-        .run(userId, subject, ext, ext, ago(40), row.left_lex_at, row.grade, row.weight_informed, row.delivered_outside_at);
+        .run(userId, subject, ext, ext, ago(40), row.left_lex_at, row.grade, row.weight_informed, row.delivered_outside_at, row.kind_informed);
     };
     add('apagar');
     add('com-nota', { grade: 7.5 });
@@ -79,6 +79,7 @@ describe('trabalhos que saíram do LEX (30 dias, só sem nota e sem anotação)'
     add('com-peso', { weight_informed: 1 });
     add('entregue-fora', { delivered_outside_at: ago(35) });
     add('com-trilha');
+    add('com-tipo', { kind_informed: 'prova' });
     add('recente', { left_lex_at: ago(29) });
     add('no-lex', { left_lex_at: null });
 
@@ -90,7 +91,7 @@ describe('trabalhos que saíram do LEX (30 dias, só sem nota e sem anotação)'
 
     expect(retain().assignments).toBe(1);
     expect((t.db.prepare('select external_id from assignments order by id').all() as any[]).map((r) => r.external_id)).toEqual([
-      'com-nota', 'com-nota-zero', 'com-peso', 'entregue-fora', 'com-trilha', 'recente', 'no-lex',
+      'com-nota', 'com-nota-zero', 'com-peso', 'entregue-fora', 'com-trilha', 'com-tipo', 'recente', 'no-lex',
     ]);
     expect(t.db.prepare('select count(*) as n from work_tracks').get()).toEqual({ n: 1 });
   });

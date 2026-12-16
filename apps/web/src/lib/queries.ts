@@ -37,6 +37,7 @@ import {
   type Domain,
   type GoalInput,
   type ScrapeResult,
+  type AssignmentKind,
   type StudyAnswersInput,
   type GoalPatch,
   type PlanAdjustment,
@@ -401,6 +402,18 @@ export function useSetDeliveredOutside() {
   return useMutation({
     mutationFn: ({ id, delivered }: { id: number; delivered: boolean }) =>
       api.patch(`/assignments/${id}`, { deliveredOutside: delivered }, assignmentSchema),
+    onSuccess: () => void changed(['assignments']),
+  });
+}
+
+/**
+ * O aluno corrige o tipo da atividade (prova, trabalho, exercício); `null` desfaz e volta a valer o que o nome indica.
+ * A atividade aparece em outra lista (provas saem das entregas), então recarrega o que lê trabalhos.
+ */
+export function useSetAssignmentKind() {
+  const changed = useInvalidateDomains();
+  return useMutation({
+    mutationFn: ({ id, kind }: { id: number; kind: AssignmentKind | null }) => api.patch(`/assignments/${id}`, { kind }, assignmentSchema),
     onSuccess: () => void changed(['assignments']),
   });
 }

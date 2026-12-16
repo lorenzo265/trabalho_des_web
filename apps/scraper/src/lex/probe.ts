@@ -130,6 +130,8 @@ async function main(): Promise<void> {
         await probe(api, '4. Calendário (público): itens da disciplina', `/learn/api/public/v1/calendars/items?type=Course&courseId=${c}&since=${since}&until=${until}&limit=50`);
         await probe(api, '5. Docentes e alunos da disciplina', `/learn/api/public/v1/courses/${c}/users?expand=user&limit=5`);
         await probe(api, '6. Trabalhos e notas (colunas) da disciplina', `/learn/api/public/v1/courses/${c}/gradebook/columns?limit=100`);
+        // Candidato a trazer o tipo da atividade (prova, trabalho, exercício), que hoje o app deduz pelo nome (ADR 0006).
+        await probe(api, '6b. Categorias das notas da disciplina (candidato a trazer o tipo da atividade)', `/learn/api/public/v1/courses/${c}/gradebook/categories?limit=50`);
         if (meId) await probe(api, '7. Minhas notas e situação na disciplina', `/learn/api/public/v1/courses/${c}/gradebook/users/${encodeURIComponent(meId)}?limit=100`);
         await probeMaterials(api, c);
       } else {

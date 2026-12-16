@@ -1,3 +1,4 @@
+import { effectiveKind } from '@edumind/contracts';
 import type {
   AccessLogEntry,
   AdminUserRow,
@@ -132,6 +133,8 @@ export const toAssignment = (r: AssignmentRow): Assignment => ({
   weight: r.weight,
   deliveredOutsideAt: r.delivered_outside_at,
   leftLexAt: r.left_lex_at,
+  kind: effectiveKind(r.title, r.kind_informed),
+  kindInformed: r.kind_informed !== null,
 });
 
 export const toChange = (r: ChangeRow): ChangeEvent => ({

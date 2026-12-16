@@ -122,6 +122,45 @@ describe('WorkPage (a trilha do trabalho)', () => {
     expect(first.queryByRole('button', { name: 'Ir para a conversa' })).toBeNull();
   });
 
+  it('o tipo da atividade: o app deduz pelo nome, o aluno corrige no seletor e "Pelo nome" desfaz', async () => {
+    const api = stubApi(
+      routes({
+        'GET /api/assignments': { items: [fakeAssignment({ id: 1, title: 'Projeto G2', dueDate: '2026-11-10', kind: 'trabalho', kindInformed: false })] },
+        'PATCH /api/assignments/1': (c: { body: { kind: string | null } }) => fakeAssignment({ id: 1, title: 'Projeto G2', kind: c.body.kind, kindInformed: c.body.kind !== null }),
+      }),
+    );
+    open();
+    const select = await screen.findByLabelText('Tipo da atividade');
+    expect(select).toHaveValue('');
+    expect(within(select).getByRole('option', { name: 'Pelo nome (Trabalho)' })).toBeInTheDocument();
+    await userEvent.selectOptions(select, 'exercicio');
+    await waitFor(() => expect(api.called('PATCH /api/assignments/1')).toHaveLength(1));
+    expect(api.called('PATCH /api/assignments/1')[0]!.body).toEqual({ kind: 'exercicio' });
+    await userEvent.selectOptions(select, '');
+    await waitFor(() => expect(api.called('PATCH /api/assignments/1')).toHaveLength(2));
+    expect(api.called('PATCH /api/assignments/1')[1]!.body).toEqual({ kind: null });
+    expect(screen.queryByText('Isto é uma prova.')).not.toBeInTheDocument();
+  });
+
+  it('numa prova, avisa que a trilha é para trabalhos, leva ao Tutor com o pedido pronto e deixa corrigir ("Não é prova")', async () => {
+    const api = stubApi(
+      routes({
+        'GET /api/assignments': { items: [fakeAssignment({ id: 1, title: 'Prova G1', dueDate: '2026-11-10', kind: 'prova' })] },
+        'PATCH /api/assignments/1': () => fakeAssignment({ id: 1, title: 'Prova G1', kind: 'trabalho', kindInformed: true }),
+      }),
+    );
+    open();
+    expect(await screen.findByText('Isto é uma prova.')).toBeInTheDocument();
+    const study = screen.getByRole('link', { name: 'Estudar para a prova com o Tutor' });
+    const q = new URL(study.getAttribute('href')!, 'http://x').searchParams.get('q');
+    expect(q).toContain('"Prova G1" de Banco de Dados');
+    // a trilha continua aberta: o nome pode enganar
+    expect(screen.getByRole('heading', { name: 'Entender o enunciado' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Não é prova' }));
+    await waitFor(() => expect(api.called('PATCH /api/assignments/1')).toHaveLength(1));
+    expect(api.called('PATCH /api/assignments/1')[0]!.body).toEqual({ kind: 'trabalho' });
+  });
+
   it('trabalho que não existe: orienta a voltar para a lista', async () => {
     stubApi(routes({ 'GET /api/assignments': { items: [] } }));
     open();
