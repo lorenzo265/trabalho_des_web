@@ -33,7 +33,7 @@ export const HELP: Record<string, HelpContent> = {
     tips: [
       'O Hoje mostra, em ordem de prazo, o que você precisa entregar: atrasadas, de hoje, da semana e as de depois. A frase do topo resume o dia e é calculada pelo app, sem IA.',
       'Cada entrega diz em que etapa da trilha você está. "Começar" ou "Continuar" abre a trilha do trabalho.',
-      'A faixa "Não deixe passar" mostra as provas que você informou. Para informar uma, use "Ajustar a semana" no Plano de estudos.',
+      'O LEX não diz se uma atividade é prova, trabalho ou exercício: o app lê o nome (por regras fixas, sem IA) e mostra o tipo ao lado do prazo. Prova não entra em Entregas: vai para "Não deixe passar", junto com as provas que você informou. Para informar uma, use "Ajustar a semana" no Plano de estudos. Se o tipo estiver errado, corrija na tela da atividade.',
       'Em "Lembretes" aparecem os trabalhos que vencem em até 3 dias (ou venceram há até 7 dias). Toque no X para dispensar. Trabalhos a fazer que venceram há mais tempo ficam só na tela Trabalhos.',
       'A caixa do Tutor leva a sua pergunta para a conversa, com o contexto da matéria.',
     ],

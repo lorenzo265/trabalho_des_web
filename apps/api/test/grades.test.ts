@@ -311,3 +311,53 @@ describe('migração 003 em banco já existente', () => {
     expect(openDb).toBeTypeOf('function');
   });
 });
+
+describe('tipo da atividade (prova, trabalho, exercício)', () => {
+  it('o LEX não diz o tipo: vem do nome, e sem sinal no nome fica sem tipo', async () => {
+    const r = sampleScrape();
+    r.courses[0]!.assignments = [
+      { externalId: 'k1', title: 'Prova G1', description: null, dueDate: '2026-11-10', status: 'pendente', grade: null },
+      { externalId: 'k2', title: 'Projeto G2 — telas', description: null, dueDate: '2026-11-11', status: 'pendente', grade: null },
+      { externalId: 'k3', title: 'Lista de SQL', description: null, dueDate: '2026-11-12', status: 'pendente', grade: null },
+      { externalId: 'k4', title: 'Diagramas UML', description: null, dueDate: '2026-11-13', status: 'pendente', grade: null },
+    ];
+    const { agent } = await withSync(r);
+    const items = (await agent.get('/api/assignments')).body.items as { title: string; kind: string | null; kindInformed: boolean }[];
+    expect(items.map((a) => [a.title, a.kind, a.kindInformed])).toEqual([
+      ['Prova G1', 'prova', false],
+      ['Projeto G2 — telas', 'trabalho', false],
+      ['Lista de SQL', 'exercicio', false],
+      ['Diagramas UML', null, false],
+    ]);
+  });
+
+  it('o aluno corrige o tipo, a correção vale mais que o nome e `null` desfaz', async () => {
+    const { agent, assignment } = await withSync(); // "Projeto G2": trabalho pelo nome
+    const set = (kind: unknown) => agent.patch(`/api/assignments/${assignment.id}`).send({ kind });
+
+    let res = await set('prova');
+    expect(res.status).toBe(200);
+    expect(assignmentSchema.parse(res.body)).toMatchObject({ kind: 'prova', kindInformed: true, weight: 1 });
+
+    res = await set(null);
+    expect(assignmentSchema.parse(res.body)).toMatchObject({ kind: 'trabalho', kindInformed: false });
+  });
+
+  it('a correção do tipo sobrevive ao sync, mesmo se o nome mudar', async () => {
+    const { agent, assignment, current, sync } = await withSync();
+    await agent.patch(`/api/assignments/${assignment.id}`).send({ kind: 'exercicio' });
+    current.value = sampleScrape();
+    current.value.courses[0]!.assignments[0] = { ...current.value.courses[0]!.assignments[0]!, title: 'Prova do projeto' };
+    await sync();
+    expect((await agent.get('/api/assignments')).body.items[0]).toMatchObject({ title: 'Prova do projeto', kind: 'exercicio', kindInformed: true });
+  });
+
+  it('rejeita tipo desconhecido, não mexe em atividade de outro aluno e o tipo sozinho já é um pedido válido', async () => {
+    const { t, agent, assignment } = await withSync();
+    expect((await agent.patch(`/api/assignments/${assignment.id}`).send({ kind: 'atividade' })).status).toBe(422);
+    expect((await agent.patch(`/api/assignments/${assignment.id}`).send({ kind: 'prova' })).status).toBe(200); // só o tipo, sem peso
+    const other = await signup(t.app);
+    expect((await other.agent.patch(`/api/assignments/${assignment.id}`).send({ kind: 'prova' })).status).toBe(404);
+    expect((await agent.get('/api/assignments')).body.items[0]).toMatchObject({ kind: 'prova', kindInformed: true });
+  });
+});

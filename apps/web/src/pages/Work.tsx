@@ -1,7 +1,20 @@
-import { assignmentState, currentStageOf, isToDo, TRACK_BRIEF_MAX, TRACK_POLICIES, TRACK_POLICY_INFO, TRACK_STAGES, type Track, type TrackPolicy, type TrackStage } from '@edumind/contracts';
+import {
+  ASSIGNMENT_KIND_LABEL,
+  ASSIGNMENT_KINDS,
+  assignmentState,
+  classifyAssignment,
+  currentStageOf,
+  isToDo,
+  TRACK_BRIEF_MAX, TRACK_POLICIES, TRACK_POLICY_INFO, TRACK_STAGES,
+  type Assignment,
+  type AssignmentKind,
+  type Track,
+  type TrackPolicy,
+  type TrackStage,
+} from '@edumind/contracts';
 import { Check, CircleCheck, ClipboardList, RotateCcw, SkipForward } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { SubjectDot } from '../components/items';
 import { Page } from '../components/layout/Page';
 import { WorkChat } from '../components/WorkChat';
@@ -10,7 +23,7 @@ import { useToast } from '../components/ui/Toast';
 import { ASSIGNMENT_STATE_LABEL } from '../lib/assignmentStatus';
 import { assignmentDue, formatDayMonth, todayLocal } from '../lib/dates';
 import { HELP } from '../lib/help';
-import { useAssignments, useTrack, useTrackMutations } from '../lib/queries';
+import { useAssignments, useSetAssignmentKind, useTrack, useTrackMutations } from '../lib/queries';
 
 const STATUS_TEXT: Record<TrackStage['status'], string> = { pendente: 'A fazer', feita: 'Feita', pulada: 'Pulada' };
 
@@ -70,6 +83,56 @@ function PolicyPicker({ assignmentId, track }: { assignmentId: number; track: Tr
       </div>
       <p className="muted small">Por enquanto você escolhe. Se o professor definiu uma regra para esta atividade, siga a regra dele.</p>
     </fieldset>
+  );
+}
+
+/**
+ * O tipo da atividade (prova, trabalho, exercício). O LEX não o informa: o app deduz pelo nome e o aluno corrige aqui.
+ * Numa prova, avisa que a trilha é para trabalhos e oferece estudar com o Tutor; a trilha continua aberta, porque o nome
+ * pode enganar ("Não é prova" corrige).
+ */
+function KindBar({ assignment }: { assignment: Assignment }) {
+  const set = useSetAssignmentKind();
+  const toast = useToast();
+  const detected = classifyAssignment(assignment.title);
+  const change = (kind: AssignmentKind | null) => set.mutate({ id: assignment.id, kind }, { onError: (err) => toast.error(err) });
+  const studyPrompt = `Quero me preparar para "${assignment.title}" de ${assignment.subjectName}. Me faça perguntas sobre a matéria, uma de cada vez.`;
+  return (
+    <div className="stack-sm">
+      <div className="row small" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <label htmlFor="kind">Tipo da atividade</label>
+        <select
+          id="kind"
+          className="select select-sm"
+          value={assignment.kindInformed ? (assignment.kind ?? '') : ''}
+          disabled={set.isPending}
+          onChange={(e) => change(e.target.value ? (e.target.value as AssignmentKind) : null)}
+        >
+          <option value="">{`Pelo nome (${detected ? ASSIGNMENT_KIND_LABEL[detected] : 'sem tipo'})`}</option>
+          {ASSIGNMENT_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {ASSIGNMENT_KIND_LABEL[k]}
+            </option>
+          ))}
+        </select>
+      </div>
+      {assignment.kind === 'prova' && (
+        <div className="notice" role="note" style={{ display: 'block' }}>
+          <p>
+            <strong>Isto é uma prova.</strong> A trilha abaixo é para trabalhos: numa prova, o melhor uso do Tutor é estudar a matéria
+            com ele.
+          </p>
+          <div className="row-wrap" style={{ marginTop: 8 }}>
+            <Link className="btn btn-primary btn-sm" to={`/tutor?q=${encodeURIComponent(studyPrompt)}`}>
+              Estudar para a prova com o Tutor
+            </Link>
+            <button type="button" className="btn btn-outline btn-sm" disabled={set.isPending} onClick={() => change('trabalho')}>
+              Não é prova
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -187,6 +250,7 @@ export function WorkPage() {
         · {ASSIGNMENT_STATE_LABEL[assignmentState(assignment, today)]}
       </p>
       {!isToDo(assignment) && <p className="muted small">Este trabalho não está mais a fazer. A trilha continua aqui para consulta.</p>}
+      <KindBar assignment={assignment} />
 
       <div className="grid-2 work-grid">
         <div className="stack">

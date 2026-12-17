@@ -160,6 +160,8 @@ export interface AssignmentRow {
   weight: number;
   delivered_outside_at: string | null;
   left_lex_at: string | null;
+  /** O tipo que o aluno informou (vale mais que o deduzido do nome); `null` se não informou. */
+  kind_informed: 'prova' | 'trabalho' | 'exercicio' | null;
   updated_at: string;
 }
 

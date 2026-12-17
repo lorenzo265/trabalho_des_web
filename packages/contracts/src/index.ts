@@ -16,6 +16,7 @@ export * from './materials';
 export * from './plan';
 export * from './deadlines';
 export * from './assignmentState';
+export * from './assignmentKind';
 export * from './actions';
 export * from './proposals';
 export * from './track';

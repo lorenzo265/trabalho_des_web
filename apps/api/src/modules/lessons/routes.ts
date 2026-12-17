@@ -47,7 +47,7 @@ export function lessonRoutes(ctx: Ctx): Router {
     res.json({ items: rows.map(toAssignment) });
   });
 
-  // Do aluno: o PESO e "entreguei fora do LEX"; título, prazo, situação e nota vêm da faculdade (somente leitura).
+  // Do aluno: o PESO, o TIPO e "entreguei fora do LEX"; título, prazo, situação e nota vêm da faculdade (somente leitura).
   r.patch('/assignments/:id', (req, res) => {
     const userId = req.auth!.user.id;
     const id = intParam(req);
@@ -58,6 +58,8 @@ export function lessonRoutes(ctx: Ctx): Router {
       if (patch.weight !== undefined) {
         run(db, 'update assignments set weight = ?, weight_informed = 1 where id = ? and user_id = ?', patch.weight, id, userId);
       }
+      // `null` desfaz a correção: volta a valer o tipo que o nome da atividade indica.
+      if (patch.kind !== undefined) run(db, 'update assignments set kind_informed = ? where id = ? and user_id = ?', patch.kind, id, userId);
     })();
     const row = one<AssignmentRow>(
       db,

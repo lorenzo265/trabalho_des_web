@@ -1,4 +1,4 @@
-import { assignmentState, isInLex, isToDo, type Assignment, type Lesson } from '@edumind/contracts';
+import { ASSIGNMENT_KIND_LABEL, assignmentState, isInLex, isToDo, type Assignment, type Lesson } from '@edumind/contracts';
 import { CalendarClock, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ASSIGNMENT_STATE_LABEL } from '../lib/assignmentStatus';
@@ -70,6 +70,7 @@ export function AssignmentRow({
           <span className={`row ${overdue ? '' : 'muted'}`} style={{ gap: 4, color: overdue ? 'var(--danger)' : undefined }}>
             <CalendarClock size={13} aria-hidden /> {formatDayMonth(a.dueDate)} · {dueText}
           </span>
+          {a.kind && <span className="badge">{ASSIGNMENT_KIND_LABEL[a.kind]}</span>}
           {a.grade !== null && <span className="badge badge-info">Nota {a.grade.toLocaleString('pt-BR')}</span>}
         </div>
         {trail && (
